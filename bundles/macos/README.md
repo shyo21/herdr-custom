@@ -6,7 +6,7 @@ person hands you the whole folder; nothing in it is meant for them to read.
 It moves the person from the herdr TUI to the Herdr desktop app with the
 setup of whoever sent it: settings and font, an example theme, the agent
 skill, auto-resume of conversations after a reboot, notifications in the
-macOS Notification Center, and an optional change to the tab bar. It was
+macOS Notification Center, and a change to the tab bar. It was
 built and tested on an Apple Silicon Mac with zsh.
 
 - First install: follow `HANDOFF.md` from the top.

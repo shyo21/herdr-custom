@@ -35,7 +35,7 @@ instead of the steps below. `CHANGELOG.md` lists what changed, by date.
 1. **Herdr first.** If `herdr-app --version` is older than 0.1.16, update it
    before anything else: the new skill passes `--focus false`, which older
    versions refuse. An update restarts the app; ask the person first, as the
-   ground rules say. Afterwards compare the `Herdr-Custom` layout and any tab
+   ground rules say. Afterwards compare the `Herdr-Custom` layout and the tab
    bar clones with the shipped ones (see "Notes from the source Mac").
 2. **Back up.** Copy every installed file you will replace into one dated
    folder outside `~/.claude/skills`, such as `~/herdr-backup-<YYYY-MM-DD>/`.
@@ -61,7 +61,8 @@ instead of the steps below. `CHANGELOG.md` lists what changed, by date.
      `shared.json`) are no longer removed when the person comes back to
      Herdr: remove each with `terminal-notifier -remove <group>`. Herdr owns
      `shared.json`: leave the stale key there.
-   - Offer step 10.
+   - Do step 10, and turn font smoothing off as step 5 says if it is still
+     on (`defaults read dev.herdr.app AppleFontSmoothing`).
 5. Run the auto-resume suite before and after, as step 8 says.
 6. Shells started before the update keep the old shell code until they
    restart. Tell the person what `CHANGELOG.md` says happens in them, and
@@ -124,9 +125,11 @@ instead of the steps below. `CHANGELOG.md` lists what changed, by date.
    is an example of that format. Put the choice in `settings.json` as
    `theme`, copying a theme file into `themes/` first when it is one.
 
-   Optional, ask first: `defaults write dev.herdr.app AppleFontSmoothing -int 0`
-   and restart the app. With macOS font smoothing on, strokes are thickened
-   and text looks bold; undo with `defaults delete dev.herdr.app AppleFontSmoothing`.
+   Turn macOS font smoothing off for the app:
+   `defaults write dev.herdr.app AppleFontSmoothing -int 0`. With it on,
+   strokes are thickened and text looks bold. It takes effect at the app's
+   next start, the same restart step 4 asks for; undo with
+   `defaults delete dev.herdr.app AppleFontSmoothing`.
 
 6. **Permissions.** Programs in Herdr terminals run under Herdr Core, so
    macOS privacy permissions (Accessibility, Screen Recording, Full Disk
@@ -147,8 +150,7 @@ instead of the steps below. `CHANGELOG.md` lists what changed, by date.
      message, asked to see the new tab right away. Tabs stay unnamed: they
      show their number with step 10's tab bar, and the agent's session title
      with the one Herdr 0.1.16 ships. The app manual says to name every space
-     and tab; this rule overrides it. If the person wants it otherwise, edit
-     or delete the "Which space a tab goes in" section.
+     and tab; this rule overrides it.
    - After a reboot, a parent reopens its `hc run` children from the
      `resume.*` labels that step 8 writes.
 
@@ -172,10 +174,10 @@ instead of the steps below. `CHANGELOG.md` lists what changed, by date.
    names it. Verify with the fake agent it describes; the person watches the
    screen and checks that clicking a banner lands on that agent's tab.
 
-10. **Tab bar (optional).** Ask the person first, then follow
-    `tabbar/TABBAR.md`. It offers three changes, each a preference: numbers
-    instead of session titles on unnamed tabs, + menu agent tabs that open
-    unnamed, and no tab switching by scrolling over the tab bar.
+10. **Tab bar.** Follow `tabbar/TABBAR.md` and make all three of its
+    changes: numbers instead of session titles on unnamed tabs, + menu agent
+    tabs that open unnamed, and no tab switching by scrolling over the tab
+    bar. They are part of this setup, not choices to ask about.
 
 11. **Report.** Tell the person what you did, what you verified and how, and
     what only they can check:
@@ -196,8 +198,8 @@ instead of the steps below. `CHANGELOG.md` lists what changed, by date.
   and one real reboot reopened them.
 - Notifications behave as `notify/NOTIFY.md` describes, checked with the fake
   agent and by the person.
-- If the person took step 10, the tab bar behaves as `tabbar/TABBAR.md`
-  describes for the changes they chose, checked by the person.
+- The tab bar behaves as `tabbar/TABBAR.md` describes, checked by the
+  person.
 - The TUI's integrations are gone, and no hook in `settings.json` points at a
   missing script.
 

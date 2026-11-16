@@ -25,17 +25,17 @@ Tell them, then follow the "Updating an earlier install" section of
   the mod sometimes left an empty notification (about one run in ten). The
   mod now returns at once while `checking()` is true; add the same guard to
   the Windows build (`notify/DESIGN.md`).
-- **Tab bar (new, optional).** From Herdr 0.1.16 the tab bar shows an
-  agent's session title instead of the number on an unnamed tab and on the
-  tabs the + menu opens, and scrolling over it switches tabs. `tabbar/`
-  offers three changes the person picks from: numbers, + menu agent tabs that
-  open unnamed, and no tab switching by scrolling. Ask them
-  (`tabbar/TABBAR.md`). Tested on macOS only.
+- **Tab bar (new).** From Herdr 0.1.16 the tab bar shows an agent's
+  session title instead of the number on an unnamed tab and on the tabs the +
+  menu opens, and scrolling over it switches tabs. `tabbar/` makes three
+  changes, all applied without asking: numbers, + menu agent tabs that open
+  unnamed, and no tab switching by scrolling (`tabbar/TABBAR.md`). Tested on macOS only.
 - **The theme is the person's choice.** Tastes differ, so the settings
   snippet no longer sets `theme`. Ask the person which theme they want: an
   app preset, the theme of the terminal they use now, or the included Vira
   Graphene, which is now only an example. Leave an already installed theme as
-  it is (`settings/`).
+  it is (`settings/`). The theme is the one thing the bundle asks the person
+  to choose; everything else is applied as written.
 - **Feedback for the sender (new).** At the end of an install or an update,
   ask the person whether you may make a report for the sender: how each
   feature was built on Windows, which of the bundle's guesses held, tests,

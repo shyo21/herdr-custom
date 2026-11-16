@@ -29,7 +29,7 @@ is actually looking. The in-window toast is gone in every case.
 |---|---|---|
 | `terminal-notifier` | `brew install terminal-notifier` | Posts the banners (they show under its name and icon) |
 | `toast-custom` mod | `~/.config/herdr-app/mods/toast-custom/` (`main.js`, `mod.json` from this folder) | Receives every notice, posts or suppresses it, closes at once; tracks posted agent banners in shared state `toast-custom.posted` |
-| Layout copy | `~/.config/herdr-app/layouts/Herdr-Custom.json` | A clone of the shipped `main` layout that names the mod and hosts a zero-size watcher block. It is the home for every local change; the optional tab bar step uses it too |
+| Layout copy | `~/.config/herdr-app/layouts/Herdr-Custom.json` | A clone of the shipped `main` layout that names the mod and hosts a zero-size watcher block. It is the home for every local change; the tab bar step uses it too |
 
 The same mod runs twice: as the toast overlay Herdr opens per notice, and as
 the watcher block (props `{"watch": true}`) that sees Herdr come to the front.

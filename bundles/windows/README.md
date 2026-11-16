@@ -7,7 +7,7 @@ It moves the person from the herdr TUI to the Herdr desktop app with the
 setup of whoever sent it: settings, an example theme and the agent skill, the
 design of auto-resume of conversations after a reboot, the design of
 notifications that use Windows notifications instead of the in-window toast,
-and an optional change to the tab bar. It was built and tested on macOS;
+and a change to the tab bar. It was built and tested on macOS;
 adapting it to Windows is your job, as `HANDOFF.md` says.
 
 - First install: follow `HANDOFF.md` from the top.

@@ -44,7 +44,7 @@ If they say no, stop here; the install is complete without it.
 ## What goes in
 
 Only the bundle's own features: the skill, settings and font, auto-resume,
-notifications, and the tab bar changes they took. On an update, cover the
+notifications, and the tab bar. On an update, cover the
 whole current state of those features, then what this update changed and
 how it was carried over. Write it all in English in `REPORT.md`. For each
 feature:
@@ -79,9 +79,6 @@ Then:
   versions (`herdr-app --version`, `hc --version`), Claude Code version,
   opencode version if used, Python version if the build uses it, the font
   family name Windows registered, and whether WSL is attached.
-- **Choices:** for each optional part (the tab bar's three changes), taken or
-  not; no reasons. A taken option is a feature like the others: its code and
-  whether it worked on Windows go in.
 - **Changed by the user's choice:** where the person had one of the bundle's
   behaviours work differently because they prefer it, one line naming the
   behaviour and "changed by the user's choice". In the code copies, put the
@@ -137,7 +134,7 @@ herdr-windows-feedback-<YYYY-MM-DD>/
                        lines and the hook entry as installed
     notify/            the final notification mod (main.js, mod.json) and
                        any helper it runs
-    tabbar/            the edited clones, for the changes taken
+    tabbar/            the edited tab bar clones
     skill/             only if the skill had to change on Windows
     settings/          only the keys this bundle sets, where Windows needed
                        a different value (e.g. the font family name)

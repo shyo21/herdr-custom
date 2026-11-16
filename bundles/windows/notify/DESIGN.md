@@ -101,7 +101,7 @@ never spliced into a `-Command` string.
    rather than copying the macOS file: the shipped layout differs per
    platform and version. No spaces in the name: a layout file whose name has
    one is not read. This layout is the home for every local change; the
-   optional tab bar step uses it too.
+   tab bar step uses it too.
 3. Edit `<app home>/layouts/Herdr-Custom.json`:
    - on the root object (`"id": "root"`), add `"toast": "toast-custom"`;
    - in the children of the column with `"id": "work"` (or the column that

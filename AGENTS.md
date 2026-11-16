@@ -26,8 +26,9 @@ this repo never keeps a hand copy of it.
 - **Changelog.** Every change a recipient must act on gets a dated entry in
   each affected bundle's `CHANGELOG.md`; a rename also gets steps in
   `HANDOFF.md`'s "Updating an earlier install".
-- **Preferences** (theme, tab bar) are choices the recipient's agent asks
-  about, never defaults.
+- **Only the theme is a choice.** The recipient's agent asks which theme
+  the person wants; everything else (tab bar, font smoothing, the skill's
+  rules) is applied as written, without asking.
 - **`feedback/`** holds what Windows recipients send back; the Windows
   bundle's `FEEDBACK.md` describes that zip. It is other people's
   environment data: the repo stays private.

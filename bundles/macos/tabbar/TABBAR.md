@@ -1,4 +1,4 @@
-# Tab bar: numbers instead of session titles (optional)
+# Tab bar: numbers instead of session titles
 
 Since Herdr 0.1.16 the tab bar names a tab nobody named after its agent's
 live session title, and the + menu opens agent tabs already named after the
@@ -7,19 +7,18 @@ title. Scrolling over the tab bar switches tabs. None of this has a setting:
 it is code in the shipped `tabs` and `new-menu` mods, which Herdr restores
 on every start. This step changes it with personal clones of the two mods.
 
-These are preferences, so ask the person which of the three they want and
-make only those:
+Make all three changes; they are part of the setup this folder installs:
 
 | Change | Mod | Effect |
 |---|---|---|
 | Numbers | clone of `tabs` | A tab shows its name: the one the person gave it, or its position ("1", "2", ...) when nobody named it |
-| Unnamed agent tabs | clone of `new-menu`, and the `tabs` clone's + button | An agent started from the + menu opens unnamed. With "Numbers" it then shows its number like any other tab; without it, the shipped tab bar shows its session title |
+| Unnamed agent tabs | clone of `new-menu`, and the `tabs` clone's + button | An agent started from the + menu opens unnamed, so it shows its number like any other tab |
 | No scroll switching | clone of `tabs` | Scrolling over the tab bar no longer switches tabs |
 
 Only the window's layout uses the clones: in any other layout the shipped
 behaviour comes back. The agents list in the sidebar keeps showing session
 titles. The skill's rule that agents leave tabs unnamed (step "Skill" in
-`HANDOFF.md`) shows numbers only with the first change.
+`HANDOFF.md`) relies on the first change to show numbers.
 
 `reference/` holds the source Mac's edited clones (Herdr 0.1.16). Clone on
 this machine rather than copying them, since the shipped mods change between
@@ -27,9 +26,7 @@ versions; use them to compare your edit.
 
 ## Make the clones
 
-1. For any of the three changes,
-   `herdr-app do mod.clone '{"name":"tabs","as":"tabs-custom"}'`, and for the
-   second change also
+1. `herdr-app do mod.clone '{"name":"tabs","as":"tabs-custom"}'` and
    `herdr-app do mod.clone '{"name":"new-menu","as":"new-menu-custom"}'`.
    A clone rewrites its own asset paths to the new name and records
    `cloned_from` in its `mod.json`.
@@ -59,10 +56,9 @@ versions; use them to compare your edit.
 
 - The tab bar shows numbers for unnamed tabs; a tab the person renamed shows
   that name.
-- With the second change, the person opens an agent from the + menu:
-  `herdr-app ls` lists its tab with a numeric `name`, and with "Numbers" the
-  tab bar shows that number.
-- With the third change, the person scrolls over the tab bar: the tab stays.
+- The person opens an agent from the + menu: `herdr-app ls` lists its tab
+  with a numeric `name`, and the tab bar shows that number.
+- The person scrolls over the tab bar: the tab stays.
   Ask them to try it; never drive the pointer on their display yourself.
 
 ## After a Herdr update

@@ -33,7 +33,7 @@ instead of the steps below. `CHANGELOG.md` lists what changed, by date.
 1. **Herdr first.** If `herdr-app --version` is older than 0.1.16, update it
    before anything else: the new skill passes `--focus false`, which older
    versions refuse. An update restarts the app; ask the person first, as the
-   ground rules say. Afterwards compare the `Herdr-Custom` layout and any tab
+   ground rules say. Afterwards compare the `Herdr-Custom` layout and the tab
    bar clones with the shipped ones (see "Notes from macOS").
 2. **Back up.** Copy every installed file you will replace into one dated
    folder outside `~/.claude/skills`, such as `~/herdr-backup-<YYYY-MM-DD>/`.
@@ -66,7 +66,7 @@ instead of the steps below. `CHANGELOG.md` lists what changed, by date.
      `herdr-app do layout.switch '{"name":"Herdr-Custom"}'` and confirm with
      `herdr-app status`; only then delete the old layout file and the
      `system-toast` mod folder.
-   - Offer step 9.
+   - Do step 9.
 7. Shells started before the update run the old code until they restart. Ask
    the person to reopen those tabs or reboot once.
 8. Report what you changed and how you verified it, then do step 11, as at
@@ -128,8 +128,7 @@ instead of the steps below. `CHANGELOG.md` lists what changed, by date.
      message, asked to see the new tab right away. Tabs stay unnamed: they
      show their number with step 9's tab bar, and the agent's session title
      with the one Herdr 0.1.16 ships. The app manual says to name every space
-     and tab; this rule overrides it. If the person wants it otherwise, edit
-     or delete the "Which space a tab goes in" section.
+     and tab; this rule overrides it.
    - After a reboot, a parent reopens its `hc run` children from the
      `resume.*` labels. Those labels exist only once step 7 is done.
    - The skill also lists opencode among what reopens. This folder's Windows
@@ -180,10 +179,10 @@ instead of the steps below. `CHANGELOG.md` lists what changed, by date.
    uses only the Herdr mod API; replace the macOS notifier calls. Verify with
    `notify/fake-agent.ps1` while the person watches the screen.
 
-9. **Tab bar (optional).** Ask the person first, then follow
-   `tabbar/TABBAR.md`. It offers three changes, each a preference: numbers
-   instead of session titles on unnamed tabs, + menu agent tabs that open
-   unnamed, and no tab switching by scrolling over the tab bar. The mods use
+9. **Tab bar.** Follow `tabbar/TABBAR.md` and make all three of its
+   changes: numbers instead of session titles on unnamed tabs, + menu agent
+   tabs that open unnamed, and no tab switching by scrolling over the tab
+   bar. They are part of this setup, not choices to ask about. The mods use
    only the Herdr mod API; the source Mac's edits in `tabbar/reference/` were
    not run on Windows.
 
@@ -215,8 +214,8 @@ instead of the steps below. `CHANGELOG.md` lists what changed, by date.
   reopened the person's sessions.
 - Notifications behave as `notify/DESIGN.md` describes, checked with the fake
   agent and by the person.
-- If the person took step 9, the tab bar behaves as `tabbar/TABBAR.md`
-  describes for the changes they chose, checked by the person.
+- The tab bar behaves as `tabbar/TABBAR.md` describes, checked by the
+  person.
 - The TUI's Claude Code integration is gone, and no hook in
   `settings.json` points at a missing script.
 - The person was asked about the feedback zip of step 11; if they agreed, it
