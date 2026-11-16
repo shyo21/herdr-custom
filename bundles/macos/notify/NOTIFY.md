@@ -77,7 +77,8 @@ hc run --bg --no-parent --no-notify --name notify-test --cwd "$PWD" \
 - With Herdr frontmost: when it finishes, Herdr's sound plays and nothing
   appears (ask the person to watch). `jq '."toast-custom.posted"'
   ~/.config/herdr-app/shared.json` stays empty.
-- With another app frontmost (ask the person, or `open -a Finder`): a banner
+- With another app frontmost (ask the person to bring one forward; do not
+  switch apps yourself): a banner
   appears and its group (`herdr-<terminal>`) shows up in that list.
 - Back to Herdr (`open -a Herdr`): the list empties and the banner is gone.
 - Clicking a banner lands on that agent's tab: the person checks this.

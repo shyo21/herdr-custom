@@ -21,40 +21,56 @@ you could not verify.
   without asking. Test on an isolated core instead (step 7).
 - Talk to the person in their language. This brief is in English only because
   you are its reader.
+- If the install or an update fails, or the person stops it partway, still
+  offer step 11 (`FEEDBACK.md`) at that point: a report of what broke helps
+  the sender most.
 
 ## Updating an earlier install
 
 If the person set this up from an earlier copy of this folder, do this
 instead of the steps below. `CHANGELOG.md` lists what changed, by date.
 
-1. Skill and settings: compare the installed copies with this folder's (steps
-   5 and 6), tell the person which differ and why, keep a copy of each before
-   replacing it, and carry over any edit someone made to the installed copy.
-2. Auto-resume and notifications are the person's own Windows builds. Apply
-   the changes `CHANGELOG.md` lists to them. If the person still has the
-   earlier folder, a diff of the two folders shows the exact lines. Add the
-   new scenarios to the Windows tests and show that each new guard matters
-   by removing it, as step 7 says.
-3. From a copy dated before 2026-11-16 (the newest date in its
-   `CHANGELOG.md`; without that folder, a `system-toast` mod folder in the
-   app home marks one), also:
-   - Update Herdr to 0.1.16 or newer before replacing the skill: the new
-     skill passes `--focus false`, which older versions refuse.
-   - Rename the notification build: the mod folder becomes `toast-custom`,
-     its shared state key `toast-custom.posted`, and the layout
-     `Herdr-Custom` with both mod references changed. Add the `checking()`
-     guard `notify/DESIGN.md` describes. Switch with
-     `herdr-app do layout.switch '{"name":"Herdr-Custom"}'`, confirm with
-     `herdr-app status`, then delete the old layout file and mod folder.
-     Notifications the old build still tracked are no longer removed when
-     the person comes back to Herdr: remove them with the build's own
-     removal.
-   - Leave the installed theme as it is. The theme is now the person's
-     choice (step 6); tell them they can switch it.
+1. **Herdr first.** If `herdr-app --version` is older than 0.1.16, update it
+   before anything else: the new skill passes `--focus false`, which older
+   versions refuse. An update restarts the app; ask the person first, as the
+   ground rules say. Afterwards compare the `Herdr-Custom` layout and any tab
+   bar clones with the shipped ones (see "Notes from macOS").
+2. **Back up.** Copy every installed file you will replace into one dated
+   folder outside `~/.claude/skills`, such as `~/herdr-backup-<YYYY-MM-DD>/`.
+   A copy left under `~/.claude/skills/` loads as a second skill.
+3. **Skill:** replace `~/.claude/skills/herdr/` with `skill/herdr/`,
+   carrying over any edit someone made to the installed copy. Tell the person
+   what changed, from `CHANGELOG.md`.
+4. **Settings:** merge, never replace. Keep the installed theme (the theme
+   is the person's choice, step 6; tell them they can switch it) and the font
+   name Windows registered; take only keys the snippet adds.
+5. **Auto-resume and notifications** are the person's own Windows builds.
+   Apply the changes `CHANGELOG.md` lists for dates newer than their copy. If
+   the person still has the earlier folder, a diff of the two folders shows
+   the exact lines. Without it, read the installed builds: a `system-toast`
+   mod folder in the app home marks a copy older than 2026-11-16, and an
+   auto-resume build that clears records at the prompt whatever the exit
+   code marks one older than 2026-11-12. Add the new scenarios to the Windows
+   tests and show that each new guard matters by removing it, as step 7 says.
+6. **From a copy older than 2026-11-16**, rename the notification build, in
+   this order:
+   - Remove the notifications the old build still tracks (the ids under
+     `system-toast.posted` in the app home's `shared.json`) with the old
+     build's removal, while it is still installed. The new build does not
+     know them. Herdr owns `shared.json`: leave the stale key there.
+   - Put the build in `mods/toast-custom/` with its shared state key changed
+     to `toast-custom.posted`, and add the `checking()` guard
+     `notify/DESIGN.md` describes.
+   - Write `layouts/Herdr-Custom.json` as a copy of the old layout file with
+     both `system-toast` references changed to `toast-custom`. Switch with
+     `herdr-app do layout.switch '{"name":"Herdr-Custom"}'` and confirm with
+     `herdr-app status`; only then delete the old layout file and the
+     `system-toast` mod folder.
    - Offer step 9.
-4. Shells started before the update run the old code until they restart. Ask
+7. Shells started before the update run the old code until they restart. Ask
    the person to reopen those tabs or reboot once.
-5. Report what you changed and how you verified it.
+8. Report what you changed and how you verified it, then do step 11, as at
+   the end of a first install.
 
 ## Steps
 
@@ -75,7 +91,10 @@ instead of the steps below. `CHANGELOG.md` lists what changed, by date.
    is no session transfer. Conversations stay on disk: the person ends a TUI
    session, opens an app tab in the same folder, and runs
    `claude --resume <session id>` (or picks it from `claude --resume`). Walk
-   them through it; do not end their sessions yourself.
+   them through it; do not end their sessions yourself. This conversation
+   too: if it runs inside the TUI, ask the person to end it and resume it in
+   an app tab, in this folder, before step 3 removes the TUI. Only in an app
+   tab does auto-resume (step 7) bring it back after a reboot.
 
 3. **Clean up the TUI's Claude Code pieces.** Ask first.
    - `herdr integration status`, then `herdr integration uninstall claude`.
@@ -96,7 +115,9 @@ instead of the steps below. `CHANGELOG.md` lists what changed, by date.
    restart the app afterwards. On macOS the family name was
    `D2KodingLigature Nerd Font Mono`; check the name Windows registers.
 
-5. **Skill.** Copy `skill/herdr/` to `~/.claude/skills/herdr/`. It fires
+5. **Skill.** Put `skill/herdr/` at `~/.claude/skills/herdr/`; if something
+   is still there (a TUI skill installed some other way), back it up outside
+   `~/.claude/skills` and empty the folder first. It fires
    whenever a request involves another session, terminal or agent, and points
    the agent at the two manuals. Tell the person about its two extra rules:
    - One space per repository, named after it. An agent opens a tab in the
@@ -141,7 +162,10 @@ instead of the steps below. `CHANGELOG.md` lists what changed, by date.
 7. **Auto-resume.** Build it as `auto-resume/DESIGN.md` describes, adapted to
    PowerShell. Read the whole document first; its "Windows changes" table
    lists every macOS-only piece. Test on an isolated core (`HC_SESSION`),
-   simulating a lost terminal by killing that core, and show that each guard
+   simulating a lost terminal by killing that core: find its PID with
+   `hc server status --json` under the test's `HC_SESSION`, as the reference
+   suite does, and never kill by process name, which takes the person's core
+   and this conversation with it. Show that each guard
    matters by removing it and watching its scenario fail. Then ask the person
    for one real reboot.
 
@@ -171,6 +195,11 @@ instead of the steps below. `CHANGELOG.md` lists what changed, by date.
      app in front a notification appears, and it is gone after coming back to
      Herdr; clicking one lands on that agent's tab.
 
+11. **Feedback for the sender (ask first).** Follow `FEEDBACK.md`: ask the
+    person whether you may make a report for whoever gave them this folder,
+    covering how its features were built on this machine and which of its
+    Windows guesses held. Make it only on a yes; they send it themselves.
+
 ## Done when
 
 - The app runs with the theme the person chose and the font, and the person
@@ -186,6 +215,8 @@ instead of the steps below. `CHANGELOG.md` lists what changed, by date.
   describes for the changes they chose, checked by the person.
 - The TUI's Claude Code integration is gone, and no hook in
   `settings.json` points at a missing script.
+- The person was asked about the feedback zip of step 11; if they agreed, it
+  is in a local, unsynced folder and they know where.
 
 ## Notes from macOS
 
@@ -205,5 +236,6 @@ instead of the steps below. `CHANGELOG.md` lists what changed, by date.
   later changes to the shipped `main` layout and mods. After a Herdr update,
   compare them with the shipped ones and carry the changes over
   (`tabbar/TABBAR.md` says how for the mods).
-- WSL can be attached as a separate machine:
+- WSL can be attached as a separate machine, for information only; do it
+  if the person asks, with their distribution's name:
   `hc machine add --via 'wsl.exe -d Ubuntu -e sh -c' --name wsl`.

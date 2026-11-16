@@ -32,34 +32,41 @@ verify.
 If the person set this up from an earlier copy of this folder, do this
 instead of the steps below. `CHANGELOG.md` lists what changed, by date.
 
-1. For each file steps 5, 7, 8, 9 and 10 install or merge, compare the
-   installed copy with this folder's. Tell the person which files differ and
-   why, from `CHANGELOG.md`. Keep a copy of each before replacing it, and
-   carry over any edit someone made to the installed copy instead of
-   dropping it.
-2. From a copy dated before 2026-11-16 (the newest date in its
-   `CHANGELOG.md`; without that folder, a `system-toast` mod folder in the
-   app home marks one), also:
-   - Update Herdr to 0.1.16 or newer before replacing the skill: the new
-     skill passes `--focus false`, which older versions refuse.
-   - Rename the notification pieces. Copy `notify/toast-custom/` to
-     `~/.config/herdr-app/mods/toast-custom/`. Rename
-     `layouts/Herdr-Notification.json` to `Herdr-Custom.json` and change its
-     two `system-toast` references to `toast-custom`. Run
+1. **Herdr first.** If `herdr-app --version` is older than 0.1.16, update it
+   before anything else: the new skill passes `--focus false`, which older
+   versions refuse. An update restarts the app; ask the person first, as the
+   ground rules say. Afterwards compare the `Herdr-Custom` layout and any tab
+   bar clones with the shipped ones (see "Notes from the source Mac").
+2. **Back up.** Copy every installed file you will replace into one dated
+   folder outside `~/.claude/skills`, such as `~/herdr-backup-<YYYY-MM-DD>/`.
+   A copy left under `~/.claude/skills/` loads as a second skill.
+3. **Replace what changed.** For each file steps 7, 8 and 9 install, compare
+   the installed copy with this folder's, tell the person which differ and
+   why, from `CHANGELOG.md`, and replace it, carrying over any edit someone
+   made to the installed copy. Settings (step 5): merge, never replace. Keep
+   the installed theme (the theme is the person's choice; tell them they can
+   switch it) and take only keys the snippet adds.
+4. **From a copy older than 2026-11-16** (the newest date in its
+   `CHANGELOG.md`; without that folder, a `system-toast` mod folder in
+   `~/.config/herdr-app/mods/` marks one), rename the notification pieces, in
+   this order:
+   - Copy `notify/toast-custom/` to `~/.config/herdr-app/mods/toast-custom/`.
+   - Write `layouts/Herdr-Custom.json` as a copy of
+     `layouts/Herdr-Notification.json` with its two `system-toast` references
+     changed to `toast-custom`. Switch with
      `herdr-app do layout.switch '{"name":"Herdr-Custom"}'` and confirm with
-     `herdr-app status`, then delete the old layout file and
-     `mods/system-toast/`. Banners the old mod still tracked
-     (`system-toast.posted` in `shared.json`) are no longer removed when the
-     person comes back to Herdr: remove each with
-     `terminal-notifier -remove <group>`.
-   - Leave the installed theme as it is. The theme is now the person's
-     choice (step 5); tell them they can switch it.
+     `herdr-app status`; only then delete the old layout file and
+     `mods/system-toast/`.
+   - Banners the old mod still tracked (`system-toast.posted` in
+     `shared.json`) are no longer removed when the person comes back to
+     Herdr: remove each with `terminal-notifier -remove <group>`. Herdr owns
+     `shared.json`: leave the stale key there.
    - Offer step 10.
-3. Run the auto-resume suite before and after, as step 8 says.
-4. Shells started before the update keep the old shell code until they
+5. Run the auto-resume suite before and after, as step 8 says.
+6. Shells started before the update keep the old shell code until they
    restart. Tell the person what `CHANGELOG.md` says happens in them, and
    that `exec zsh -l` in an idle tab, or one reboot, ends it.
-5. Report what you replaced and how you verified it.
+7. Report what you replaced and how you verified it.
 
 ## Steps
 
@@ -73,7 +80,10 @@ instead of the steps below. `CHANGELOG.md` lists what changed, by date.
    is no session transfer. Conversations stay on disk: the person ends a TUI
    session, opens an app tab in the same folder, and runs
    `claude --resume <session id>` (or `opencode --session <id>`). Walk them
-   through it; do not end their sessions yourself.
+   through it; do not end their sessions yourself. This conversation too: if
+   it runs inside the TUI, ask the person to end it and resume it in an app
+   tab, in this folder, before step 3 removes the TUI. Only in an app tab
+   does auto-resume (step 8) bring it back after a reboot.
 
 3. **Clean up the TUI.** Ask first. The app does not use the TUI's socket or
    config.
@@ -124,7 +134,9 @@ instead of the steps below. `CHANGELOG.md` lists what changed, by date.
    `~/.local/share/herdr-core/active/Herdr Core.app`, not to `Herdr.app`. The
    person grants them in System Settings; you cannot.
 
-7. **Skill.** Copy `skill/herdr/` to `~/.claude/skills/herdr/`. It fires
+7. **Skill.** Put `skill/herdr/` at `~/.claude/skills/herdr/`; if something
+   is still there (a TUI skill installed some other way), back it up outside
+   `~/.claude/skills` and empty the folder first. It fires
    whenever a request involves another session, terminal or agent, and points
    the agent at the two manuals. Tell the person about its two extra rules:
    - One space per repository, named after it. An agent opens a tab in the

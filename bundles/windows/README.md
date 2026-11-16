@@ -15,5 +15,9 @@ adapting it to Windows is your job, as `HANDOFF.md` says.
   newer than their copy, then follow the "Updating an earlier install"
   section of `HANDOFF.md`.
 
+At the end of either, `FEEDBACK.md` has you ask the person whether to make
+a report for the sender on how this went on Windows; the Windows bundle is
+meant to become a tested one from those reports.
+
 Talk to the person in their language, and ask before anything `HANDOFF.md`
 marks as hard to undo.

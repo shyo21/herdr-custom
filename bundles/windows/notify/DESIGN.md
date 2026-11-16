@@ -81,6 +81,16 @@ Everything else (the roles, `window().active`, shared state, `closeOverlay`
 in `init`, the watcher block) uses the Herdr mod API and should work as is.
 Verify that on Windows rather than assume it.
 
+**What a click may run, and quoting.** If a click needs a registered URL
+protocol or any other registry change, ask the person first. Whatever a click
+runs may only call `herdr-app do agent.focus` with a terminal id taken from
+the notice (`t` followed by letters and digits); never pass an action name or
+arguments through from a URL, or any page that can open a link could run
+Herdr commands, `tab.new` with a program included. A notice's title and body
+come from agents' session titles, that is from conversation text: hand them
+to the notifier as data (separate arguments, or a file the script reads),
+never spliced into a `-Command` string.
+
 ## Install
 
 1. Put the mod in `<app home>/mods/toast-custom/` (`main.js`, `mod.json`;
@@ -113,7 +123,8 @@ hc run --bg --no-parent --no-notify --name notify-test --label herdr.space=<spac
 - With Herdr in front: Herdr's sound plays and nothing appears; the person
   watches. The `toast-custom.posted` value in the app home's `shared.json`
   stays empty.
-- With another app in front: a notification appears and its id joins that
+- With another app in front (ask the person to bring one forward; do not
+  switch windows yourself): a notification appears and its id joins that
   list.
 - Back to Herdr: the list empties and the notification is gone.
 - Clicking a notification lands on that agent's tab: the person checks this.

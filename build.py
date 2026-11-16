@@ -59,7 +59,7 @@ BUNDLES = {
         ("notify/toast-custom/mod.json", ("chezmoi", f"{MODS}/toast-custom/mod.json"), 0o644),
     ],
     "windows": SHARED + resume("auto-resume/reference") + docs(
-        "windows", "README.md", "CHANGELOG.md", "HANDOFF.md",
+        "windows", "README.md", "CHANGELOG.md", "HANDOFF.md", "FEEDBACK.md",
         "auto-resume/DESIGN.md", "notify/DESIGN.md", "notify/fake-agent.ps1",
     ) + [
         ("notify/reference/fake-agent.sh", ("repo", "bundles/macos/notify/fake-agent.sh"), 0o644),

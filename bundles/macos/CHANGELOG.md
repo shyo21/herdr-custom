@@ -36,6 +36,13 @@ Tell them, then follow the "Updating an earlier install" section of
   app preset, the theme of the terminal they use now, or the included Vira
   Graphene, which is now only an example. Leave an already installed theme as
   it is (`settings/`).
+- **Install and update steps.** An update now starts with Herdr itself,
+  keeps backups outside `~/.claude/skills` (a copy there loads as a second
+  skill), merges settings instead of replacing them, and writes the renamed
+  layout as a copy before switching to it. Step 2 moves this conversation
+  out of the TUI too, and tests ask the person to bring another app forward
+  instead of switching apps yourself (`HANDOFF.md`, `notify/NOTIFY.md`,
+  `tabbar/TABBAR.md`).
 - **Audience.** The whole bundle is for the agent the person hands it to;
   `README.md` and this file are now in English like the rest.
 

@@ -13,7 +13,7 @@ make only those:
 | Change | Mod | Effect |
 |---|---|---|
 | Numbers | clone of `tabs` | A tab shows its name: the one the person gave it, or its position ("1", "2", ...) when nobody named it |
-| Unnamed agent tabs | clone of `new-menu` | An agent started from the + menu opens unnamed, so it shows its number like any other tab |
+| Unnamed agent tabs | clone of `new-menu`, and the `tabs` clone's + button | An agent started from the + menu opens unnamed. With "Numbers" it then shows its number like any other tab; without it, the shipped tab bar shows its session title |
 | No scroll switching | clone of `tabs` | Scrolling over the tab bar no longer switches tabs |
 
 Only the window's layout uses the clones: in any other layout the shipped
@@ -27,7 +27,8 @@ versions; use them to compare your edit.
 
 ## Make the clones
 
-1. `herdr-app do mod.clone '{"name":"tabs","as":"tabs-custom"}'`, and for the
+1. For any of the three changes,
+   `herdr-app do mod.clone '{"name":"tabs","as":"tabs-custom"}'`, and for the
    second change also
    `herdr-app do mod.clone '{"name":"new-menu","as":"new-menu-custom"}'`.
    A clone rewrites its own asset paths to the new name and records
@@ -44,19 +45,23 @@ versions; use them to compare your edit.
 3. In `mods/new-menu-custom/main.js`: drop `name:` from the two `tab.new`
    calls that start an agent, the digit-key one and the list-click one. The
    plain Terminal row passes no name already.
-4. In the layout the person uses (`Herdr-Custom` from the notification step),
-   set the tab bar block's mod: the block with `"id": "tabs"` gets
-   `"content": {"mod": "tabs-custom"}`.
+4. In the `Herdr-Custom` layout from the notification step, set the tab bar
+   block's mod: the block with `"id": "tabs"` gets
+   `"content": {"mod": "tabs-custom"}`. If the person skipped that step,
+   first `herdr-app do layout.clone '{"name":"main","as":"Herdr-Custom"}'`;
+   never edit the shipped `main`, which Herdr restores on every start.
 5. `herdr-app check` each clone, then `herdr-app status` (no errors) and
-   `herdr-app shot` to look at the tab bar. Compare your files with
-   `reference/`.
+   `herdr-app shot` to look at the tab bar. The picture holds whatever is on
+   the person's screen: it is for you to look at and goes nowhere else.
+   Compare your files with `reference/`.
 
 ## Verify
 
 - The tab bar shows numbers for unnamed tabs; a tab the person renamed shows
   that name.
-- With the second change, the person opens an agent from the + menu: its tab
-  shows a number. `herdr-app ls` lists it with a numeric `name`.
+- With the second change, the person opens an agent from the + menu:
+  `herdr-app ls` lists its tab with a numeric `name`, and with "Numbers" the
+  tab bar shows that number.
 - With the third change, the person scrolls over the tab bar: the tab stays.
   Ask them to try it; never drive the pointer on their display yourself.
 

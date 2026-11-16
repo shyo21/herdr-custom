@@ -36,6 +36,20 @@ Tell them, then follow the "Updating an earlier install" section of
   app preset, the theme of the terminal they use now, or the included Vira
   Graphene, which is now only an example. Leave an already installed theme as
   it is (`settings/`).
+- **Feedback for the sender (new).** At the end of an install or an update,
+  ask the person whether you may make a report for the sender: how each
+  feature was built on Windows, which of the bundle's guesses held, tests,
+  and the final code, with personal values removed and their own additions
+  left out. Make it only on a yes; they send it themselves (`FEEDBACK.md`,
+  `HANDOFF.md` step 11).
+- **Install and update steps.** An update now starts with Herdr itself,
+  keeps backups outside `~/.claude/skills` (a copy there loads as a second
+  skill), merges settings instead of replacing them, removes the old
+  notification build's leftovers before deleting it, and writes the renamed
+  layout as a copy before switching to it. Step 2 moves this conversation out
+  of the TUI too; step 7 kills only the test core, by PID. A notification
+  click may only focus an agent's tab, and notice text never goes into a
+  command string (`HANDOFF.md`, `notify/DESIGN.md`, `tabbar/TABBAR.md`).
 - **Audience.** The whole bundle is for the agent the person hands it to;
   `README.md` and this file are now in English like the rest.
 
