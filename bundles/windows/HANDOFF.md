@@ -132,6 +132,10 @@ instead of the steps below. `CHANGELOG.md` lists what changed, by date.
      or delete the "Which space a tab goes in" section.
    - After a reboot, a parent reopens its `hc run` children from the
      `resume.*` labels. Those labels exist only once step 7 is done.
+   - The skill also lists opencode among what reopens. This folder's Windows
+     design covers Claude Code only and ships no opencode plugin, so
+     opencode sessions do not reopen here unless you build that part too;
+     tell the person.
 
 6. **App settings.** Merge `settings/settings-snippet.json` into the app's
    `settings.json`. The app manual gives the settings folder
