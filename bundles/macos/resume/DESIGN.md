@@ -1,0 +1,276 @@
+# Auto-resume after a reboot: design
+
+When a reboot or logout takes the Herdr terminals away and the person opens
+the app again, the Claude Code (and opencode) conversations that were running
+in their terminals reopen by themselves. The files in this folder are the
+macOS (zsh) build, already pointed at one install folder,
+`~/.claude/herdr-resume/`; its test suite passes in this layout.
+
+## Herdr behaviour it relies on
+
+Measured on macOS against an isolated core.
+
+- A terminal with keep on comes back, when the core restarts, as an empty
+  shell at the same address. Its original command does not run again. Tabs
+  and panes opened in the app have keep on.
+- Labels on a terminal (`hc label <t> key=value`, `key=` removes one) survive
+  a core restart.
+- A child started with `hc run` comes back as a finished record without keep,
+  or as an empty shell with keep. Its command does not run again either way.
+- Programs in a terminal get `HC_TERMINAL_ID` (their terminal's address) and
+  `HC_TERMINAL_SOCKET`.
+- A shutdown can kill the agents while each interactive zsh, which ignores
+  SIGTERM, lives on and shows a prompt, and the core still answers then. Seen
+  on a macOS software-update restart: the earlier version of this feature took
+  that for the person quitting every agent and cleared every record.
+
+## Behaviour decided
+
+| Case | Result |
+|---|---|
+| Claude Code or opencode was running in a terminal the person opened | Reopened in its folder with `claude --resume <session id>` or `opencode --session <session id>`, waiting for input. One line `[재개] …` is printed first |
+| The person had quit the agent (it exited with code 0) | Not reopened |
+| The agent ended another way (a signal, a crash) and nothing ran in that terminal afterwards | Reopened. A shutdown that kills the agent while its shell lives on lands here |
+| The same, but a command ran in that terminal afterwards, or the tab was closed | Not reopened |
+| A child started with `hc run` | Not reopened. Its labels stay, and its parent reopens it through the skill's procedure |
+| The same conversation is recorded in two terminals | Opened only in the terminal that recorded it last; the other prints one line saying where it opened. When a conversation is recorded, an ended agent's record of it in another terminal is cleared |
+| Reopening fails | The error stays on screen, the shell remains, and the record is cleared so it is not retried |
+| The app was quit and reopened with nothing lost | Nothing to do; the terminals kept running |
+
+Also decided:
+
+- Open by session ID, never `--continue`: several sessions can share a folder.
+- Launch options such as `--model` are not carried over.
+- A reopened session waits for input; it does not resume its task on its own.
+- No cancel delay and no switch to turn the feature off.
+
+## Structure (macOS build)
+
+`herdr-resume.py` makes every decision. The shell and the Claude
+Code hook only call it.
+
+### The record: terminal labels
+
+Claude Code's SessionStart hook runs `herdr-resume.py mark claude`, which puts
+six labels on its own terminal:
+
+| Label | Value |
+|---|---|
+| `resume.agent` | `claude` |
+| `resume.session` | session ID |
+| `resume.cwd` | folder |
+| `resume.pid` | the agent's process ID |
+| `resume.shell` | `<boot id>:<PID of the terminal's top program>` |
+| `resume.at` | when it was recorded (ms) |
+
+- **Finding the Claude that ran the hook:** walk up the hook's parent
+  processes to the first one with `~/.claude/sessions/<pid>.json`; that file
+  holds the session ID and folder.
+- **Only the foreground program records:** the record is written only when
+  that Claude leads the terminal's foreground process group, so a `claude -p`
+  that the session starts through its Bash tool cannot overwrite the main
+  session's record. Herdr's own foreground field lags a new program by about
+  0.2 s, so the kernel's values (`pgid`, `tpgid`) are read directly.
+- **Was the terminal lost:** if the boot ID or the PID in `resume.shell`
+  differs from now, the terminal was lost.
+
+### The marker file
+
+For each recorded terminal a small file named
+`<socket path with / turned into %>-<terminal address>` sits in a data folder
+and holds the agent's PID. The shell checks only whether that file exists on
+every prompt, so a terminal with no record never calls the script and the
+prompt stays fast.
+
+### Shell start: reopen
+
+The shell's startup (`herdr-resume.zsh`, sourced at the end of `.zshrc`)
+runs `herdr-resume.py start <shell pid>` when the marker exists, and
+evaluates the shell code it prints. `start` decides in this order:
+
+1. No record: delete the marker.
+2. This shell is not the terminal's top program (a nested shell): do nothing.
+3. The record belongs to this boot and this program, so nothing was lost:
+   leave it. Whether an agent that ended here is cleared is decided as in
+   "After the agent ends: keep or clear".
+4. A child (the terminal has a `parent`): delete the marker and stop.
+5. Another terminal recorded the same session ID later (`resume.at`): clear
+   this record and print one line saying where it opens.
+6. Before reopening, rewrite the record as this shell's (`resume.pid=0`,
+   `resume.shell=<this boot>:<this shell>`). If the reopen fails and the
+   shell returns, the next prompt clears the record, so the failure is not
+   repeated.
+7. Print `[재개] claude --resume <ID>`, change to the folder and run it,
+   then keep its exit code in `_herdr_resume_exit`: the rest of the rc runs
+   before the first prompt and overwrites `$?`.
+
+Source it at the end of `.zshrc`, after everything that sets up the
+environment; only a syntax highlighter, which must stay last, may follow.
+The agent it reopens inherits the shell's environment at that line, so
+anything set up later is missing from it. On the source Mac, a `chpwd`
+hook further down that picks the GitHub CLI account by folder left
+reopened sessions on the wrong account until the line moved to the end.
+
+### After the agent ends: keep or clear
+
+An agent that ended under the same shell was not necessarily quit by the
+person: a shutdown kills it and leaves the shell. The exit code tells the two
+apart. Claude Code 2.1.322 and opencode 2.2.6 exit with 0 whenever the person
+quits them (`/exit`, Ctrl+C, Ctrl+D; idle or while a tool runs) and with
+128 or more on a signal (SIGTERM 143, SIGHUP 129 or 143, SIGKILL 137).
+
+- **On every prompt**, when the marker exists and its PID is gone, run
+  `herdr-resume.py prompt <exit code>`. Code 0 clears the record and the
+  marker; any other code keeps them. A record with `resume.pid=0` (a reopen
+  whose agent never recorded itself) is cleared whatever the code.
+- **Just before every command runs** (zsh `preexec`), in any shell of the
+  terminal, when the marker exists and its PID is gone, run
+  `herdr-resume.py command`: it clears the record. A command sent with
+  `hc send` counts; an empty Enter runs nothing and does not.
+- **Where the exit code comes from.** An agent started at the prompt: `$?`.
+  An agent `start` reopened: the value kept in step 7. An agent tab the app
+  or an agent opened with a program runs as
+  `zsh -lic '"$@"; exec "$0" -li'`, and `exec` loses `$?`: a DEBUG trap,
+  set only in a shell started with a command string, exports the code as
+  `HERDR_RESUME_EXIT` just before `exec`, and the new shell takes it and
+  unsets it (exporting only then keeps it out of the agent's environment).
+  A kept code stays until the next command, so a prompt redrawn by an empty
+  Enter decides the same way.
+- **Other terminals.** `mark` clears this boot's records of the same session
+  in other terminals whose agent is gone; otherwise a conversation ended in
+  one terminal could reopen in another after a reboot. Records from an
+  earlier boot are left to `start`.
+
+### Once at install: backfill
+
+`herdr-resume.py backfill` records sessions that were already running before
+the feature was installed.
+
+## Install layout
+
+| File here | Install to | Note |
+|---|---|---|
+| `herdr-resume.py` | `~/.claude/herdr-resume/herdr-resume.py` | Python 3.9 or later |
+| (data folder) | `~/.claude/herdr-resume/data/` | create it; the script keeps its marker files in `data/herdr-resume/` |
+| `herdr-resume.zsh` | e.g. `~/.config/zsh/herdr-resume.zsh`, sourced at the end of `~/.zshrc` (see "Shell start: reopen") | zsh only; for bash or fish see "Porting the shell side" |
+| SessionStart hook | `hooks.SessionStart` in `~/.claude/settings.json` | command: `CLAUDE_PLUGIN_DATA="$HOME/.claude/herdr-resume/data" python3 "$HOME/.claude/herdr-resume/herdr-resume.py" mark claude`, timeout 10 |
+| `opencode/herdr-resume/tui.js` | `~/.config/opencode/herdr-resume/tui.js`, and `"./herdr-resume"` in `plugins` of `~/.config/opencode/cli.json` | only for opencode 2.x users |
+
+`CLAUDE_PLUGIN_DATA` is the variable a Claude Code plugin hook receives; the
+script was written as a plugin hook, so a plain `settings.json` hook passes it
+by hand. Merge the hook into `settings.json`; never overwrite the file.
+
+After installing:
+
+- Run `CLAUDE_PLUGIN_DATA="$HOME/.claude/herdr-resume/data" python3 ~/.claude/herdr-resume/herdr-resume.py backfill` once to record the sessions already running.
+- Shells opened before the install have no prompt hook; agents exited in them keep their record until a new shell is opened.
+- Upgrading from the version that cleared every ended agent at the prompt: shells opened before the upgrade still run the old hook, which calls `prompt` without an exit code. That call fails with the usage error and keeps the record, so an agent quit in such a shell reopens after the next reboot unless the tab is closed. Restart those shells (quit the agent, `exec zsh -l`, resume it) when convenient.
+- A Claude Code session started before the hook was added does not record itself until it restarts.
+
+### Porting the shell side
+
+`herdr-resume.zsh` and the code `herdr-resume.py start` prints are zsh. For a
+person on bash or fish, port both and the suite together; keep the behaviour
+in "Shell start: reopen" and "After the agent ends: keep or clear".
+
+- **The guard.** It runs only where stdin and stdout are a terminal and
+  `HC_TERMINAL_ID` and `HC_TERMINAL_SOCKET` are set, so an agent's tool shell
+  or a script that reads the rc file skips it.
+- **The prompt hook.** zsh uses `precmd`. bash: append a function to
+  `PROMPT_COMMAND` and keep what is already there. fish: a function with
+  `--on-event fish_prompt`. Read the exit code first thing in it (bash `$?`
+  at the start of the `PROMPT_COMMAND` function, fish `$status`), before
+  any other command changes it.
+- **The pre-command hook.** zsh uses `preexec`. bash has none built in: a
+  `DEBUG` trap runs before every simple command (also inside
+  `PROMPT_COMMAND`, so guard against that), or use the bash-preexec
+  library. fish: a function with `--on-event fish_preexec`. Check in the
+  ported suite that an empty Enter does not fire it.
+- **The exec shape.** Look at how Herdr starts an agent tab in that shell
+  (`ps -o command= -p $$` inside one). If it ends in `exec` like zsh's
+  `"$@"; exec "$0" -li`, carry the code across the same way: bash's `DEBUG`
+  trap sees the next command in `$BASH_COMMAND` and the last code in `$?`.
+- **Where the start step runs.** At the end of the rc file, for the reason in
+  "Shell start: reopen". bash: the end of `~/.bashrc`. A login bash reads
+  `~/.bash_profile` and not `~/.bashrc`, so check how Herdr starts the shell
+  here (`ps -o command= -p $$` in a Herdr terminal) and, for
+  a login shell, that `~/.bash_profile` sources `~/.bashrc`. fish: the end of
+  `config.fish`, inside `if status is-interactive`.
+- **What `start` prints.** It prints `print -r -- '…'` lines and
+  `cd -- <folder> && claude --resume <ID>` for the shell to `eval`.
+  `print -r --` is zsh only: change those lines in `herdr-resume.py` to
+  `printf '%s\n' '…'`, and check that the `cd` line runs in the target shell.
+- **The suite.** `herdr-resume.test.sh` is a bash script but tests the zsh
+  side. It writes a test rc into its own `ZDOTDIR` that sources
+  `herdr-resume.zsh`, starts each terminal's shell as `/bin/zsh -l`, types
+  `zsh` to open nested shells, and starts one session as
+  `zsh -lic '…; exec "$0" -li'`, the shape Herdr's + menu uses. Change those
+  to the target shell (for bash, a `.bash_profile` in the suite's own `HOME`
+  instead of `ZDOTDIR`) and run the ported suite until it passes. The agent
+  stubs are `#!/bin/zsh` scripts and can stay: macOS ships zsh.
+
+## Tests
+
+`herdr-resume.test.sh` is the bash suite: `bash herdr-resume.test.sh [path to herdr-resume.py]` (default: the file beside it). It starts its own
+core with `HC_SESSION` so the person's core is never touched, and simulates a
+lost terminal by killing that core and starting it again. It ends with
+"전부 통과" when every scenario passes. It tests the zsh side; for another
+shell see "Porting the shell side". The scenarios:
+
+- Outside Herdr it does nothing.
+- A Claude session is recorded on its terminal; so is an `hc run` child.
+- If the Claude that ran the hook cannot be found, it fails with an error.
+- A claude started inside an agent does not overwrite the record, and the
+  reopen picks the main session.
+- After the person quits (code 0) the prompt clears the record, including
+  when the agent ran in a nested shell or in an app-opened tab.
+- An agent killed by a signal keeps its record through the prompt and an
+  empty Enter; the next command clears it. Killing the shell and the agent
+  together with SIGTERM keeps it too, and that session reopens after a loss.
+- In an app-opened tab killed by a signal the record stays, and the variable
+  carrying the code never reaches the agent.
+- A reopened agent killed by a signal keeps its record across an empty Enter;
+  one quit with code 0 is cleared and not reopened at the next loss.
+- When a conversation is recorded in a second terminal, the first one's
+  record is cleared if its agent is gone, kept if it is alive, and left alone
+  if it is from an earlier boot.
+- `prompt` without an exit code (an older shell) fails and keeps the record.
+- A suspended agent keeps its record when a command runs.
+- Opening a nested shell in a recorded terminal does not reopen anything.
+- After a loss, a running Claude reopens in its folder by session ID, and the
+  reopened agent records itself again.
+- Sessions exited earlier and `hc run` children are not reopened.
+- The same conversation in two terminals opens in one only.
+- A reopen that fails (conversation gone) leaves its error on screen, and the
+  cleared record is not retried.
+- A second loss reopens the running session again.
+- A backfilled session reopens too.
+
+The suite was checked against itself: each decision in `start`, `prompt` and
+`mark` was removed in turn, and the scenario covering it failed. The same was
+done for each guard of the keep-or-clear rule. It was then
+confirmed with real Claude Code sessions, and finally with one real reboot.
+
+## Known limits
+
+- Closing a tab ends its shell too, so the clean-up step never runs and the
+  marker file stays. A closed terminal never reopens, so it does no harm;
+  only a few bytes pile up.
+- A shell opened before the feature was installed has no prompt hook, so an
+  agent exited there keeps its record. Opening a new shell fixes it.
+- The keep-or-clear rule rests on how the agents exit: 0 when the person
+  quits them, 128 or more on a signal. Measure it again after a major update
+  of either: in a terminal of an isolated core, log `$?` from `precmd`, then
+  quit the agent each way (`/exit`, Ctrl+C, Ctrl+D, `kill -TERM`,
+  `kill -HUP`), idle and while a tool runs. If a person's quit stops being 0,
+  quit conversations reopen after a reboot; if a signal starts giving 0, a
+  shutdown clears every record again.
+- In a command line that runs something after the agent (`claude; echo done`),
+  the prompt sees the last command's code. Rare, and accepted.
+
+## Adding another agent
+
+Two things are needed: a way for that agent to leave its session ID and
+folder in the same labels when a session starts (its hooks or plugins), and
+its resume command in the script's `COMMANDS` table. opencode is added this way
+through its TUI plugin (`opencode --session <ID>`).

@@ -1,0 +1,10 @@
+{
+  "background": "#212121",
+  "foreground": "#d9d9d9",
+  "selection": "#343434",
+  "cursor": "#ffcb6b",
+  "ansi": [
+    "#000000", "#f07178", "#c3e88d", "#ffcb6b", "#82aaff", "#c792ea", "#89ddff", "#d9d9d9",
+    "#545454", "#f07178", "#c3e88d", "#ffcb6b", "#82aaff", "#c792ea", "#89ddff", "#ffffff"
+  ]
+}

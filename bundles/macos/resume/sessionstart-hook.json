@@ -1,0 +1,16 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "CLAUDE_PLUGIN_DATA=\"$HOME/.claude/herdr-resume/data\" python3 \"$HOME/.claude/herdr-resume/herdr-resume.py\" mark claude",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}
