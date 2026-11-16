@@ -1,6 +1,6 @@
 # Notifications in the macOS Notification Center
 
-Herdr (0.1.15) shows its notices only as a toast inside its own window, so a
+Herdr (0.1.16 at the time of writing) shows its notices only as a toast inside its own window, so a
 person working in another app hears a sound and sees nothing. Native
 Notification Center support is requested upstream (herdr-app issue #120) but
 not built. Since 0.1.15 a layout can name the mod that shows notifications
@@ -28,13 +28,15 @@ is actually looking. The in-window toast is gone in every case.
 | Part | Where | Role |
 |---|---|---|
 | `terminal-notifier` | `brew install terminal-notifier` | Posts the banners (they show under its name and icon) |
-| `system-toast` mod | `~/.config/herdr-app/mods/system-toast/` (`main.js`, `mod.json` from this folder) | Receives every notice, posts or suppresses it, closes at once; tracks posted agent banners in shared state `system-toast.posted` |
-| Layout copy | `~/.config/herdr-app/layouts/Herdr-Notification.json` | A clone of the shipped `main` layout that names the mod and hosts a zero-size watcher block |
+| `toast-custom` mod | `~/.config/herdr-app/mods/toast-custom/` (`main.js`, `mod.json` from this folder) | Receives every notice, posts or suppresses it, closes at once; tracks posted agent banners in shared state `toast-custom.posted` |
+| Layout copy | `~/.config/herdr-app/layouts/Herdr-Custom.json` | A clone of the shipped `main` layout that names the mod and hosts a zero-size watcher block. It is the home for every local change; the optional tab bar step uses it too |
 
 The same mod runs twice: as the toast overlay Herdr opens per notice, and as
 the watcher block (props `{"watch": true}`) that sees Herdr come to the front.
 Shipped layouts are restored on every start, which is why a clone is needed.
 The clone does not follow later changes to the shipped `main` layout.
+`herdr-app check` loads the mod once with no notice; the mod returns at once
+when `checking()` is true, so a check posts nothing.
 
 ## Install
 
@@ -46,20 +48,21 @@ The clone does not follow later changes to the shipped `main` layout.
    fr.julienxx.oss.terminal-notifier` and post again to get the prompt back).
    Banner style ("배너" / Banners) is the one that goes away by itself. Remove
    the test banner with `terminal-notifier -remove herdr-setup-test`.
-2. Copy `system-toast/` to `~/.config/herdr-app/mods/system-toast/` and run
-   `herdr-app check ~/.config/herdr-app/mods/system-toast`. The app adds its
+2. Copy `toast-custom/` to `~/.config/herdr-app/mods/toast-custom/` and run
+   `herdr-app check ~/.config/herdr-app/mods/toast-custom`. The app adds its
    own `gpui-kit.d.ts` and `jsconfig.json` there; leave them.
 3. Clone the shipped layout on this machine (it switches to the clone):
-   `herdr-app do layout.clone '{"name":"main","as":"Herdr-Notification"}'`.
+   `herdr-app do layout.clone '{"name":"main","as":"Herdr-Custom"}'`.
+   No spaces in the name: a layout file whose name has one is not read.
    Clone rather than copying someone else's file: the shipped layout differs
    between versions.
-4. Edit `~/.config/herdr-app/layouts/Herdr-Notification.json`:
-   - on the root object (`"id": "root"`), add `"toast": "system-toast"`;
+4. Edit `~/.config/herdr-app/layouts/Herdr-Custom.json`:
+   - on the root object (`"id": "root"`), add `"toast": "toast-custom"`;
    - in the children of the column with `"id": "work"`, append
-     `{"id": "notify-watch", "type": "block", "size": {"px": 0}, "content": {"mod": "system-toast", "props": {"watch": true}}}`.
+     `{"id": "notify-watch", "type": "block", "size": {"px": 0}, "content": {"mod": "toast-custom", "props": {"watch": true}}}`.
 
    The app reloads it on save. `herdr-app status` must show
-   `"layout": "Herdr-Notification"` and no errors.
+   `"layout": "Herdr-Custom"` and no errors.
 
 ## Verify
 
@@ -72,7 +75,7 @@ hc run --bg --no-parent --no-notify --name notify-test --cwd "$PWD" \
 ```
 
 - With Herdr frontmost: when it finishes, Herdr's sound plays and nothing
-  appears (ask the person to watch). `jq '."system-toast.posted"'
+  appears (ask the person to watch). `jq '."toast-custom.posted"'
   ~/.config/herdr-app/shared.json` stays empty.
 - With another app frontmost (ask the person, or `open -a Finder`): a banner
   appears and its group (`herdr-<terminal>`) shows up in that list.
@@ -82,5 +85,7 @@ hc run --bg --no-parent --no-notify --name notify-test --cwd "$PWD" \
 
 ## Undo
 
-`herdr-app do layout.switch '{"name":"main"}'`, then delete the clone and the
-mod folder. Do this once Herdr ships its own Notification Center support.
+Once Herdr ships its own Notification Center support: remove the `toast`
+field and the `notify-watch` block from `Herdr-Custom.json`, then delete the
+mod folder. If the layout holds nothing else of yours (no tab bar step),
+`herdr-app do layout.switch '{"name":"main"}'` and delete it instead.

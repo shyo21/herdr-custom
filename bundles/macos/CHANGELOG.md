@@ -1,19 +1,69 @@
-# 바뀐 점
+# Changes
 
-묶음을 새로 보낼 때마다 무엇이 바뀌었는지 날짜별로 적습니다. 처음 설치한다면 이 파일은 읽지 않아도 됩니다. README.md 대로 하면 최신 내용이 설치됩니다.
+One entry per bundle sent, newest first. A first install needs none of this:
+`HANDOFF.md` installs the current state. For a person who installed an
+earlier copy, the entries newer than their copy say what changed and why.
+Tell them, then follow the "Updating an earlier install" section of
+`HANDOFF.md`.
 
-이전 묶음으로 이미 설치했다면, 이 폴더를 풀어 둔 곳에서 Claude Code 를 열고 이렇게 말하면 됩니다.
+## 2026-11-16
 
-> 이 폴더의 HANDOFF.md 에서 "Updating an earlier install" 부분만 읽고 그대로 진행해 줘.
+- **Agents open tabs without moving the view.** The earlier skill opened a
+  tab and then put the person's view back on the tab they were on. Now it
+  opens the tab with `--focus false`, so the view never leaves, and says
+  which space and tab number it is. The view moves only when the person, in
+  their own message asking for the new session, asked to see it right away.
+  `--focus` exists from Herdr 0.1.16, so the app must be 0.1.16 or newer
+  (`skill/herdr/SKILL.md`).
+- **Notification mod and layout renamed.** The mod `system-toast` is now
+  `toast-custom`, its shared state key `toast-custom.posted`, and the layout
+  `Herdr-Notification` is now `Herdr-Custom`: the layout became the home for
+  every local change, not only notifications. After the rename, banners the
+  old mod was tracking are no longer removed when the person comes back to
+  Herdr; remove them once (`notify/`).
+- **Checking the notification mod.** `herdr-app check` on the mod sometimes
+  left an empty "Herdr" banner (about one run in ten on the source Mac). The
+  mod now returns at once while `checking()` is true
+  (`notify/toast-custom/main.js`).
+- **Tab bar (new, optional).** From Herdr 0.1.16 the tab bar shows an
+  agent's session title instead of the number on an unnamed tab and on the
+  tabs the + menu opens, and scrolling over it switches tabs. `tabbar/`
+  offers three changes the person picks from: numbers, + menu agent tabs that
+  open unnamed, and no tab switching by scrolling. Ask them
+  (`tabbar/TABBAR.md`).
+- **The theme is the person's choice.** Tastes differ, so the settings
+  snippet no longer sets `theme`. Ask the person which theme they want: an
+  app preset, the theme of the terminal they use now, or the included Vira
+  Graphene, which is now only an example. Leave an already installed theme as
+  it is (`settings/`).
+- **Audience.** The whole bundle is for the agent the person hands it to;
+  `README.md` and this file are now in English like the rest.
 
 ## 2026-11-12
 
-- **재부팅 뒤 대화 자동 재개:** macOS 소프트웨어 업데이트로 재시작하면 대화가 하나도 다시 열리지 않던 문제를 고쳤습니다. 시스템 종료는 에이전트를 먼저 끝내고 셸은 남겨 두어서, 셸이 프롬프트를 띄웁니다. 이전 묶음은 이 경우를 사람이 에이전트를 끝냈을 때와 구별하지 못해 재개 기록을 모두 지웠습니다. 이제는 에이전트가 종료 코드 0 으로 끝났을 때만 프롬프트에서 기록을 지우고, 다른 코드로 끝났으면 그 탭에서 다음 명령이 실행될 때 지웁니다. 사람이 `/exit`, Ctrl+C, Ctrl+D 로 끝내면 Claude Code 와 opencode 는 0 으로 끝납니다.
-- **같은 대화를 다른 탭에서 열 때:** 기록이 남은 대화를 다른 탭에서 다시 열면, 에이전트가 이미 끝난 앞 탭의 기록을 지웁니다. 지우지 않으면 새 탭에서 대화를 끝내도 재부팅 뒤 앞 탭에서 다시 열립니다.
-- 위 두 가지로 `resume/herdr-resume.py`, `resume/herdr-resume.zsh`, `resume/herdr-resume.test.sh`, `resume/DESIGN.md` 가 바뀌었습니다.
-- **업데이트 전부터 떠 있던 셸:** 옛 셸 코드를 그대로 씁니다. 그 안의 에이전트가 끝나면 프롬프트마다 `herdr-resume: 알 수 없는 사용법입니다: prompt` 한 줄이 찍히고 기록이 남아서, 다음 재부팅 때 그 대화가 다시 열립니다. 그 탭에서 `exec zsh -l` 을 치거나 한 번 재부팅하면 새 코드를 씁니다.
-- **스킬:** 셸로 돌아온 하위 세션에 에이전트가 `hc send` 로 명령을 보내면 글이 `<hc from="…">` 로 감싸여 셸이 문법 오류를 냈습니다. 이제 `env -u HC_TERMINAL_ID hc send` 로 보냅니다(`skill/herdr/SKILL.md`).
+- **Auto-resume after a reboot.** After a macOS software-update restart no
+  conversation reopened. Shutdown ends the agents first and leaves their
+  shells, which then show a prompt; the earlier copy could not tell this from
+  the person ending the agent and cleared every resume record. Now a record
+  is cleared at the prompt only when the agent exited with code 0; after any
+  other exit it is cleared when the next command runs in that tab. Claude
+  Code and opencode exit with 0 when the person ends them with `/exit`,
+  Ctrl+C or Ctrl+D.
+- **The same conversation in another tab.** When a conversation that has a
+  record is reopened in another tab, the record of the earlier tab, whose
+  agent has ended, is cleared. Otherwise ending the conversation in the new
+  tab would still reopen it in the earlier tab after a reboot.
+- These two changed `resume/herdr-resume.py`, `resume/herdr-resume.zsh`,
+  `resume/herdr-resume.test.sh` and `resume/DESIGN.md`.
+- **Shells started before the update** keep the old shell code. When an agent
+  in one ends, every prompt prints `herdr-resume: 알 수 없는 사용법입니다: prompt`
+  and the record stays, so that conversation reopens at the next reboot.
+  `exec zsh -l` in that tab, or one reboot, switches it to the new code.
+- **Skill.** A command an agent sent with `hc send` to a child that came back
+  as a shell was wrapped in `<hc from="…">`, which the shell rejected as a
+  syntax error. It now sends with `env -u HC_TERMINAL_ID hc send`
+  (`skill/herdr/SKILL.md`).
 
 ## 2026-11-11
 
-첫 묶음입니다.
+First bundle.

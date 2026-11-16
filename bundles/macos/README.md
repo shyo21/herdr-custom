@@ -1,18 +1,18 @@
-# Herdr 앱 전환 묶음(macOS)
+# Herdr app migration bundle (macOS)
 
-herdr TUI 에서 Herdr 데스크톱 앱으로 옮길 때 쓰는 묶음입니다. 들어 있는 것은 다음과 같습니다.
+This folder is written for a coding agent (Claude Code or similar). The
+person hands you the whole folder; nothing in it is meant for them to read.
 
-- 설정, 테마, 글꼴
-- 에이전트 스킬
-- 재부팅 뒤 대화 자동 재개
-- macOS 알림 센터 알림
+It moves the person from the herdr TUI to the Herdr desktop app with the
+setup of whoever sent it: settings and font, an example theme, the agent
+skill, auto-resume of conversations after a reboot, notifications in the
+macOS Notification Center, and an optional change to the tab bar. It was
+built and tested on an Apple Silicon Mac with zsh.
 
-Apple Silicon 맥과 zsh 에서 만들고 시험한 것입니다.
+- First install: follow `HANDOFF.md` from the top.
+- The person installed an earlier copy: read the entries of `CHANGELOG.md`
+  newer than their copy, then follow the "Updating an earlier install"
+  section of `HANDOFF.md`.
 
-이 폴더를 풀어 둔 곳에서 Claude Code 를 열고 이렇게 말하면 됩니다.
-
-> 이 폴더의 HANDOFF.md 를 읽고 그대로 진행해 줘.
-
-Claude Code 가 순서대로 진행합니다. TUI 세션 끝내기, TUI 지우기, 파일 삭제, 권한 변경처럼 되돌리기 어려운 일은 먼저 묻습니다. 마지막에는 직접 확인할 것을 알려 줍니다.
-
-이전 묶음으로 이미 설치했다면 CHANGELOG.md 를 먼저 보십시오. 무엇이 바뀌었는지와, 업데이트할 때 Claude Code 에 할 말이 적혀 있습니다.
+Talk to the person in their language, and ask before anything `HANDOFF.md`
+marks as hard to undo.

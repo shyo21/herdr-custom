@@ -45,7 +45,7 @@ The same mod runs in two roles:
      notifier.
    - Otherwise it posts the notification, then closes. Agent notifications
      get the group id `herdr-<terminal>` (so a newer one replaces the older)
-     and that id is appended to the shared state key `system-toast.posted`.
+     and that id is appended to the shared state key `toast-custom.posted`.
      App notices get `herdr-notice-<title>` and are not tracked.
    - The click action is `herdr-app do <action.name> '<args json>'`, run
      through the CLI's full path: the click is handled after the mod is gone,
@@ -54,10 +54,14 @@ The same mod runs in two roles:
      its content; `size_full` alone draws nothing).
 2. **Watcher**, a zero-size block in the layout with props `{"watch": true}`.
    `window()` is live, so `render` runs when it changes. On a false-to-true
-   change it removes every id in `system-toast.posted` and clears the list.
+   change it removes every id in `toast-custom.posted` and clears the list.
    It starts as false so notifications left from before a restart go on the
    first activation. A failed removal is reported with `notify()` as an app
    notice.
+
+`herdr-app check` loads the mod once with no notice and no props. `init`
+returns at once when `checking()` is true, before anything that posts; keep
+that guard in the Windows build, or a check can leave an empty notification.
 
 On macOS the posting and removal use `terminal-notifier` (`-group` to
 replace, `-remove <group>` to delete, `-activate dev.herdr.app` and
@@ -79,18 +83,20 @@ Verify that on Windows rather than assume it.
 
 ## Install
 
-1. Put the mod in `<app home>/mods/system-toast/` (`main.js`, `mod.json`;
+1. Put the mod in `<app home>/mods/toast-custom/` (`main.js`, `mod.json`;
    `herdr-app --skill` gives the app home) and run
    `herdr-app check <that folder>`.
 2. Clone the shipped layout on this machine (it switches to the clone):
-   `herdr-app do layout.clone '{"name":"main","as":"Herdr-Notification"}'`. Clone
+   `herdr-app do layout.clone '{"name":"main","as":"Herdr-Custom"}'`. Clone
    rather than copying the macOS file: the shipped layout differs per
-   platform and version.
-3. Edit `<app home>/layouts/Herdr-Notification.json`:
-   - on the root object (`"id": "root"`), add `"toast": "system-toast"`;
+   platform and version. No spaces in the name: a layout file whose name has
+   one is not read. This layout is the home for every local change; the
+   optional tab bar step uses it too.
+3. Edit `<app home>/layouts/Herdr-Custom.json`:
+   - on the root object (`"id": "root"`), add `"toast": "toast-custom"`;
    - in the children of the column with `"id": "work"` (or the column that
      holds the tab content, if Windows' layout differs), append
-     `{"id": "notify-watch", "type": "block", "size": {"px": 0}, "content": {"mod": "system-toast", "props": {"watch": true}}}`.
+     `{"id": "notify-watch", "type": "block", "size": {"px": 0}, "content": {"mod": "toast-custom", "props": {"watch": true}}}`.
 
    The app reloads it on save. `herdr-app status` must show the layout and no
    errors.
@@ -105,7 +111,7 @@ hc run --bg --no-parent --no-notify --name notify-test --label herdr.space=<spac
 ```
 
 - With Herdr in front: Herdr's sound plays and nothing appears; the person
-  watches. The `system-toast.posted` value in the app home's `shared.json`
+  watches. The `toast-custom.posted` value in the app home's `shared.json`
   stays empty.
 - With another app in front: a notification appears and its id joins that
   list.
@@ -118,5 +124,7 @@ hc run --bg --no-parent --no-notify --name notify-test --label herdr.space=<spac
 
 ## Undo
 
-`herdr-app do layout.switch '{"name":"main"}'`, then delete the clone and the
-mod folder. Do this once Herdr ships native system notifications.
+Once Herdr ships native system notifications: remove the `toast` field and
+the `notify-watch` block from `Herdr-Custom.json`, then delete the mod folder.
+If the layout holds nothing else of yours (no tab bar step),
+`herdr-app do layout.switch '{"name":"main"}'` and delete it instead.

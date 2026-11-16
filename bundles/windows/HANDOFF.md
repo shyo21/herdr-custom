@@ -15,8 +15,8 @@ you could not verify.
   folders. Look at a target before deleting it.
 - Once the app is installed, read the manuals it prints, `hc --skill` and
   `herdr-app --skill`, and prefer them where this folder disagrees. The one
-  exception is the space and tab-naming rule in the skill (step 5), which is a
-  deliberate override of the manual.
+  exception is the skill's rule for spaces, tab names and the person's view
+  (step 5), which is a deliberate override of the manual.
 - Do not stop or restart the person's Herdr app or core while they work in it
   without asking. Test on an isolated core instead (step 7).
 - Talk to the person in their language. This brief is in English only because
@@ -35,9 +35,26 @@ instead of the steps below. `CHANGELOG.md` lists what changed, by date.
    earlier folder, a diff of the two folders shows the exact lines. Add the
    new scenarios to the Windows tests and show that each new guard matters
    by removing it, as step 7 says.
-3. Shells started before the update run the old code until they restart. Ask
+3. From a copy dated before 2026-11-16 (the newest date in its
+   `CHANGELOG.md`; without that folder, a `system-toast` mod folder in the
+   app home marks one), also:
+   - Update Herdr to 0.1.16 or newer before replacing the skill: the new
+     skill passes `--focus false`, which older versions refuse.
+   - Rename the notification build: the mod folder becomes `toast-custom`,
+     its shared state key `toast-custom.posted`, and the layout
+     `Herdr-Custom` with both mod references changed. Add the `checking()`
+     guard `notify/DESIGN.md` describes. Switch with
+     `herdr-app do layout.switch '{"name":"Herdr-Custom"}'`, confirm with
+     `herdr-app status`, then delete the old layout file and mod folder.
+     Notifications the old build still tracked are no longer removed when
+     the person comes back to Herdr: remove them with the build's own
+     removal.
+   - Leave the installed theme as it is. The theme is now the person's
+     choice (step 6); tell them they can switch it.
+   - Offer step 9.
+4. Shells started before the update run the old code until they restart. Ask
    the person to reopen those tabs or reboot once.
-4. Report what you changed and how you verified it.
+5. Report what you changed and how you verified it.
 
 ## Steps
 
@@ -51,7 +68,8 @@ instead of the steps below. `CHANGELOG.md` lists what changed, by date.
    It adds a Start menu entry and sets up herdr-core (`hc`) itself. Ask the
    person to open the app, then confirm with `herdr-app status` and
    `hc server status`. On Windows `hc server status` never starts a core, so
-   a missing core means the app is not open yet.
+   a missing core means the app is not open yet. The skill (step 5) needs
+   Herdr 0.1.16 or newer; `herdr-app --version` shows it.
 
 2. **Move running work.** The app and the TUI do not share agents, and there
    is no session transfer. Conversations stay on disk: the person ends a TUI
@@ -83,24 +101,39 @@ instead of the steps below. `CHANGELOG.md` lists what changed, by date.
    the agent at the two manuals. Tell the person about its two extra rules:
    - One space per repository, named after it. An agent opens a tab in the
      space of the repository the tab starts in (a worktree counts as its
-     repository), creating that space when it is missing, then puts the
-     person's view back on the tab they were on and says where the new tab
-     is. Tabs stay unnamed and show their number. The app manual says to
-     name every space and tab; this rule overrides it. If the person wants
-     it otherwise, edit or delete the "Which space a tab goes in" section.
+     repository), creating that space when it is missing. It opens the tab
+     without moving the person's view (`--focus false`) and says which space
+     and tab number it is. The view moves only when the person, in their own
+     message, asked to see the new tab right away. Tabs stay unnamed: they
+     show their number with step 9's tab bar, and the agent's session title
+     with the one Herdr 0.1.16 ships. The app manual says to name every space
+     and tab; this rule overrides it. If the person wants it otherwise, edit
+     or delete the "Which space a tab goes in" section.
    - After a reboot, a parent reopens its `hc run` children from the
      `resume.*` labels. Those labels exist only once step 7 is done.
 
 6. **App settings.** Merge `settings/settings-snippet.json` into the app's
-   `settings.json` and copy `settings/themes/vira-graphene.json` into the
-   `themes/` folder beside it. The app manual gives the settings folder
+   `settings.json`. The app manual gives the settings folder
    (`~/.config/herdr-app` on macOS). The app applies `settings.json` on save.
    Tell the person what each value does:
    - `telemetry: false`: the default sends usage counts (version, OS, agent
      kinds, tab counts) once a day.
-   - `theme`, `font`: the theme file and the step 4 font.
+   - `font`: the step 4 font.
    - `font_ligatures: true`: draws `->` and the like as ligatures; the
      default is off.
+
+   The theme is the person's choice; tastes differ, so this folder sets
+   none. Ask which they want: one of the app's presets (`graphite`, `ink`,
+   `moss` are dark, `paper` is light), the shipped `atom-one-dark`, the theme
+   they use in their terminal today (Windows Terminal, for one), or
+   `settings/themes/vira-graphene.json`, the one the source Mac uses.
+   Settings has a theme picker that applies at once, so they can try them. A
+   theme brought over from their terminal becomes `themes/<name>.json` beside
+   `settings.json`, in the format the app's installed guide (`AGENTS.md` in
+   the app home) gives (background, foreground, selection, cursor and 16 ANSI
+   colors); `vira-graphene.json` is an example of that format. Put the choice
+   in `settings.json` as `theme`, copying a theme file into `themes/` first
+   when it is one.
 
    On macOS the sender also turned off font smoothing for the app; that is a
    macOS setting with no Windows counterpart.
@@ -119,13 +152,20 @@ instead of the steps below. `CHANGELOG.md` lists what changed, by date.
    uses only the Herdr mod API; replace the macOS notifier calls. Verify with
    `notify/fake-agent.ps1` while the person watches the screen.
 
-9. **Report.** Tell the person what you did, what you verified and how, and
+9. **Tab bar (optional).** Ask the person first, then follow
+   `tabbar/TABBAR.md`. It offers three changes, each a preference: numbers
+   instead of session titles on unnamed tabs, + menu agent tabs that open
+   unnamed, and no tab switching by scrolling over the tab bar. The mods use
+   only the Herdr mod API; the source Mac's edits in `tabbar/reference/` were
+   not run on Windows.
+
+10. **Report.** Tell the person what you did, what you verified and how, and
    what only they can check:
    - In Claude Code inside the app, Ctrl+V pastes a clipboard image. The app
      manual says Ctrl+V on Windows pastes clipboard text, so this may differ
      from macOS, where it worked as is.
    - Ctrl+C reaches the program while the Korean IME is on. It did on macOS.
-   - The tab and font look right.
+   - The theme they chose and the font look right.
    - After a reboot, the sessions they had open come back.
    - With Herdr in front a finished agent only makes a sound; with another
      app in front a notification appears, and it is gone after coming back to
@@ -133,14 +173,17 @@ instead of the steps below. `CHANGELOG.md` lists what changed, by date.
 
 ## Done when
 
-- The app runs with the theme and font, and the person has seen it.
+- The app runs with the theme the person chose and the font, and the person
+  has seen it.
 - The skill is in place, and a fresh Claude Code session asked to open a tab
-  in some repository opens it, unnamed, in that repository's space and puts
-  the person's view back (if the person kept the rule).
+  in some repository opens it, unnamed, in that repository's space without
+  moving the person's view (if the person kept the rule).
 - Auto-resume passes its tests on an isolated core, and one real reboot
   reopened the person's sessions.
 - Notifications behave as `notify/DESIGN.md` describes, checked with the fake
   agent and by the person.
+- If the person took step 9, the tab bar behaves as `tabbar/TABBAR.md`
+  describes for the changes they chose, checked by the person.
 - The TUI's Claude Code integration is gone, and no hook in
   `settings.json` points at a missing script.
 
@@ -158,5 +201,9 @@ instead of the steps below. `CHANGELOG.md` lists what changed, by date.
   relying on the keep-or-clear rule in `auto-resume/DESIGN.md`.
 - Out of the box, app notifications are a sound and an in-window toast only,
   and the toast cannot be turned off; step 8 replaces the toast.
+- The layout clone (`Herdr-Custom`) and the tab bar clones do not follow
+  later changes to the shipped `main` layout and mods. After a Herdr update,
+  compare them with the shipped ones and carry the changes over
+  (`tabbar/TABBAR.md` says how for the mods).
 - WSL can be attached as a separate machine:
   `hc machine add --via 'wsl.exe -d Ubuntu -e sh -c' --name wsl`.
