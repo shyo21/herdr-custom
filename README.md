@@ -4,7 +4,7 @@
 
 | 위치 | 내용 |
 |---|---|
-| `bundles/macos/`, `bundles/windows/` | 묶음에만 있는 문서와 파일. 받는 쪽 에이전트만 읽으므로 영어로 씁니다 |
+| `bundles/macos/`, `bundles/windows/` | 묶음에만 있는 문서와 파일. 받는 쪽 에이전트만 읽으므로 영어로 씁니다. `bundles/windows/` 아래 `windows/` 폴더의 코드는 Windows 에서 실제로 돌아간 뒤 피드백으로 돌아온 것이고, 여기서는 주석만 고칩니다. Mac 쪽 변경이 이 코드에도 필요하면 받는 쪽이 Windows 에서 고칠 일로 적습니다 |
 | `build.py` | 묶음 zip 을 만듭니다. 스킬, 모드, 재개 코드는 만들 때마다 chezmoi 의 main 에서 가져옵니다 |
 | `patches/` | chezmoi 의 재개 코드를 묶음의 설치 경로에 맞추는 패치 |
 | `dist/<날짜>/` | 보낸 묶음. 날짜는 그 묶음 `CHANGELOG.md` 의 가장 최근 항목입니다 |

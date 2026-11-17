@@ -6,6 +6,57 @@ earlier copy, the entries newer than their copy say what changed and why.
 Tell them, then follow the "Updating an earlier install" section of
 `HANDOFF.md`.
 
+## 2026-11-17
+
+- **Windows code that ran on Windows (new).** A Windows 11 install sent back
+  its auto-resume and notification builds with a report. They are now in
+  this folder as `auto-resume/windows/` and `notify/windows/`, and a first
+  install installs them instead of writing code from the designs
+  (`HANDOFF.md` steps 7 and 8). Their comments were translated, the mod's
+  header comment now names the click handler it really uses, and one line
+  of the mod puts back the bundle's behaviour for finished agents, which
+  that person had changed by choice; that line has not run as written. The
+  tab bar edits ran there unchanged. What has not been verified on Windows
+  yet is listed in "The Windows build" of each design; check those with the
+  person. A later macOS change the Windows code needs too will be listed
+  there under "Not in the Windows code yet", for you to make and test on
+  Windows, rather than written into `windows/` untested.
+- **An earlier Windows build is replaced.** A build an agent wrote from the
+  designs is replaced by the code in `windows/`, keeping only what the
+  person changed by choice (`HANDOFF.md`, "Updating an earlier install",
+  step 5). What it got wrong, found on that machine:
+  - With Fast Startup, the Windows default, `LastBootUpTime` does not change
+    across a shutdown, so it cannot tell a reboot. Identify each process by
+    its pid and start time instead, the `procStart` value in
+    `sessions\<pid>.json` (`auto-resume/DESIGN.md`).
+  - `hc` writes UTF-8: set `[Console]::OutputEncoding` to UTF-8 around every
+    `hc` call, or Korean folder names break.
+  - Splat the reopen command's arguments from a variable. `& $cmd @(...)`
+    passes them as one string, and the reopen fails after a real reboot. A
+    test stub for `claude` must be a script started like npm's `claude.ps1`
+    to catch this.
+  - A forced end leaves exit code 1 on Windows; the keep-or-clear rule needs
+    only "0 or not 0".
+  - Notifications need an app id with a Start menu shortcut, and a click
+    needs protocol activation with a compiled handler (a script host was
+    refused) that works around the foreground lock. The WinRT code runs on
+    Windows PowerShell 5.1, started with `-File` and separate arguments
+    (`notify/DESIGN.md`).
+- **Update steps.** Moving the notification mod to a new folder now
+  includes the registry values and the line in `main.js` that hold its path,
+  and `notify/DESIGN.md` says what to look for when checking the
+  `checking()` guard.
+- **The skill under PowerShell.** `HANDOFF.md` step 5 gives a PowerShell form
+  of the skill's `env -u HC_TERMINAL_ID hc send` line, for a command tool
+  that runs PowerShell; that form has not run on Windows yet.
+- **Mark of the Web.** Scripts copied out of this folder may be refused by
+  PowerShell's `RemoteSigned` policy; the ground rules of `HANDOFF.md` say
+  how to check and unblock them.
+- **Feedback.** Ask the person their checks before writing the report;
+  Windows interface ids written into code may stay through the personal
+  value search; put a `.diff` against this folder's copy beside each code
+  file (`FEEDBACK.md`).
+
 ## 2026-11-16
 
 - **Agents open tabs without moving the view.** The earlier skill opened a
@@ -68,7 +119,8 @@ Tell them, then follow the "Updating an earlier install" section of
   agent has ended, is cleared. Otherwise ending the conversation in the new
   tab would still reopen it in the earlier tab after a reboot.
 - These two changed the "After the agent ends: keep or clear" section, the
-  "Windows changes" table and the "Tests" section of `auto-resume/DESIGN.md`,
+  Windows table (now in "The Windows build") and the "Tests" section of
+  `auto-resume/DESIGN.md`,
   and the macOS code and tests in `auto-resume/reference/`. Carry the
   difference into the person's Windows build.
 - **Shells started before the update** run the old shell code until that tab

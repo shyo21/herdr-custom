@@ -3,10 +3,13 @@
 You are setting up the Herdr desktop app on this Windows machine for the
 person you work with. They have been running Claude Code inside the herdr TUI
 and want to move to the app, with the setup in this folder. The folder comes
-from someone who made the same move on macOS. Everything in it was built and
-tested on macOS with zsh; none of it has run on Windows. Treat it as a
-reference to adapt, verify each step on this machine, and tell the person what
-you could not verify.
+from someone who made the same move on macOS. Its Windows code
+(`auto-resume/windows/`, `notify/windows/`) and the tab bar ran on one
+Windows 11 machine and came back from there: install that code as it is,
+change only what this machine needs, and report what you changed. Each design
+lists what has not been verified on Windows yet; check those with the person.
+The rest was built and tested on macOS: verify each step on this machine, and
+tell the person what you could not verify.
 
 ## Ground rules
 
@@ -19,6 +22,13 @@ you could not verify.
   (step 5), which is a deliberate override of the manual.
 - Do not stop or restart the person's Herdr app or core while they work in it
   without asking. Test on an isolated core instead (step 7).
+- Scripts in this folder may carry Windows' Mark of the Web when the folder
+  came through a browser or a messenger, and PowerShell 7's default
+  `RemoteSigned` policy refuses to run such a script unsigned. Check each
+  script you install or run from here, `notify/fake-agent.ps1` included
+  (`Get-Item <file> -Stream Zone.Identifier`); if it
+  carries the mark, tell the person and run `Unblock-File` on it. Not seen
+  on Windows yet: earlier installs wrote their own scripts.
 - Talk to the person in their language. This brief is in English only because
   you are its reader.
 - If the install or an update fails, or the person stops it partway, still
@@ -33,39 +43,52 @@ instead of the steps below. `CHANGELOG.md` lists what changed, by date.
 1. **Herdr first.** If `herdr-app --version` is older than 0.1.16, update it
    before anything else: the new skill passes `--focus false`, which older
    versions refuse. An update restarts the app; ask the person first, as the
-   ground rules say. Afterwards compare the `Herdr-Custom` layout and the tab
-   bar clones with the shipped ones (see "Notes from macOS").
-2. **Back up.** Copy every installed file you will replace into one dated
-   folder outside `~/.claude/skills`, such as `~/herdr-backup-<YYYY-MM-DD>/`.
-   A copy left under `~/.claude/skills/` loads as a second skill.
+   ground rules say. Afterwards compare the `Herdr-Custom` layout
+   (`Herdr-Notification` in a copy older than 2026-11-16) and any tab bar
+   clones with the shipped ones (see "Notes from macOS").
+2. **Back up.** Copy every installed file you will replace or delete into
+   one dated folder outside `~/.claude/skills`, such as
+   `~/herdr-backup-<YYYY-MM-DD>/`, and export the HKCU registry keys a
+   notification build registered (`reg export`). A copy left under
+   `~/.claude/skills/` loads as a second skill.
 3. **Skill:** replace `~/.claude/skills/herdr/` with `skill/herdr/`,
    carrying over any edit someone made to the installed copy. Tell the person
    what changed, from `CHANGELOG.md`.
 4. **Settings:** merge, never replace. Keep the installed theme (the theme
    is the person's choice, step 6; tell them they can switch it) and the font
    name Windows registered; take only keys the snippet adds.
-5. **Auto-resume and notifications** are the person's own Windows builds.
-   Apply the changes `CHANGELOG.md` lists for dates newer than their copy. If
-   the person still has the earlier folder, a diff of the two folders shows
-   the exact lines. Without it, read the installed builds: a `system-toast`
-   mod folder in the app home marks a copy older than 2026-11-16, and an
-   auto-resume build that clears records at the prompt whatever the exit
-   code marks one older than 2026-11-12. Add the new scenarios to the Windows
-   tests and show that each new guard matters by removing it, as step 7 says.
-6. **From a copy older than 2026-11-16**, rename the notification build, in
-   this order:
-   - Remove the notifications the old build still tracks (the ids under
-     `system-toast.posted` in the app home's `shared.json`) with the old
-     build's removal, while it is still installed. The new build does not
-     know them. Herdr owns `shared.json`: leave the stale key there.
-   - Put the build in `mods/toast-custom/` with its shared state key changed
-     to `toast-custom.posted`, and add the `checking()` guard
-     `notify/DESIGN.md` describes.
-   - Write `layouts/Herdr-Custom.json` as a copy of the old layout file with
-     both `system-toast` references changed to `toast-custom`. Switch with
+5. **Auto-resume and notifications.** Find out which copy the person had: if
+   they still have the earlier folder, its `CHANGELOG.md`; otherwise the
+   installed builds tell. A `system-toast` mod folder in the app home marks a
+   copy older than 2026-11-16, an auto-resume build that clears records at
+   the prompt whatever the exit code marks one older than 2026-11-12, and
+   installed files that match `windows/` apart from comments and the
+   person's own changes mark a copy from 2026-11-17 on.
+   - **Installed from `windows/` (2026-11-17 or later):** apply the changes
+     `CHANGELOG.md` lists for dates newer than their copy.
+   - **Written by an agent from the designs (older copies):** replace both
+     builds with this folder's `windows/` code, which ran on a Windows
+     machine, instead of patching them. For a copy older than 2026-11-16,
+     first remove the notifications the old build still tracks: the ids
+     under `system-toast.posted` in the app home's `shared.json`, with the
+     old build's own removal, while it is still installed; the new build
+     does not know them, and Herdr owns `shared.json`, so leave the stale
+     key there. Then install as steps 7 and 8 say, over the same places,
+     with step 2's backup kept. Ask the person which of the old builds'
+     behaviours they changed by choice, re-apply only those, and report each
+     as "changed by the user's choice". Run the suite and the notification
+     checks as steps 7 and 8 say.
+6. **From a copy older than 2026-11-16**, finish the move to the new names
+   once step 5 has installed the notification build in `mods/toast-custom/`:
+   - Write `layouts/Herdr-Custom.json` as a copy of the old layout file
+     (`Herdr-Notification.json`) with both `system-toast` references changed
+     to `toast-custom`. Switch with
      `herdr-app do layout.switch '{"name":"Herdr-Custom"}'` and confirm with
-     `herdr-app status`; only then delete the old layout file and the
-     `system-toast` mod folder.
+     `herdr-app status`.
+   - Only then delete the old layout file and the `system-toast` mod folder,
+     and check that no registry value still points into that folder (the
+     protocol command and `IconUri`, "The Windows build" in
+     `notify/DESIGN.md`).
    - Do step 9.
 7. Shells started before the update run the old code until they restart. Ask
    the person to reopen those tabs or reboot once.
@@ -131,6 +154,12 @@ instead of the steps below. `CHANGELOG.md` lists what changed, by date.
      and tab; this rule overrides it.
    - After a reboot, a parent reopens its `hc run` children from the
      `resume.*` labels. Those labels exist only once step 7 is done.
+   - The skill's `env -u HC_TERMINAL_ID hc send …` line is a POSIX command;
+     Git Bash runs it as written. If the shell your command tool runs is
+     PowerShell, drop the variable for that one call instead:
+     `& { $k = $env:HC_TERMINAL_ID; $env:HC_TERMINAL_ID = $null; try { hc send <t> "…" } finally { $env:HC_TERMINAL_ID = $k } }`.
+     That form has not run on Windows yet: confirm the text arrives without
+     an `<hc from="…">` wrapper, and say in the feedback what you used.
    - The skill also lists opencode among what reopens. This folder's Windows
      design covers Claude Code only and ships no opencode plugin, so
      opencode sessions do not reopen here unless you build that part too;
@@ -142,7 +171,8 @@ instead of the steps below. `CHANGELOG.md` lists what changed, by date.
    Tell the person what each value does:
    - `telemetry: false`: the default sends usage counts (version, OS, agent
      kinds, tab counts) once a day.
-   - `font`: the step 4 font.
+   - `font`: the step 4 font, under the family name Windows registered, which
+     may differ from the snippet's macOS name.
    - `font_ligatures: true`: draws `->` and the like as ligatures; the
      default is off.
 
@@ -162,29 +192,64 @@ instead of the steps below. `CHANGELOG.md` lists what changed, by date.
    On macOS the sender also turned off font smoothing for the app; that is a
    macOS setting with no Windows counterpart.
 
-7. **Auto-resume.** Build it as `auto-resume/DESIGN.md` describes, adapted to
-   PowerShell. Read the whole document first; its "Windows changes" table
-   lists every macOS-only piece. Test on an isolated core (`HC_SESSION`),
-   simulating a lost terminal by killing that core: find its PID with
-   `hc server status --json` under the test's `HC_SESSION`, as the reference
-   suite does, and never kill by process name, which takes the person's core
-   and this conversation with it. Show that each guard
-   matters by removing it and watching its scenario fail. Then ask the person
-   for one real reboot.
+7. **Auto-resume.** Install the Windows build in `auto-resume/windows/`.
+   Read `auto-resume/DESIGN.md` first: what it does, and "The Windows build"
+   for how and what is not verified yet.
+   - It needs PowerShell 7 (`pwsh`) as the shell of Herdr's terminals: the
+     hook, the suite and the profile lines all run there. Windows ships only
+     Windows PowerShell 5.1. Check that `pwsh` exists and that a new Herdr
+     tab shows 7.x in `$PSVersionTable.PSVersion`. If not, tell the person
+     and stop this step: installing PowerShell 7 or changing Herdr's shell is
+     their call, and the build has not run on 5.1.
+   - Put `herdr-resume.ps1`, `profile.ps1` and `herdr-resume.test.ps1` in
+     `~/.claude/herdr-resume/`, or under `$env:CLAUDE_CONFIG_DIR` instead of
+     `~/.claude` when that variable is set; the profile lines look there.
+   - Add the lines and the hook entry `windows/WIRING.md` gives: the lines
+     at the very end of the PowerShell 7 profile
+     (`$PROFILE.CurrentUserCurrentHost`), the entry under `hooks.SessionStart`
+     in that folder's `settings.json`, with `<home>` written with forward
+     slashes (`C:/Users/<name>`; a backslash breaks the JSON string).
+   - In a Herdr terminal, run
+     `pwsh -NoProfile -File "$HOME/.claude/herdr-resume/herdr-resume.ps1" backfill`
+     once: it records the Claude Code sessions already running.
+   - Run the suite,
+     `pwsh -NoProfile -File "$HOME/.claude/herdr-resume/herdr-resume.test.ps1"`.
+     It needs the profile lines in place, and runs on its own core
+     (`HC_SESSION`) and its own `CLAUDE_CONFIG_DIR`. If you ever kill a core
+     by hand, find its PID with `hc server status --json` under that
+     `HC_SESSION`; never kill by process name, which takes the person's core
+     and this conversation with it.
+   - If you change the code, add a scenario for the change to the suite and
+     check that it fails without the change.
+   - Shells opened before this step, this conversation's included, have no
+     prompt hook: an agent quit there keeps its record and would reopen
+     after the reboot. Ask the person to reopen those tabs first.
+   - Make the changes that design lists under "Not in the Windows code yet",
+     with a scenario each in the suite.
+   - Work through the "Not verified on Windows yet" list of that design with
+     the person, the real reboot included: the reopen has not been through a
+     real reboot since its last fix.
 
-8. **Notifications.** Build them as `notify/DESIGN.md` describes: a mod that
-   sends Herdr's notices to Windows notifications instead of the in-window
-   toast, stays quiet while Herdr is in front, and clears what piled up when
-   the person comes back. The decision logic in `notify/reference/main.js`
-   uses only the Herdr mod API; replace the macOS notifier calls. Verify with
-   `notify/fake-agent.ps1` while the person watches the screen.
+8. **Notifications.** Install the Windows build in `notify/windows/` as the
+   "Install" section of `notify/DESIGN.md` says: a mod that sends Herdr's
+   notices to Windows notifications instead of the in-window toast, stays
+   quiet while Herdr is in front, and clears what piled up when the person
+   comes back. It writes the registry, so ask the person first, and its
+   scripts need PowerShell 7 as step 7 does. Verify with
+   `notify/fake-agent.ps1` while the person watches the screen ("Verify" in
+   that document); those cases have not been watched on Windows since the
+   build took its current name. Make the changes that design lists under
+   "Not in the Windows code yet", then work through its "Not verified on
+   Windows yet" list with the person.
 
 9. **Tab bar.** Follow `tabbar/TABBAR.md` and make all three of its
    changes: numbers instead of session titles on unnamed tabs, + menu agent
    tabs that open unnamed, and no tab switching by scrolling over the tab
    bar. They are part of this setup, not choices to ask about. The mods use
-   only the Herdr mod API; the source Mac's edits in `tabbar/reference/` were
-   not run on Windows.
+   only the Herdr mod API. The same edits ran on a Windows machine with
+   Herdr 0.1.16: its clones matched `tabbar/reference/` apart from line
+   endings, and the tab bar showed numbers. Scrolling over the tab bar and an
+   agent tab opened from the + menu were not checked there.
 
 10. **Report.** Tell the person what you did, what you verified and how, and
    what only they can check:
@@ -209,7 +274,7 @@ instead of the steps below. `CHANGELOG.md` lists what changed, by date.
   has seen it.
 - The skill is in place, and a fresh Claude Code session asked to open a tab
   in some repository opens it, unnamed, in that repository's space without
-  moving the person's view (if the person kept the rule).
+  moving the person's view.
 - Auto-resume passes its tests on an isolated core, and one real reboot
   reopened the person's sessions.
 - Notifications behave as `notify/DESIGN.md` describes, checked with the fake
@@ -232,7 +297,10 @@ instead of the steps below. `CHANGELOG.md` lists what changed, by date.
   on and showed a prompt; the first version took that for the person quitting
   and cleared every record. Check what a Windows shutdown or update restart
   does to an agent and its shell, and what exit code the agent leaves, before
-  relying on the keep-or-clear rule in `auto-resume/DESIGN.md`.
+  relying on the keep-or-clear rule in `auto-resume/DESIGN.md`. On Windows so
+  far, a forced end left exit code 1, and a shutdown with Fast Startup left
+  the records in place; a shutdown's effect on a running agent has not been
+  measured there.
 - Out of the box, app notifications are a sound and an in-window toast only,
   and the toast cannot be turned off; step 8 replaces the toast.
 - The layout clone (`Herdr-Custom`) and the tab bar clones do not follow

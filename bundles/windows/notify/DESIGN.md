@@ -2,11 +2,10 @@
 
 Herdr shows its notices only as a toast inside its own window, so a person
 working in another app hears a sound and sees nothing. On macOS this was
-fixed with a mod that sends notices to the Notification Center; this
-describes that build so you can rebuild it for Windows notifications. The
-code in `reference/` is the macOS build. Its decision logic uses only the
-Herdr mod API and should carry over; the part that posts and removes the
-system notification is macOS-only and has to be replaced.
+fixed with a mod that sends notices to the Notification Center. This
+describes that behaviour, the macOS build in `reference/`, and the Windows
+build in `windows/`, which ran on a Windows machine and is the one to
+install (see "The Windows build").
 
 ## Why a mod
 
@@ -61,30 +60,83 @@ The same mod runs in two roles:
 
 `herdr-app check` loads the mod once with no notice and no props. `init`
 returns at once when `checking()` is true, before anything that posts; keep
-that guard in the Windows build, or a check can leave an empty notification.
+that guard (the Windows build has it), or a check can leave an empty
+notification.
 
 On macOS the posting and removal use `terminal-notifier` (`-group` to
 replace, `-remove <group>` to delete, `-activate dev.herdr.app` and
 `-execute` for the click, no `-sound`).
 
-## Windows changes
+## The Windows build
 
-| macOS build | On Windows |
+`windows/` is the build that ran on a Windows 11 machine (Windows 11
+Enterprise build 22631, Herdr 0.1.16) and came back in that person's
+feedback; it had been in daily use there since 2026-11-12. Install it as
+"Install" says; do not write your own from this design. Only comments were
+translated for this folder, and the mod's header comment names the click
+handler the build really uses; every other line is what ran there. That
+build skipped notices of finished agents by the person's own choice; the
+copy here does what "Behaviour decided" says, so that one line has not run
+as written.
+
+| File | Role |
 |---|---|
-| `terminal-notifier` posts, replaces by `-group`, removes by `-remove` | A Windows toast tool that can do the same: post silently, replace by an id, remove by that id, and run a command or open Herdr on click. The BurntToast PowerShell module is one candidate; check how it handles each of these before relying on it. |
-| `-activate dev.herdr.app` brings Herdr forward on click | Whatever brings the Herdr window forward on Windows, together with the `herdr-app do agent.focus` call |
-| `exec("/usr/bin/which", ["herdr-app"])` finds the CLI | `where.exe herdr-app`, or the CLI's known install path |
-| `exec("terminal-notifier", [...])` | `exec` starts a program with its arguments and no shell; a PowerShell tool runs as `exec("pwsh", ["-NoProfile", "-Command", …])`, or `powershell` where PowerShell 7 is absent. Mind quoting |
-| Failure card text `macOS 알림 실패 · …` | Change the wording for Windows |
+| `windows/main.js`, `windows/mod.json` | the mod: `reference/main.js` with the notifier calls replaced |
+| `windows/toast.ps1` | posts and removes notifications through WinRT; run by Windows PowerShell 5.1 |
+| `windows/herdr-toast.cs` | the click handler, compiled on the machine into `herdr-toast.exe` |
+| `windows/install-shortcut.ps1` | makes the Start menu shortcut that carries the notifications' app id |
+| `windows/WIRING.md` | the layout edits, the registry values and the build command, as installed |
 
-Everything else (the roles, `window().active`, shared state, `closeOverlay`
-in `init`, the watcher block) uses the Herdr mod API and should work as is.
-Verify that on Windows rather than assume it.
+How each macOS-only piece was carried over:
 
-**What a click may run, and quoting.** If a click needs a registered URL
-protocol or any other registry change, ask the person first. Whatever a click
-runs may only call `herdr-app do agent.focus` with a terminal id taken from
-the notice (`t` followed by letters and digits); never pass an action name or
+| macOS build | Windows build |
+|---|---|
+| `terminal-notifier` posts, replaces by `-group`, removes by `-remove` | `toast.ps1` calls `ToastNotificationManager` directly, no module: posts silently (`<audio silent="true"/>`), replaces by `Tag` within the group `herdr`, removes by `History.Remove(tag, group, app)`. Agent notices are tagged `herdr-<terminal>`; a tag holds at most 64 characters, so app notices are tagged by a hash of their title. All tags go in one `remove` call, since starting Windows PowerShell is slow |
+| notifications show as terminal-notifier's | an app id is needed: `HKCU\Software\Classes\AppUserModelId\Herdr.Notify` plus a Start menu shortcut carrying that id (`install-shortcut.ps1`) |
+| `-activate dev.herdr.app` and `-execute` on click | protocol activation: `herdr-toast:focus/<terminal>` or `herdr-toast:show`. A script host (`wscript` with a `.vbs`) was refused as the protocol's handler, so the handler is a small program built with the .NET Framework `csc.exe` that ships with Windows. It runs `herdr-app do agent.focus --terminal <id>` itself, then raises the window. Windows' foreground lock blocked `SetForegroundWindow` alone, so it injects one Alt key press, and sends Esc once when the click came from inside the notification center, which otherwise stays on top |
+| `which herdr-app` for the click | the handler and the shortcut use the installer's path, `%LOCALAPPDATA%\Programs\herdr-app\herdr-app.exe`; the mod itself needs no CLI path |
+| `exec("terminal-notifier", …)` | `exec("powershell.exe", ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", <toast.ps1>, …args])`: Windows PowerShell 5.1, because the script loads WinRT types by name, and `-File` with separate arguments, so a title is never part of a command string. The script XML-escapes title and body. Its path comes from the mod API's `appHome()` |
+| card `macOS 알림 실패 · …` | `Windows 알림 실패 · …` |
+
+The build keeps the click rule of "What a click may run, and quoting": the
+handler accepts only `focus/` followed by 1 to 64 letters, digits, `_` and
+`-`, or `show`, logs and rejects anything else, and builds the `agent.focus`
+call itself. That id set is wider than a terminal id, but it cannot carry a
+space, a quote or a second argument.
+
+Three things hold the mod folder's path: the registry's protocol command,
+its `IconUri`, and `TOAST` in `main.js`. Moving or renaming the folder means
+changing all three. The Start menu shortcut points at the app, not the
+folder.
+
+Not verified on Windows yet, so check these with the person ("Verify") and
+say what you saw in the feedback:
+
+- The four cases of "Verify" since the build moved to the name
+  `toast-custom`, and `fake-agent.ps1`, which has not been run there.
+- An app notice posting while Herdr is in front.
+- That `herdr-app check` left no empty notification before the `checking()`
+  guard; on Windows the guard was added without seeing the failure. On
+  macOS, with the guard removed, `herdr-app check` printed a warning for the
+  program the mod started every time, while the empty notification itself
+  showed in about one run in ten. On a copy of the mod, look for the same
+  warning with the guard removed and for none with it back.
+- `toast.ps1` keeps Korean error text and is saved as UTF-8 without a BOM.
+  Windows PowerShell 5.1 reads such a file in the system code page, so that
+  text may show garbled in the failure card; no failure has been seen there
+  to tell.
+
+Not in the Windows code yet: none. A later macOS change the Windows code
+needs too is listed here rather than made in `windows/`, which holds only
+code that ran on Windows; after installing, make each listed change, test
+it, and report it in the feedback.
+
+## What a click may run, and quoting
+
+If a click needs a registered URL protocol or any other registry change, ask
+the person first. Whatever a click runs may only call
+`herdr-app do agent.focus` with a terminal id taken from the notice (letters
+and digits, no spaces or quotes); never pass an action name or
 arguments through from a URL, or any page that can open a link could run
 Herdr commands, `tab.new` with a program included. A notice's title and body
 come from agents' session titles, that is from conversation text: hand them
@@ -93,19 +145,39 @@ never spliced into a `-Command` string.
 
 ## Install
 
-1. Put the mod in `<app home>/mods/toast-custom/` (`main.js`, `mod.json`;
-   `herdr-app --skill` gives the app home) and run
-   `herdr-app check <that folder>`.
-2. Clone the shipped layout on this machine (it switches to the clone):
+Ask the person before step 3: it writes the registry, all under HKCU, with
+no elevation. `<app home>` is the folder `herdr-app --skill` gives
+(`~\.config\herdr-app` on the machine the build came from).
+
+1. Check that the app is at `%LOCALAPPDATA%\Programs\herdr-app\herdr-app.exe`,
+   as it was on the machine the build came from. If it is elsewhere, change that path in
+   `herdr-toast.cs` and `install-shortcut.ps1`, and say so in the feedback.
+2. Put `main.js`, `mod.json` and `toast.ps1` from `windows/` in
+   `<app home>\mods\toast-custom\`, with `herdr-toast.cs` and
+   `install-shortcut.ps1` beside them. Build the handler there with the
+   .NET Framework compiler:
+   `& "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:winexe /out:herdr-toast.exe herdr-toast.cs`.
+   The build pointed `IconUri` at a `herdr.png` of the Herdr icon in this
+   folder. The feedback did not ship the image or say where it came from,
+   and what a missing image does is not verified: use a PNG of the Herdr
+   icon if you can get one, otherwise leave `IconUri` out, and report what
+   the notification looked like.
+3. Write the registry values `windows/WIRING.md` lists, with the real
+   `<app home>`, then run `pwsh -NoProfile -File install-shortcut.ps1`.
+4. Run `herdr-app check <app home>\mods\toast-custom`. Then, in that
+   folder, run the helper the way the mod does:
+   `powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File toast.ps1 post herdr-test Herdr test`,
+   and the same with `remove herdr-test`. Both must exit 0, and the person
+   sees the notification come and go.
+5. Clone the shipped layout on this machine (it switches to the clone):
    `herdr-app do layout.clone '{"name":"main","as":"Herdr-Custom"}'`. Clone
-   rather than copying the macOS file: the shipped layout differs per
+   rather than copying another machine's file: the shipped layout differs per
    platform and version. No spaces in the name: a layout file whose name has
    one is not read. This layout is the home for every local change; the
    tab bar step uses it too.
-3. Edit `<app home>/layouts/Herdr-Custom.json`:
+6. Edit `<app home>\layouts\Herdr-Custom.json`:
    - on the root object (`"id": "root"`), add `"toast": "toast-custom"`;
-   - in the children of the column with `"id": "work"` (or the column that
-     holds the tab content, if Windows' layout differs), append
+   - in the children of the column with `"id": "work"`, append
      `{"id": "notify-watch", "type": "block", "size": {"px": 0}, "content": {"mod": "toast-custom", "props": {"watch": true}}}`.
 
    The app reloads it on save. `herdr-app status` must show the layout and no
@@ -138,4 +210,6 @@ hc run --bg --no-parent --no-notify --name notify-test --label herdr.space=<spac
 Once Herdr ships native system notifications: remove the `toast` field and
 the `notify-watch` block from `Herdr-Custom.json`, then delete the mod folder.
 If the layout holds nothing else of yours (no tab bar step),
-`herdr-app do layout.switch '{"name":"main"}'` and delete it instead.
+`herdr-app do layout.switch '{"name":"main"}'` and delete it instead. Then
+remove the shortcut (`install-shortcut.ps1 -Remove`) and the registry keys
+`windows/WIRING.md` lists, with the person's agreement.

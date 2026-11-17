@@ -1,11 +1,11 @@
 # Feedback for the sender (ask first)
 
-Everything in this folder was built and tested on macOS. The Windows parts
-are designs plus macOS reference code, and many of their "On Windows"
-choices are guesses. The sender wants to replace the guesses with what
-actually worked here, so that the next person on Windows gets a bundle that
-runs as it is. This step packs what you learned into one zip the person can
-send back.
+The Windows code in this folder ran on one Windows machine before it came
+here; the rest was built and tested on macOS, and each design still lists
+what has not been verified on Windows. The sender wants every part to be
+what actually worked on Windows, so that the next person there gets a bundle
+that runs as it is. This step packs what you learned into one zip the person
+can send back.
 
 ## When
 
@@ -55,17 +55,19 @@ feature:
   `not attempted`.
 - **Goal:** one line, as the bundle states it.
 - **What was built:** the files, where they are installed (personal parts of
-  paths replaced), and how they are wired (profile lines, the
-  `settings.json` hook entry, the layout's mod names).
-- **Assumptions:** for every row of the "Windows changes" tables in
-  `auto-resume/DESIGN.md` and `notify/DESIGN.md`, whether the "On Windows"
-  column held, and if not, what was done instead and why. Add what the tables
-  missed. Name the evidence: a command and what it printed, or a test.
+  paths replaced), how they are wired (profile lines, the `settings.json`
+  hook entry, the layout's mod names, registry values), and every change you
+  made to this folder's Windows code, with the reason.
+- **Assumptions:** for each item of the "Not verified on Windows yet" lists
+  in "The Windows build" of `auto-resume/DESIGN.md` and `notify/DESIGN.md`,
+  what you saw. For each row of their tables, whether it held here as
+  written, and if not, what was done instead and why. Add what they missed.
+  Name the evidence: a command and what it printed, or a test.
 - **Dead ends:** approaches that were tried and dropped, and why. A guess
   that failed is exactly what the sender has to remove.
-- **Tests:** the suite you wrote, the scenarios it covers, its last result,
-  which guards you removed to show they matter, and what the real reboot did
-  (or "reboot not verified").
+- **Tests:** the suite you ran (this folder's, or one you wrote), the
+  scenarios it covers, its last result, which guards you removed to show
+  they matter, and what the real reboot did (or "reboot not verified").
 - **How it was confirmed:** what the person or you saw it do on this machine
   (a notification appeared and cleared, a conversation reopened after the
   reboot), not only that it was built.
@@ -88,7 +90,9 @@ Then:
   A change needed to make the bundle's stated behaviour work on Windows is
   not a preference: it goes in. When you cannot tell which it was, ask the
   person. Their theme is their taste and is not recorded.
-- **The person's checks:** what they saw for the items `HANDOFF.md`'s report
+- **The person's checks:** ask the person about each of these before you
+  write the report, and record what they saw; where they cannot check one
+  now, record that and why. The items are the ones `HANDOFF.md`'s report
   step leaves to them (Ctrl+V pasting an image into Claude Code, Ctrl+C with
   the Korean IME on, the theme and font, the reboot, notifications).
 - **Suggested changes to the bundle:** what you would change in
@@ -122,7 +126,10 @@ Herdr's own IDs may stay: terminals (`t` plus a few letters and digits),
 tabs (`tb` plus 32 hex digits) and panes (`p` plus 32 hex digits). Then search
 the copies mechanically for the user name, the computer name, anything shaped
 like a UUID (8-4-4-4-12 hex digits with dashes, the shape of a session ID),
-and anything shaped like a token or key; nothing may remain.
+and anything shaped like a token or key; nothing may remain. The one
+exception: Windows interface and property ids written into code, such as
+the `Guid("…")` of a COM declaration in `notify/windows/install-shortcut.ps1`,
+are public constants and stay.
 
 ## Layout of the zip
 
@@ -132,16 +139,18 @@ herdr-windows-feedback-<YYYY-MM-DD>/
   code/
     auto-resume/       the final Windows build, its test suite, the profile
                        lines and the hook entry as installed
-    notify/            the final notification mod (main.js, mod.json) and
-                       any helper it runs
+    notify/            the final notification build: main.js, mod.json,
+                       toast.ps1, herdr-toast.cs, install-shortcut.ps1
+                       (not the built .exe or the icon)
     tabbar/            the edited tab bar clones
     skill/             only if the skill had to change on Windows
     settings/          only the keys this bundle sets, where Windows needed
                        a different value (e.g. the font family name)
 ```
 
-Copy the code as installed, after the cuts and replacements. A `.diff`
-beside a file, against this folder's reference copy, is welcome. Logs and
+Copy the code as installed, after the cuts and replacements. Beside each
+file, put a `.diff` against this folder's copy of it (`windows/` for the
+Windows code, `tabbar/reference/` for the tab bar). Logs and
 error output go in only where they show a failure, sanitized the same way.
 Runtime state (resume records, shared state) is data, not code: leave it
 out.
