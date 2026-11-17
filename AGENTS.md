@@ -14,6 +14,16 @@ this repo never keeps a hand copy of it.
   `bundles/`, or chezmoi `main`, optionally through a patch in `patches/`
   that rewrites deployed paths into the bundle's install layout. A file in
   `bundles/` that no zip includes fails the build.
+- **Windows code.** `bundles/windows/*/windows/` is code that ran on a
+  recipient's Windows machine and came back through `feedback/`. Here only
+  its comments are edited (translated to English, checked line by line
+  against the received copy); every other line stays as it ran. This Mac has
+  no PowerShell or C# compiler to run it, so a macOS change the Windows code
+  needs too is never made here. List it under "Not in the Windows code yet"
+  in that design's "The Windows build", with a dated CHANGELOG entry: the
+  recipient's agent makes and tests it on Windows. Code that comes back in
+  feedback with the change replaces the shipped copy, and the item leaves
+  the list.
 - **Build.** `python3 build.py` writes
   `dist/<date>/herdr-app-handoff-<os>.zip`, `<date>` being the newest entry
   of that bundle's `CHANGELOG.md`. `dist/` is committed and holds every

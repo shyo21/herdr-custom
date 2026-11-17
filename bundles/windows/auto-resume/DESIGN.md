@@ -2,13 +2,15 @@
 
 When a reboot or logout takes the Herdr terminals away and the person opens
 the app again, the Claude Code conversations that were running in their
-terminals reopen by themselves. This describes the macOS (zsh) build so you
-can rebuild it for Windows (PowerShell). The code in `reference/` is that
-build; it does not run on Windows as is.
+terminals reopen by themselves. This describes the behaviour, the macOS (zsh)
+build it was designed on, and the Windows (PowerShell) build in `windows/`,
+which ran on a Windows machine and is the one to install (see "The Windows
+build").
 
 ## Herdr behaviour it relies on
 
-Measured on macOS against an isolated core. Check each on Windows first.
+Measured on macOS against an isolated core. The Windows suite's loss
+scenarios rest on the same behaviour and pass there.
 
 - A terminal with keep on comes back, when the core restarts, as an empty
   shell at the same address. Its original command does not run again. Tabs
@@ -146,35 +148,82 @@ quits them (`/exit`, Ctrl+C, Ctrl+D; idle or while a tool runs) and with
 `herdr-resume.py backfill` records sessions that were already running before
 the feature was installed.
 
-## Windows changes
+## The Windows build
 
-| macOS build | On Windows |
+`windows/` is the PowerShell build that ran on a Windows 11 machine
+(Windows 11 Enterprise build 22631, Fast Startup on, PowerShell 7.6 running
+the profile, Herdr 0.1.16, hc 0.1.21, Claude Code 2.1.326) and came back in
+that person's feedback. Install it as `HANDOFF.md` step 7 says; do not write
+your own from this design. Only its comments were translated for this
+folder; every other line is what ran there.
+
+| File | Role |
 |---|---|
-| zsh `precmd` hook and `.zshrc` | PowerShell `prompt` function and `$PROFILE`; run the start step at the end of `$PROFILE`, for the reason given in "Shell start: reopen" |
-| exit code at the prompt: `$?` read first in `precmd` | `$LASTEXITCODE` read first in `prompt` (it holds the last native program's code); check what an agent quit by the person and one killed leave there on Windows |
-| zsh `preexec` before each command | PSReadLine runs no hook before a command; wrap the Enter key (`Set-PSReadLineKeyHandler -Key Enter` calling `[Microsoft.PowerShell.PSConsoleReadLine]::AcceptLine()` after the check) and skip empty lines |
-| app-opened agent tab `zsh -lic '"$@"; exec "$0" -li'`, code carried across `exec` by a DEBUG trap | see how Herdr starts an agent tab on Windows first; without an `exec` there is nothing to carry |
-| `herdr-resume.py start` prints zsh code for the shell to evaluate (`print -r -- '…'`, `cd -- <folder> && claude --resume <ID>`) | print code PowerShell runs and run it with `Invoke-Expression`, or have `start` print only the folder and the session and run them from the profile |
-| boot ID: `sysctl -n kern.bootsessionuuid` | any value that changes per boot, e.g. `(Get-CimInstance Win32_OperatingSystem).LastBootUpTime` |
-| foreground check: `ps -o pgid=,tpgid=` | Windows has no POSIX process groups; pick another test, e.g. whether the agent is a direct child of the terminal's top shell |
-| walking parents: `ps` PPID | `ParentProcessId` from `Get-CimInstance Win32_Process` |
-| liveness: `kill -0` | `Get-Process -Id` |
-| `python3` | usually `py` or `python` on Windows; rewriting the script in PowerShell is also fine |
-| marker name built from `HC_TERMINAL_SOCKET` | check that the variable exists on Windows and what its value looks like; it may hold characters a file name cannot |
-| hook wiring: `hooks.SessionStart` in `~/.claude/settings.json` (`reference/sessionstart-hook.json`), passing `CLAUDE_PLUGIN_DATA` by hand | the same entry, with a command line Windows can run |
+| `windows/herdr-resume.ps1` | every decision, as `herdr-resume.py` on macOS |
+| `windows/profile.ps1` | the shell side: `prompt` wrapper, Enter key wrapper, the start step |
+| `windows/herdr-resume.test.ps1` | the suite, on an isolated core with a stub `claude` |
+| `windows/WIRING.md` | the three profile lines and the `hooks.SessionStart` entry, as installed |
 
-The reference code keeps everything in one folder, `~/.claude/herdr-resume/`
-(the script, and a `data/` folder passed as `CLAUDE_PLUGIN_DATA`), and its
-test suite passes in that layout on macOS. `sessionstart-hook.json` is the
-`settings.json` form of the hook (POSIX shell syntax; adapt it to how Claude
-Code runs hook commands on Windows). Use your own layout if you prefer.
+How each macOS-only piece was carried over, and what showed it:
+
+| macOS build | Windows build |
+|---|---|
+| zsh `precmd` hook, sourced at the end of `.zshrc` | `prompt` wrapped by `profile.ps1`, dot-sourced by the last lines of the PowerShell 7 profile. It returns at once outside a Herdr terminal or when input or output is redirected |
+| `$?` read first in `precmd` | `$LASTEXITCODE` read first in `prompt`. The script runs inside the shell and its `hc` calls change `$LASTEXITCODE`, so the value is saved and put back around every call. A forced end leaves 1 on Windows, not 128 or more; the rule only needs "0 or not 0" (tests b1, x1) |
+| zsh `preexec` | the Enter key wrapped with `Set-PSReadLineKeyHandler`; empty lines skipped; a command sent with `hc send` passes through it too (tests x2, x3) |
+| app-opened agent tab, code carried across `exec` | no `exec` on Windows; the prompt of that tab's shell clears the record (tests f1, f2, r11) |
+| `start` prints shell code to evaluate | `start` returns an object (`Session`, `Cwd`, `Command`) and the profile runs it; no `Invoke-Expression` |
+| boot ID `kern.bootsessionuuid`, in `resume.shell` | **no boot ID.** `LastBootUpTime` does not change across a shutdown with Fast Startup, which is the Windows default. Every process is identified as `pid@start time (FILETIME)`, the value Claude Code writes as `procStart` in `sessions\<pid>.json`; `resume.shell` holds that identity of the terminal's top program, and a different identity means the terminal was lost. It also rejects a reused pid |
+| foreground check `pgid`/`tpgid` | "started under the terminal's top program with no other Claude Code process in between"; nested shells in between are allowed (tests g1, r12, n0) |
+| parents from `ps` | `ParentProcessId` from `Win32_Process`; the walk stops at a "parent" created later than its child, since Windows hands a dead parent's pid to new processes |
+| `kill -0` | `Get-Process -Id`, with the start time compared for pid reuse |
+| `python3` | rewritten in PowerShell; the hook runs `pwsh -NoProfile -NonInteractive -File …` |
+| marker name from `HC_TERMINAL_SOCKET` | the variable holds a path; `\ / : * ? " < > \|` become `%` in the file name |
+| hook entry, `CLAUDE_PLUGIN_DATA` passed by hand | not passed; `data\` sits beside the script. The hook JSON is read from stdin as UTF-8 bytes |
+
+Found only on Windows:
+
+- `hc` writes UTF-8. Read through the console code page, Korean folder names
+  in `resume.cwd` broke, so `[Console]::OutputEncoding` is set to UTF-8
+  around every `hc` call.
+- The reopen command has to be splatted from a variable
+  (`$argv = …; & $cmd @argv`). `& $cmd @(...)` written in place passed the
+  whole array as one argument: `claude.ps1` got `--resume <id>` as a single
+  string, and the reopen failed after the first real reboot.
+- The test stub for `claude` must be a script started the way npm's
+  `claude.ps1` is. A PowerShell function receives arguments differently and
+  hides the bug above.
+- A Windows shutdown with Fast Startup left the records in place: after the
+  power-on, three terminals tried to reopen their conversations.
+
+Not verified on Windows yet, so check these with the person (`HANDOFF.md`
+step 7) and say what you saw in the feedback:
+
+- A real reboot since the splatting fix. The one real reboot so far happened
+  before it, and its reopen failed with that bug.
+- The exit code an agent killed by a shutdown or an update restart leaves,
+  and whether its shell lives on to show a prompt.
+- Removing each guard to watch its scenario fail; the suite has not been
+  checked that way on Windows.
+- opencode: the Windows build covers Claude Code only.
+
+Not in the Windows code yet: none. A later macOS change the Windows code
+needs too is listed here rather than made in `windows/`, which holds only
+code that ran on Windows; after installing, make each listed change, test
+it, and report it in the feedback.
+
+`reference/` is the macOS build. It does not run on Windows; it stays here
+as the source a later macOS change is carried over from.
 
 ## Tests
 
 `reference/herdr-resume.test.sh` is the macOS bash suite. It starts its own
 core with `HC_SESSION` so the person's core is never touched, and simulates a
-lost terminal by killing that core and starting it again. Write the Windows
-suite the same way. The scenarios it covered:
+lost terminal by killing that core and starting it again.
+`windows/herdr-resume.test.ps1` does the same on Windows, with its own
+`CLAUDE_CONFIG_DIR` and a stub `claude`; it carries the scenarios below,
+adapted to PowerShell, and lists them by label in its own code. The
+scenarios of the macOS suite:
 
 - Outside Herdr it does nothing.
 - A Claude session is recorded on its terminal; so is an `hc run` child.
@@ -205,7 +254,7 @@ suite the same way. The scenarios it covered:
 - A second loss reopens the running session again.
 - A backfilled session reopens too.
 
-The suite was checked against itself: each decision in `start`, `prompt` and
+The macOS suite was checked against itself: each decision in `start`, `prompt` and
 `mark` was removed in turn, and the scenario covering it failed. The same was
 done for each guard of the keep-or-clear rule. It was then
 confirmed with real Claude Code sessions, and finally with one real reboot.

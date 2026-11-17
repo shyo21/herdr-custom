@@ -61,6 +61,13 @@ BUNDLES = {
     "windows": SHARED + resume("auto-resume/reference") + docs(
         "windows", "README.md", "CHANGELOG.md", "HANDOFF.md", "FEEDBACK.md",
         "auto-resume/DESIGN.md", "notify/DESIGN.md", "notify/fake-agent.ps1",
+        # Windows code that ran on a recipient's machine (feedback/); only its
+        # comments are edited here.
+        "auto-resume/windows/herdr-resume.ps1", "auto-resume/windows/profile.ps1",
+        "auto-resume/windows/herdr-resume.test.ps1", "auto-resume/windows/WIRING.md",
+        "notify/windows/main.js", "notify/windows/mod.json", "notify/windows/toast.ps1",
+        "notify/windows/herdr-toast.cs", "notify/windows/install-shortcut.ps1",
+        "notify/windows/WIRING.md",
     ) + [
         ("notify/reference/fake-agent.sh", ("repo", "bundles/macos/notify/fake-agent.sh"), 0o644),
         ("notify/reference/main.js", ("chezmoi", f"{MODS}/toast-custom/main.js"), 0o644),
