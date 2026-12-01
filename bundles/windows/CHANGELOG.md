@@ -6,6 +6,23 @@ earlier copy, the entries newer than their copy say what changed and why.
 Tell them, then follow the "Updating an earlier install" section of
 `HANDOFF.md`.
 
+## 2026-12-02
+
+- **Windows test to-do (new).** On herdr-core 0.1.23 the macOS suite's
+  simulated reboot started the core right after killing it; that start hung
+  about 10 s and failed, and every check after the loss failed. The macOS
+  suite was fixed (`auto-resume/reference/herdr-resume.test.sh`). The same
+  change to `herdr-resume.test.ps1` is now listed under "Not in the Windows
+  code yet" in `auto-resume/DESIGN.md`: make it, run the suite on Windows,
+  and report it in the feedback. Whether the Windows core hangs the same
+  way is not known.
+- **OSC 7577 (note).** From herdr-core 0.1.23 a lost terminal comes back
+  running the resume command its program reported over OSC 7577, if it
+  reported one; on Windows that needs PowerShell and an unelevated core.
+  Claude Code and opencode report none, so their terminals still come back
+  as empty shells and auto-resume works as before (`auto-resume/DESIGN.md`,
+  "Herdr behaviour it relies on").
+
 ## 2026-11-17
 
 - **Windows code that ran on Windows (new).** A Windows 11 install sent back

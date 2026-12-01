@@ -10,9 +10,15 @@ macOS (zsh) build, already pointed at one install folder,
 
 Measured on macOS against an isolated core.
 
-- A terminal with keep on comes back, when the core restarts, as an empty
-  shell at the same address. Its original command does not run again. Tabs
-  and panes opened in the app have keep on.
+- A terminal with keep on comes back, when the core restarts, at the same
+  address. From herdr-core 0.1.23 it comes back running the resume command
+  its program last reported over OSC 7577, if it reported one, and as an
+  empty shell otherwise. Claude Code (2.1.333) and opencode (2.4.3) report
+  none, so their terminals come back as empty shells and this feature
+  reopens them. If either starts reporting one, the terminal comes back
+  running the agent with no shell start, and this design needs another look.
+  Its original command does not run again. Tabs and panes opened in the app
+  have keep on.
 - Labels on a terminal (`hc label <t> key=value`, `key=` removes one) survive
   a core restart.
 - A child started with `hc run` comes back as a finished record without keep,
@@ -213,8 +219,10 @@ in "Shell start: reopen" and "After the agent ends: keep or clear".
 
 `herdr-resume.test.sh` is the bash suite: `bash herdr-resume.test.sh [path to herdr-resume.py]` (default: the file beside it). It starts its own
 core with `HC_SESSION` so the person's core is never touched, and simulates a
-lost terminal by killing that core and starting it again. It ends with
-"전부 통과" when every scenario passes. It tests the zsh side; for another
+lost terminal by killing that core, waiting until its processes are gone,
+and starting it again. It ends with "전부 통과" when every scenario passes,
+and stops at once with a FATAL line and exit code 1 when the core cannot be
+restarted. It tests the zsh side; for another
 shell see "Porting the shell side". The scenarios:
 
 - Outside Herdr it does nothing.
