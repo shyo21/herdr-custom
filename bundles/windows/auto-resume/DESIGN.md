@@ -12,9 +12,16 @@ build").
 Measured on macOS against an isolated core. The Windows suite's loss
 scenarios rest on the same behaviour and pass there.
 
-- A terminal with keep on comes back, when the core restarts, as an empty
-  shell at the same address. Its original command does not run again. Tabs
-  and panes opened in the app have keep on.
+- A terminal with keep on comes back, when the core restarts, at the same
+  address. From herdr-core 0.1.23 it comes back running the resume command
+  its program last reported over OSC 7577, if it reported one, and as an
+  empty shell otherwise; on Windows that needs PowerShell and an unelevated
+  core. Claude Code (2.1.333) and opencode (2.4.3) report none (checked in
+  their macOS builds), so their terminals come back as empty shells and this
+  feature reopens them. If either starts reporting one, the terminal comes
+  back running the agent with no shell start, and this design needs another
+  look. Its original command does not run again. Tabs and panes opened in
+  the app have keep on.
 - Labels on a terminal (`hc label <t> key=value`, `key=` removes one) survive
   a core restart.
 - A child started with `hc run` comes back as a finished record without keep,
@@ -207,10 +214,22 @@ step 7) and say what you saw in the feedback:
   checked that way on Windows.
 - opencode: the Windows build covers Claude Code only.
 
-Not in the Windows code yet: none. A later macOS change the Windows code
-needs too is listed here rather than made in `windows/`, which holds only
-code that ran on Windows; after installing, make each listed change, test
-it, and report it in the feedback.
+Not in the Windows code yet. A later macOS change the Windows code needs
+too is listed here rather than made in `windows/`, which holds only code
+that ran on Windows; after installing, make each listed change, test it,
+and report it in the feedback.
+
+- `herdr-resume.test.ps1`, `Lose` (2026-12-02). On herdr-core 0.1.23 the
+  macOS suite's restart, run right after killing the core, hung about 10 s
+  and failed. The next hc command then started a core without the suite's
+  environment, so every check after the loss failed (17 to 19 of 62). The
+  macOS suite now waits until every killed process is gone before
+  `hc server start`, and stops with a FATAL line and exit code 1 when they
+  do not go or the core does not start (`lose()` in
+  `reference/herdr-resume.test.sh`). `Lose` starts right after `taskkill`
+  and goes on after its FATAL line. Whether the Windows core hangs the same
+  way is not known: run the suite on herdr-core 0.1.23 or newer, then make
+  both changes either way.
 
 `reference/` is the macOS build. It does not run on Windows; it stays here
 as the source a later macOS change is carried over from.

@@ -61,3 +61,12 @@
    print -r -- "mark-failed $sid" >> $LOG
  print -r -- "running $sid $$" >> $LOG
  sleep 100000
+@@ -181,7 +181,7 @@
+ # `hc server status` starts a core when none answers, so nothing here asks the
+ # killed one whether it is gone; ps does. A start that meets it still going
+ # down hangs about 10 s and fails, and the next hc command then starts a core
+-# without this environment (docs/decisions/2026-12-02-herdr-resume-test-restart.md).
++# without this environment.
+ gone() { ! ps -p "${1// /,}" > /dev/null 2>&1; }
+ start_core() { START_OUT=$(T server start 2>&1); }
+ lose() {  # a reboot, as far as this core can tell

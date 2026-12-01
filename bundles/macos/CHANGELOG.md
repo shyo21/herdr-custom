@@ -6,6 +6,24 @@ earlier copy, the entries newer than their copy say what changed and why.
 Tell them, then follow the "Updating an earlier install" section of
 `HANDOFF.md`.
 
+## 2026-12-02
+
+- **Test suite restart (fix).** On herdr-core 0.1.23,
+  `resume/herdr-resume.test.sh` failed 17 to 19 of its 62 checks on every
+  run. Its simulated reboot started the core right after killing it; that
+  start hung about 10 s and failed, and the next hc command started a core
+  without the suite's environment, so every check after the loss failed.
+  The suite now waits until the killed processes are gone before starting
+  the core, and stops at once with a FATAL line and exit code 1 when the
+  core cannot be restarted. The suite runs from this bundle and the
+  auto-resume code is unchanged, so nothing installed needs updating; run
+  the suite from this copy (`resume/DESIGN.md`, "Tests").
+- **OSC 7577 (note).** From herdr-core 0.1.23 a lost terminal comes back
+  running the resume command its program reported over OSC 7577, if it
+  reported one. Claude Code and opencode report none, so their terminals
+  still come back as empty shells and auto-resume works as before
+  (`resume/DESIGN.md`, "Herdr behaviour it relies on").
+
 ## 2026-11-16
 
 - **Agents open tabs without moving the view.** The earlier skill opened a
