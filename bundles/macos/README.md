@@ -16,8 +16,9 @@ tab bar. It was built and tested on an Apple Silicon Mac with zsh.
 
 If an install or update fails, requires adapting steps for this Mac, or the
 person wants to share results, `FEEDBACK.md` drafts a sanitized Markdown
-report for GitHub Issues (`https://github.com/shyo21/herdr-custom/issues`)
-and posts it with permission or guides manual posting.
+report for GitHub Issues (`https://github.com/shyo21/herdr-custom/issues`),
+posts it with permission or guides manual posting, and can optionally open a
+linked PR after explicit approval.
 
 Talk to the person in their language, and ask before anything `HANDOFF.md`
 marks as hard to undo.

@@ -215,7 +215,9 @@ instead of the steps below. `CHANGELOG.md` lists what changed, by date.
     Issues (`https://github.com/shyo21/herdr-custom/issues`), show the full
     text for review, and either open the issue directly with their explicit
     permission (when `gh` or a GitHub tool is available) or give manual
-    posting instructions.
+    posting instructions. Once the issue is filed, if a verified
+    general-purpose fix is warranted, you may also ask permission to open a
+    linked PR.
 
 ## Done when
 
