@@ -33,7 +33,7 @@ tell the person what you could not verify.
   you are its reader.
 - If the install or an update fails, or the person stops it partway, still
   offer step 11 (`FEEDBACK.md`) at that point: a report of what broke helps
-  the sender most.
+  improve the repository most.
 
 ## Updating an earlier install
 
@@ -204,7 +204,7 @@ instead of the steps below. `CHANGELOG.md` lists what changed, by date.
    in `settings.json` as `theme`, copying a theme file into `themes/` first
    when it is one.
 
-   On macOS the sender also turned off font smoothing for the app; that is a
+   On macOS this setup also turns off font smoothing for the app; that is a
    macOS setting with no Windows counterpart.
 
 7. **Auto-resume.** Install the Windows build in `auto-resume/windows/`.
@@ -280,10 +280,11 @@ instead of the steps below. `CHANGELOG.md` lists what changed, by date.
      app in front a notification appears, and it is gone after coming back to
      Herdr; clicking one lands on that agent's tab.
 
-11. **Feedback for the sender (ask first).** Follow `FEEDBACK.md`: ask the
-    person whether you may make a report for whoever gave them this folder,
-    covering how its features were built on this machine and which of its
-    Windows guesses held. Make it only on a yes; they send it themselves.
+11. **Windows feedback (ask first).** Follow `FEEDBACK.md`: ask the person
+    whether you may make a sanitized report for the repository
+    (`https://github.com/shyo21/herdr-custom/issues`), covering how its
+    features were built on this machine and which of its Windows guesses
+    held. Make it only on a yes; they share it themselves.
 
 ## Done when
 

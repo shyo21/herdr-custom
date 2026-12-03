@@ -1,11 +1,12 @@
-# Feedback for the sender (ask first)
+# Windows feedback (ask first)
 
 The Windows code in this folder ran on one Windows machine before it came
 here; the rest was built and tested on macOS, and each design still lists
-what has not been verified on Windows. The sender wants every part to be
+what has not been verified on Windows. The maintainer wants every part to be
 what actually worked on Windows, so that the next person there gets a bundle
-that runs as it is. This step packs what you learned into one zip the person
-can send back.
+that runs as it is. This step packs what you learned into one sanitized zip
+the person can share via GitHub Issues
+(`https://github.com/shyo21/herdr-custom/issues`).
 
 ## When
 
@@ -29,15 +30,16 @@ A "no" stands for this run only; ask again at the next update.
 Make nothing, not even a staging folder, until the person says yes. Ask in
 their language, and tell them:
 
-- The person who gave them this folder asks for a report of how its features
-  were built on this Windows machine, to fix the Windows bundle for everyone
-  who gets it next.
+- The maintainer of `shyo21/herdr-custom` welcomes a sanitized report of how
+  these features were built on this Windows machine, to fix the Windows
+  bundle for everyone who gets it next.
 - What goes in: for each of the bundle's features, what was built, which of
   the bundle's assumptions held or failed, test results, and the final code.
   Their own requests beyond the bundle stay out.
 - Personal values are removed first, and they see the result before it is
   zipped.
-- They send the file themselves, however they like. You upload it nowhere.
+- They share the file themselves (for example by opening an issue at
+  `https://github.com/shyo21/herdr-custom/issues`). You upload it nowhere.
 
 If they say no, stop here; the install is complete without it.
 
@@ -64,7 +66,7 @@ feature:
   written, and if not, what was done instead and why. Add what they missed.
   Name the evidence: a command and what it printed, or a test.
 - **Dead ends:** approaches that were tried and dropped, and why. A guess
-  that failed is exactly what the sender has to remove.
+  that failed is exactly what the maintainer has to remove.
 - **Tests:** the suite you ran (this folder's, or one you wrote), the
   scenarios it covers, its last result, which guards you removed to show
   they matter, and what the real reboot did (or "reboot not verified").
@@ -166,5 +168,5 @@ out.
    redirected to OneDrive or similar, then another local folder. Delete the
    staging folder. If they cancel instead, delete the staging folder and make
    no zip.
-3. Tell them where the zip is, and that sending it to the person who gave
-   them this folder is up to them.
+3. Tell them where the zip is, and that sharing it (for example by opening an
+   issue at `https://github.com/shyo21/herdr-custom/issues`) is up to them.
