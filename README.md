@@ -35,14 +35,15 @@ The agent asks you to pick your color theme; all other customizations are instal
 - **Windows**:
   - Requires PowerShell 7 (`pwsh`) for auto-resume and notification scripts, plus the built-in .NET Framework `csc.exe` compiler for the notification click handler.
   - Assumes **native Windows mode**, not Herdr 0.1.19's WSL local mode (`Settings > Machines`), where local terminals, `hc`, and local mod `exec()` commands run inside Linux WSL.
-  - The Windows auto-resume and notification builds come from real Windows 11 feedback; items not yet verified on Windows (including the 0.1.19 `sheet-tabs-custom` edit) are listed in the bundle. If you test it on Windows, sharing a sanitized feedback zip via [GitHub Issues](https://github.com/shyo21/herdr-custom/issues) is welcome.
+  - The Windows auto-resume and notification builds come from real Windows 11 feedback; items not yet verified on Windows (including the 0.1.19 `sheet-tabs-custom` edit) are listed in the bundle.
+- **Feedback (macOS & Windows)**: Both bundles include `FEEDBACK.md`. When something breaks, needs adaptation for your environment, or you want to share results, your agent drafts a short sanitized Markdown report and, with your explicit approval, either opens a [GitHub Issue](https://github.com/shyo21/herdr-custom/issues) directly (when `gh` or a GitHub tool is available) or guides you to paste it manually.
 
 ## Repository Layout
 
 | Path | Description |
 |---|---|
-| `bundles/macos/` | macOS-specific agent instructions, notification helper, settings snippet, example theme, and shared tab bar guide |
-| `bundles/windows/` | Windows-specific agent instructions, PowerShell auto-resume build, WinRT notification build, and feedback guide |
+| `bundles/macos/` | macOS-specific agent instructions, notification helper, settings snippet, example theme, and shared tab bar and feedback guides |
+| `bundles/windows/` | Windows-specific agent instructions, PowerShell auto-resume build, and WinRT notification build |
 | `patches/` | Path patches applied when packaging scripts from the maintainer's dotfiles |
 | `build.py` | Packages the macOS and Windows zips into `dist/<date>/` (gitignored; published via GitHub Releases). Pulling shared hooks, skill, and mods requires the maintainer's local chezmoi source |
 

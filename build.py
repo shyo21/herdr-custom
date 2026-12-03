@@ -27,6 +27,7 @@ ZSH = "dot_config/zsh/herdr-resume.zsh"
 # (path in the bundle, source, mode). A source is ("repo", path under the
 # repo), ("chezmoi", path in the chezmoi source) or ("chezmoi", path, patch).
 SHARED = [
+    ("FEEDBACK.md", ("repo", "bundles/macos/FEEDBACK.md"), 0o644),
     ("skill/herdr/SKILL.md", ("chezmoi", SKILL), 0o644),
     ("settings/settings-snippet.json", ("repo", "bundles/macos/settings/settings-snippet.json"), 0o644),
     ("settings/themes/vira-graphene.json", ("repo", "bundles/macos/settings/themes/vira-graphene.json"), 0o644),
@@ -59,7 +60,7 @@ BUNDLES = {
         ("notify/toast-custom/mod.json", ("chezmoi", f"{MODS}/toast-custom/mod.json"), 0o644),
     ],
     "windows": SHARED + resume("auto-resume/reference") + docs(
-        "windows", "README.md", "CHANGELOG.md", "HANDOFF.md", "FEEDBACK.md",
+        "windows", "README.md", "CHANGELOG.md", "HANDOFF.md",
         "auto-resume/DESIGN.md", "notify/DESIGN.md", "notify/fake-agent.ps1",
         # Windows code that ran on a recipient's machine (feedback/); only its
         # comments are edited here.

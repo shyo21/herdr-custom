@@ -19,8 +19,12 @@ Tell them, then follow the "Updating an earlier install" section of
   hover tooltip is removed alongside showing tab numbers and disabling
   scroll-wheel tab switching. Minimum Herdr version is now 0.1.19
   (`HANDOFF.md`, `tabbar/TABBAR.md`).
-- **Public repository release (note).** Bundle wording was updated for the
-  public repository `https://github.com/shyo21/herdr-custom` (`README.md`).
+- **Public repository and GitHub Issues feedback (new).** Updated bundle
+  wording for the public repository `https://github.com/shyo21/herdr-custom`
+  and added a shared lightweight `FEEDBACK.md` that drafts a sanitized
+  Markdown report for GitHub Issues—posted directly with permission when
+  possible, or handed over with manual posting instructions (`README.md`,
+  `HANDOFF.md`, `FEEDBACK.md`).
 
 ## 2026-12-02
 

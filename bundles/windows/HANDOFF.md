@@ -280,11 +280,14 @@ instead of the steps below. `CHANGELOG.md` lists what changed, by date.
      app in front a notification appears, and it is gone after coming back to
      Herdr; clicking one lands on that agent's tab.
 
-11. **Windows feedback (ask first).** Follow `FEEDBACK.md`: ask the person
-    whether you may make a sanitized report for the repository
-    (`https://github.com/shyo21/herdr-custom/issues`), covering how its
-    features were built on this machine and which of its Windows guesses
-    held. Make it only on a yes; they share it themselves.
+11. **Feedback via GitHub Issues (ask first).** Follow `FEEDBACK.md`: ask
+    the person whether you may draft a sanitized Markdown report for GitHub
+    Issues (`https://github.com/shyo21/herdr-custom/issues`), covering what
+    held or needed adaptation on this Windows machine (only modified-file
+    diffs and relevant error snippets, no zip archive). Show the complete
+    redacted text first, then either post the issue directly with their
+    explicit approval (when `gh` or a GitHub tool is available) or give
+    manual posting instructions.
 
 ## Done when
 
@@ -301,8 +304,9 @@ instead of the steps below. `CHANGELOG.md` lists what changed, by date.
   person.
 - The TUI's Claude Code integration is gone, and no hook in
   `settings.json` points at a missing script.
-- The person was asked about the feedback zip of step 11; if they agreed, it
-  is in a local, unsynced folder and they know where.
+- The person was asked about sharing feedback via `FEEDBACK.md` (step 11); if
+  they agreed, the sanitized issue was posted with their approval or handed
+  over with manual posting instructions.
 
 ## Notes from macOS
 

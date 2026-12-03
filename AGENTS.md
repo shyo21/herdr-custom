@@ -39,8 +39,11 @@ skill, the auto-resume hooks) lives in their local chezmoi source,
 - **Only the theme is a choice.** The recipient's agent asks which theme
   the person wants; everything else (tab bar, font smoothing, the skill's
   rules) is applied as written, without asking.
-- **`feedback/` is local-only and gitignored.** Never commit third-party
-  feedback zips, real names, or environment reports to this public repository.
+- **Feedback comes through GitHub Issues (`FEEDBACK.md`).** Both bundles
+  share `bundles/macos/FEEDBACK.md`, which drafts a sanitized Markdown issue
+  and posts it directly with permission (or guides manual posting). Legacy
+  local feedback archives stay in gitignored `feedback/` and are never
+  committed to this public repository.
 - **Wiki.** The maintainer's homelab-wiki describes this repo in
   `local/macbook/herdr-app.md`; record changes in that folder's `log.md`.
 - **Commits.** `<type>: <Korean noun-phrase title>`, body in 해라체.

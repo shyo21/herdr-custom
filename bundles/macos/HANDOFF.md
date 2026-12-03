@@ -26,6 +26,8 @@ verify.
   without asking. Test on an isolated core instead (step 8).
 - Talk to the person in their language. This brief is in English only because
   you are its reader.
+- If the install or an update fails, stops partway, or requires adapting
+  steps for this Mac, offer `FEEDBACK.md` at that point.
 
 ## Updating an earlier install
 
@@ -82,7 +84,9 @@ instead of the steps below. `CHANGELOG.md` lists what changed, by date.
 7. Shells started before the update keep the old shell code until they
    restart. Tell the person what `CHANGELOG.md` says happens in them, and
    that `exec zsh -l` in an idle tab, or one reboot, ends it.
-8. Report what you replaced and how you verified it.
+8. Report what you replaced and how you verified it. If anything broke or
+   had to be adapted for this Mac (or the person wants to share results),
+   follow `FEEDBACK.md`.
 
 ## Steps
 
@@ -203,6 +207,15 @@ instead of the steps below. `CHANGELOG.md` lists what changed, by date.
       source Mac.
     - The theme they chose and the font look right.
     - After a reboot, the sessions they had open come back.
+
+12. **Feedback (optional, ask first).** If anything failed or had to be
+    adapted for this Mac (such as a non-zsh shell or a path/permission
+    difference), or if the person wants to share results, follow
+    `FEEDBACK.md`: ask first, draft a sanitized Markdown report for GitHub
+    Issues (`https://github.com/shyo21/herdr-custom/issues`), show the full
+    text for review, and either open the issue directly with their explicit
+    permission (when `gh` or a GitHub tool is available) or give manual
+    posting instructions.
 
 ## Done when
 
