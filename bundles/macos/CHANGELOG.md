@@ -6,6 +6,20 @@ earlier copy, the entries newer than their copy say what changed and why.
 Tell them, then follow the "Updating an earlier install" section of
 `HANDOFF.md`.
 
+## 2026-12-04
+
+- **Herdr 0.1.19 sheet layout and `sheet-tabs-custom` (changed).** Herdr
+  0.1.19 replaced the default `main` layout with the new sheet design
+  (`sheet-side`, `sheet-tabs`, `sheet-pane`, git branch in pane headers,
+  no status row, and layout options in Settings > Look) and made the shipped
+  `+` menu (`new-menu`) open agent tabs unnamed (#1447). `Herdr-Custom` is
+  now rebuilt from the 0.1.19 `main` layout, the tab bar clone is renamed
+  from `tabs-custom` to `sheet-tabs-custom` (cloned from `sheet-tabs`), and
+  `new-menu-custom` is dropped. On `sheet-tabs-custom`, the active tab's new
+  hover tooltip is removed alongside showing tab numbers and disabling
+  scroll-wheel tab switching. Minimum Herdr version is now 0.1.19
+  (`HANDOFF.md`, `tabbar/TABBAR.md`).
+
 ## 2026-12-02
 
 - **Test suite restart (fix).** On herdr-core 0.1.23,

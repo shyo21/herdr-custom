@@ -162,7 +162,9 @@ the feature was installed.
 the profile, Herdr 0.1.16, hc 0.1.21, Claude Code 2.1.326) and came back in
 that person's feedback. Install it as `HANDOFF.md` step 7 says; do not write
 your own from this design. Only its comments were translated for this
-folder; every other line is what ran there.
+folder; every other line is what ran there. This PowerShell build assumes
+native Windows mode (not Herdr 0.1.19's WSL local mode under Settings >
+Machines, where local terminals and `hc` run inside Linux WSL).
 
 | File | Role |
 |---|---|

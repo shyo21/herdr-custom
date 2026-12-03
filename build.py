@@ -33,7 +33,7 @@ SHARED = [
     ("tabbar/TABBAR.md", ("repo", "bundles/macos/tabbar/TABBAR.md"), 0o644),
 ] + [
     (f"tabbar/reference/{m}/{f}", ("chezmoi", f"{MODS}/{m}/{f}"), 0o644)
-    for m in ("tabs-custom", "new-menu-custom") for f in ("main.js", "mod.json")
+    for m in ("sheet-tabs-custom",) for f in ("main.js", "mod.json")
 ]
 
 

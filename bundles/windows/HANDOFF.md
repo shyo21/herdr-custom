@@ -40,12 +40,13 @@ tell the person what you could not verify.
 If the person set this up from an earlier copy of this folder, do this
 instead of the steps below. `CHANGELOG.md` lists what changed, by date.
 
-1. **Herdr first.** If `herdr-app --version` is older than 0.1.16, update it
-   before anything else: the new skill passes `--focus false`, which older
-   versions refuse. An update restarts the app; ask the person first, as the
-   ground rules say. Afterwards compare the `Herdr-Custom` layout
-   (`Herdr-Notification` in a copy older than 2026-11-16) and any tab bar
-   clones with the shipped ones (see "Notes from macOS").
+1. **Herdr first.** If `herdr-app --version` is older than 0.1.19, update it
+   before anything else: the rebuilt `Herdr-Custom` layout (`sheet-tabs`,
+   `sheet-side`, `sheet-pane`) and unnamed `+` menu agent tabs need 0.1.19.
+   An update restarts the app; ask the person first, as the ground rules say.
+   Afterwards compare the `Herdr-Custom` layout (`Herdr-Notification` in a
+   copy older than 2026-11-16) and the tab bar clone with the shipped ones
+   (see "Notes from macOS").
 2. **Back up.** Copy every installed file you will replace or delete into
    one dated folder outside `~/.claude/skills`, such as
    `~/herdr-backup-<YYYY-MM-DD>/`, and export the HKCU registry keys a
@@ -90,9 +91,23 @@ instead of the steps below. `CHANGELOG.md` lists what changed, by date.
      protocol command and `IconUri`, "The Windows build" in
      `notify/DESIGN.md`).
    - Do step 9.
-7. Shells started before the update run the old code until they restart. Ask
+7. **From a copy older than 2026-12-04** (or when `mods\tabs-custom\` or
+   `mods\new-menu-custom\` exist), move `Herdr-Custom` onto the 0.1.19
+   sheet layout:
+   - Make `sheet-tabs-custom` as step 9 (`tabbar/TABBAR.md`) says.
+   - Replace `<app home>\layouts\Herdr-Custom.json` with a fresh clone of
+     0.1.19's `main.json` (having backed up the old copy in step 2; add
+     `"cloned_from": {"name": "main", "version": "0.1.19"}`), then apply
+     `"toast": "toast-custom"` at the root, append the zero-size
+     `notify-watch` block to `work`, and point block `"id": "tabs"` at
+     `"sheet-tabs-custom"`.
+   - Switch with `herdr-app do layout.switch '{"name":"Herdr-Custom"}'` and
+     confirm `herdr-app status` shows `"layout": "Herdr-Custom"` with no
+     errors; only then delete old `mods\tabs-custom\` and
+     `mods\new-menu-custom\`.
+8. Shells started before the update run the old code until they restart. Ask
    the person to reopen those tabs or reboot once.
-8. Report what you changed and how you verified it, then do step 11, as at
+9. Report what you changed and how you verified it, then do step 11, as at
    the end of a first install.
 
 ## Steps
@@ -107,8 +122,8 @@ instead of the steps below. `CHANGELOG.md` lists what changed, by date.
    It adds a Start menu entry and sets up herdr-core (`hc`) itself. Ask the
    person to open the app, then confirm with `herdr-app status` and
    `hc server status`. On Windows `hc server status` never starts a core, so
-   a missing core means the app is not open yet. The skill (step 5) needs
-   Herdr 0.1.16 or newer; `herdr-app --version` shows it.
+   a missing core means the app is not open yet. This setup needs
+   Herdr 0.1.19 or newer; `herdr-app --version` shows it.
 
 2. **Move running work.** The app and the TUI do not share agents, and there
    is no session transfer. Conversations stay on disk: the person ends a TUI
@@ -150,7 +165,7 @@ instead of the steps below. `CHANGELOG.md` lists what changed, by date.
      and tab number it is. The view moves only when the person, in their own
      message, asked to see the new tab right away. Tabs stay unnamed: they
      show their number with step 9's tab bar, and the agent's session title
-     with the one Herdr 0.1.16 ships. The app manual says to name every space
+     with the one Herdr ships. The app manual says to name every space
      and tab; this rule overrides it.
    - After a reboot, a parent reopens its `hc run` children from the
      `resume.*` labels. Those labels exist only once step 7 is done.
@@ -242,14 +257,16 @@ instead of the steps below. `CHANGELOG.md` lists what changed, by date.
    "Not in the Windows code yet", then work through its "Not verified on
    Windows yet" list with the person.
 
-9. **Tab bar.** Follow `tabbar/TABBAR.md` and make all three of its
-   changes: numbers instead of session titles on unnamed tabs, + menu agent
-   tabs that open unnamed, and no tab switching by scrolling over the tab
-   bar. They are part of this setup, not choices to ask about. The mods use
-   only the Herdr mod API. The same edits ran on a Windows machine with
-   Herdr 0.1.16: its clones matched `tabbar/reference/` apart from line
-   endings, and the tab bar showed numbers. Scrolling over the tab bar and an
-   agent tab opened from the + menu were not checked there.
+9. **Tab bar.** Follow `tabbar/TABBAR.md` to create `sheet-tabs-custom`
+   with all three of its changes: numbers instead of session titles on
+   unnamed tabs, no hover tooltip on the active tab, and no tab switching by
+   scrolling over the tab bar. They are part of this setup, not choices to
+   ask about. Since Herdr 0.1.19 the shipped `+` menu already opens agent
+   tabs unnamed, so no `+` menu clone is needed. The mod uses only the Herdr
+   mod API. The earlier `tabs-custom` edit ran on Windows 0.1.16; the 0.1.19
+   `sheet-tabs-custom` edit was verified on macOS and has not been tested on
+   Windows yet, so check numbers, hover tooltip, scrolling, and `+` menu
+   agent tabs with the person and report them in feedback.
 
 10. **Report.** Tell the person what you did, what you verified and how, and
    what only they can check:
@@ -303,10 +320,15 @@ instead of the steps below. `CHANGELOG.md` lists what changed, by date.
   measured there.
 - Out of the box, app notifications are a sound and an in-window toast only,
   and the toast cannot be turned off; step 8 replaces the toast.
-- The layout clone (`Herdr-Custom`) and the tab bar clones do not follow
-  later changes to the shipped `main` layout and mods. After a Herdr update,
-  compare them with the shipped ones and carry the changes over
-  (`tabbar/TABBAR.md` says how for the mods).
-- WSL can be attached as a separate machine, for information only; do it
-  if the person asks, with their distribution's name:
-  `hc machine add --via 'wsl.exe -d Ubuntu -e sh -c' --name wsl`.
+- The layout clone (`Herdr-Custom`) and the tab bar clone
+  (`sheet-tabs-custom`) do not follow later changes to the shipped `main`
+  layout and `sheet-tabs` mod. After a Herdr update, compare them with the
+  shipped ones and carry the changes over (`tabbar/TABBAR.md` says how for
+  the mod).
+- From Herdr 0.1.19, Windows Settings > Machines can run "This computer"
+  directly inside a WSL distribution, in addition to attaching WSL as a
+  separate machine (`hc machine add --via 'wsl.exe -d Ubuntu -e sh -c' --name wsl`).
+  When WSL local mode is enabled, local terminals, `hc`, and local mod
+  `exec()` commands run inside Linux WSL rather than Windows PowerShell, so
+  this bundle's Windows PowerShell auto-resume (`auto-resume/windows/`) and
+  WinRT notifications (`notify/windows/`) do not apply in WSL mode.

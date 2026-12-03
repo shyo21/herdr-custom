@@ -4,7 +4,7 @@ You are setting up the Herdr desktop app on this Mac for the person you work
 with. They have been running coding agents (Claude Code, maybe opencode)
 inside the herdr TUI and want to move to the app, with the setup in this
 folder. The folder comes from someone who made the same move on an Apple
-Silicon Mac with zsh and Herdr 0.1.15, updated on 0.1.16; it was built and
+Silicon Mac with zsh and Herdr 0.1.15, updated on 0.1.19; it was built and
 tested there. Check
 each step on this machine anyway, and tell the person what you could not
 verify.
@@ -32,11 +32,12 @@ verify.
 If the person set this up from an earlier copy of this folder, do this
 instead of the steps below. `CHANGELOG.md` lists what changed, by date.
 
-1. **Herdr first.** If `herdr-app --version` is older than 0.1.16, update it
-   before anything else: the new skill passes `--focus false`, which older
-   versions refuse. An update restarts the app; ask the person first, as the
-   ground rules say. Afterwards compare the `Herdr-Custom` layout and the tab
-   bar clones with the shipped ones (see "Notes from the source Mac").
+1. **Herdr first.** If `herdr-app --version` is older than 0.1.19, update it
+   before anything else: the rebuilt `Herdr-Custom` layout (`sheet-tabs`,
+   `sheet-side`, `sheet-pane`) and unnamed `+` menu agent tabs need 0.1.19.
+   An update restarts the app; ask the person first, as the ground rules say.
+   Afterwards compare the `Herdr-Custom` layout and the tab bar clone with
+   the shipped ones (see "Notes from the source Mac").
 2. **Back up.** Copy every installed file you will replace into one dated
    folder outside `~/.claude/skills`, such as `~/herdr-backup-<YYYY-MM-DD>/`.
    A copy left under `~/.claude/skills/` loads as a second skill.
@@ -63,19 +64,33 @@ instead of the steps below. `CHANGELOG.md` lists what changed, by date.
      `shared.json`: leave the stale key there.
    - Do step 10, and turn font smoothing off as step 5 says if it is still
      on (`defaults read dev.herdr.app AppleFontSmoothing`).
-5. Run the auto-resume suite before and after, as step 8 says.
-6. Shells started before the update keep the old shell code until they
+5. **From a copy older than 2026-12-04** (or when `mods/tabs-custom/` or
+   `mods/new-menu-custom/` exist), move `Herdr-Custom` onto the 0.1.19
+   sheet layout:
+   - Make `sheet-tabs-custom` as step 10 (`tabbar/TABBAR.md`) says.
+   - Replace `~/.config/herdr-app/layouts/Herdr-Custom.json` with a fresh
+     clone of 0.1.19's `main.json` (having backed up the old copy in step 2;
+     add `"cloned_from": {"name": "main", "version": "0.1.19"}`), then apply
+     `"toast": "toast-custom"` at the root, append the zero-size
+     `notify-watch` block to `work`, and point block `"id": "tabs"` at
+     `"sheet-tabs-custom"`.
+   - Switch with `herdr-app do layout.switch '{"name":"Herdr-Custom"}'` and
+     confirm `herdr-app status` shows `"layout": "Herdr-Custom"` with no
+     errors; only then delete old `mods/tabs-custom/` and
+     `mods/new-menu-custom/`.
+6. Run the auto-resume suite before and after, as step 8 says.
+7. Shells started before the update keep the old shell code until they
    restart. Tell the person what `CHANGELOG.md` says happens in them, and
    that `exec zsh -l` in an idle tab, or one reboot, ends it.
-7. Report what you replaced and how you verified it.
+8. Report what you replaced and how you verified it.
 
 ## Steps
 
 1. **Install the app.** `brew install --cask herdr-app` (or the `.dmg` from
    https://herdr.dev/download/). Ask the person to open it; the app installs
    herdr-core itself and links `hc` and `herdr-core` into `~/.local/bin`.
-   Confirm with `herdr-app status` and `hc server status`. The skill
-   (step 7) needs Herdr 0.1.16 or newer; `herdr-app --version` shows it.
+   Confirm with `herdr-app status` and `hc server status`. This setup
+   needs Herdr 0.1.19 or newer; `herdr-app --version` shows it.
 
 2. **Move running work.** The app and the TUI do not share agents, and there
    is no session transfer. Conversations stay on disk: the person ends a TUI
@@ -149,7 +164,7 @@ instead of the steps below. `CHANGELOG.md` lists what changed, by date.
      and tab number it is. The view moves only when the person, in their own
      message, asked to see the new tab right away. Tabs stay unnamed: they
      show their number with step 10's tab bar, and the agent's session title
-     with the one Herdr 0.1.16 ships. The app manual says to name every space
+     with the one Herdr ships. The app manual says to name every space
      and tab; this rule overrides it.
    - After a reboot, a parent reopens its `hc run` children from the
      `resume.*` labels that step 8 writes.
@@ -174,10 +189,12 @@ instead of the steps below. `CHANGELOG.md` lists what changed, by date.
    names it. Verify with the fake agent it describes; the person watches the
    screen and checks that clicking a banner lands on that agent's tab.
 
-10. **Tab bar.** Follow `tabbar/TABBAR.md` and make all three of its
-    changes: numbers instead of session titles on unnamed tabs, + menu agent
-    tabs that open unnamed, and no tab switching by scrolling over the tab
-    bar. They are part of this setup, not choices to ask about.
+10. **Tab bar.** Follow `tabbar/TABBAR.md` to create `sheet-tabs-custom`
+    with all three of its changes: numbers instead of session titles on
+    unnamed tabs, no hover tooltip on the active tab, and no tab switching by
+    scrolling over the tab bar. They are part of this setup, not choices to
+    ask about. Since Herdr 0.1.19 the shipped `+` menu already opens agent
+    tabs unnamed, so no `+` menu clone is needed.
 
 11. **Report.** Tell the person what you did, what you verified and how, and
     what only they can check:
@@ -216,7 +233,8 @@ instead of the steps below. `CHANGELOG.md` lists what changed, by date.
   minute later. The shutdown kills the agents while their shells live on and
   show a prompt. The first version cleared every record then, and nothing
   reopened; the keep-or-clear rule in `resume/DESIGN.md` is the fix.
-- The layout clone (`Herdr-Custom`) and the tab bar clones do not follow
-  later changes to the shipped `main` layout and mods. After a Herdr update,
-  compare them with the shipped ones and carry the changes over
-  (`tabbar/TABBAR.md` says how for the mods).
+- The layout clone (`Herdr-Custom`) and the tab bar clone
+  (`sheet-tabs-custom`) do not follow later changes to the shipped `main`
+  layout and `sheet-tabs` mod. After a Herdr update, compare them with the
+  shipped ones and carry the changes over (`tabbar/TABBAR.md` says how for
+  the mod).
