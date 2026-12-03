@@ -33,9 +33,9 @@ file packaged into the release zips lives directly under `bundles/`.
 - **Only the theme is a choice.** The recipient's agent asks which theme
   the person wants; everything else (tab bar, font smoothing, the skill's
   rules) is applied as written, without asking.
-- **Feedback and PRs (`bundles/shared/FEEDBACK.md`).** Both bundles guide
-  agents to file a sanitized GitHub Issue first (posted directly with
-  permission or guided manually), and optionally open a linked PR after
-  explicit approval of the diff and PR text. Never commit third-party private
-  data or `dist/` zips.
+- **Feedback and PRs (`bundles/shared/FEEDBACK.md`).** Both bundles let
+  agents help file GitHub Issues (and optional linked PRs for general-purpose
+  fixes) using GitHub's native features freely, without forcing a rigid
+  format—requiring only personal-data scrubbing and explicit user permission
+  before posting. Never commit third-party private data or `dist/` zips.
 - **Commits.** `<type>: <Korean noun-phrase title>`, body in 해라체.

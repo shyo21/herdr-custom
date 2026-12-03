@@ -19,11 +19,10 @@ person what has not been verified on Windows yet.
   section of `HANDOFF.md`.
 
 At the end of either, or if something breaks or needs local adaptation,
-`FEEDBACK.md` has you ask the person whether to draft a sanitized Markdown
-report for GitHub Issues (`https://github.com/shyo21/herdr-custom/issues`),
-post it directly with their approval when possible or guide them to post it
-manually, and optionally open a linked PR for verified general-purpose fixes
-with explicit permission.
+`FEEDBACK.md` guides opening a GitHub Issue
+(`https://github.com/shyo21/herdr-custom/issues`) and an optional linked PR
+after scrubbing personal values and getting explicit permission, or guiding
+manual posting when direct posting is unavailable.
 
 Talk to the person in their language, and ask before anything `HANDOFF.md`
 marks as hard to undo.

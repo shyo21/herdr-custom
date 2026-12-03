@@ -27,15 +27,13 @@ Tell them, then follow the "Updating an earlier install" section of
   Linux WSL rather than Windows PowerShell, so this bundle's Windows
   PowerShell auto-resume and WinRT notifications do not apply in WSL mode
   (`HANDOFF.md`, `auto-resume/DESIGN.md`, `notify/DESIGN.md`).
-- **Public repository and lightweight GitHub Issues / PR feedback (changed).**
-  Updated bundle wording for the standalone public repository
-  `https://github.com/shyo21/herdr-custom`, and replaced the heavy Windows
-  feedback zip workflow with a shared lightweight `FEEDBACK.md` (included in
-  both macOS and Windows bundles). It drafts a sanitized Markdown report
-  with only modified-file diffs and relevant error snippets, shows the final
-  text for review, opens a GitHub Issue directly with permission when
-  possible or guides manual posting, and optionally opens a linked PR after
-  explicit approval (`README.md`, `HANDOFF.md`, `FEEDBACK.md`).
+- **Public repository and GitHub Issues / PR feedback (changed).** Updated
+  bundle wording for `https://github.com/shyo21/herdr-custom`, and replaced
+  the old Windows feedback zip workflow with a shared `FEEDBACK.md` (included
+  in both macOS and Windows bundles). It leaves issue/PR format flexible
+  (with a short optional template) while requiring personal-data scrubbing
+  and explicit user permission before opening a GitHub Issue or optional
+  linked PR, with manual fallback (`README.md`, `HANDOFF.md`, `FEEDBACK.md`).
 
 ## 2026-12-02
 

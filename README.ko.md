@@ -36,7 +36,7 @@ macOS와 Windows용 [Herdr](https://herdr.dev) 데스크톱 앱 커스텀 설정
   - 자동 재개와 알림 스크립트에 PowerShell 7(`pwsh`)이 필요하고, 알림 클릭 처리기 빌드에 Windows 기본 .NET Framework `csc.exe`를 씁니다.
   - **Windows 네이티브 모드**를 전제로 합니다. Herdr 0.1.19의 `Settings > Machines`에서 WSL 로컬 모드를 켜면 로컬 터미널, `hc`, 로컬 모드의 `exec()`가 Linux WSL 안에서 돌므로 PowerShell 자동 재개와 WinRT 알림은 동작하지 않습니다.
   - Windows 자동 재개와 알림 코드는 실제 Windows 11 피드백으로 검증된 코드를 담았으며, 아직 Windows에서 확인되지 않은 항목(0.1.19 `sheet-tabs-custom` 포함)은 묶음 문서에 목록으로 남아 있습니다.
-- **피드백과 기여 (macOS·Windows 공통)**: 두 묶음 모두 `FEEDBACK.md`를 담고 있습니다. 설치가 실패하거나 환경 차이로 코드를 고쳐야 했을 때, 또는 결과를 공유하고 싶을 때 에이전트가 개인 정보를 지운 마크다운 리포트를 작성해 보여 주고, 허가를 받으면 [GitHub Issues](https://github.com/shyo21/herdr-custom/issues)에 직접 등록하거나 직접 등록할 수 없는 환경이면 수동 등록 방법을 안내합니다. 이슈를 올린 뒤 다른 사용자에게도 도움이 되는 검증된 수정 사항이 있으면, 전체 diff와 PR 본문을 보여 주고 허가를 받아 이슈와 연결된 PR(`Closes #N` 또는 `Refs #N`)까지 올릴 수 있습니다.
+- **피드백과 기여 (macOS·Windows 공통)**: 두 묶음 모두 `FEEDBACK.md`를 담고 있습니다. 문제나 개선점이 있으면 [GitHub Issues](https://github.com/shyo21/herdr-custom/issues)에 자유롭게 올릴 수 있고(필요하면 이슈와 연결된 PR도 가능), 에이전트가 개인 정보를 지운 내용을 먼저 보여 준 뒤 허가를 받아 직접 올리거나 수동 등록 방법을 안내합니다.
 
 ## 저장소 구조
 

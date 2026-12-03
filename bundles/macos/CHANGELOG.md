@@ -19,13 +19,11 @@ Tell them, then follow the "Updating an earlier install" section of
   hover tooltip is removed alongside showing tab numbers and disabling
   scroll-wheel tab switching. Minimum Herdr version is now 0.1.19
   (`HANDOFF.md`, `tabbar/TABBAR.md`).
-- **Public repository and GitHub Issues feedback (new).** Updated bundle
-  wording for the standalone public repository
-  `https://github.com/shyo21/herdr-custom` and added a shared lightweight
-  `FEEDBACK.md` that drafts a sanitized Markdown report for GitHub Issues
-  (posted directly with permission when possible, or handed over with manual
-  posting instructions) with an optional linked PR after the issue is filed
-  (`README.md`, `HANDOFF.md`, `FEEDBACK.md`).
+- **Public repository and GitHub Issues / PR feedback (new).** Updated bundle
+  wording for `https://github.com/shyo21/herdr-custom` and added a shared
+  `FEEDBACK.md` guiding agents to open GitHub Issues (and optional linked
+  PRs) freely after scrubbing personal values and getting explicit user
+  permission, with manual fallback (`README.md`, `HANDOFF.md`, `FEEDBACK.md`).
 
 ## 2026-12-02
 
