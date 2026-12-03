@@ -280,14 +280,16 @@ instead of the steps below. `CHANGELOG.md` lists what changed, by date.
      app in front a notification appears, and it is gone after coming back to
      Herdr; clicking one lands on that agent's tab.
 
-11. **Feedback via GitHub Issues (ask first).** Follow `FEEDBACK.md`: ask
-    the person whether you may draft a sanitized Markdown report for GitHub
-    Issues (`https://github.com/shyo21/herdr-custom/issues`), covering what
-    held or needed adaptation on this Windows machine (only modified-file
-    diffs and relevant error snippets, no zip archive). Show the complete
-    redacted text first, then either post the issue directly with their
-    explicit approval (when `gh` or a GitHub tool is available) or give
-    manual posting instructions.
+11. **Feedback via GitHub Issues and optional PR (ask first).** Follow
+    `FEEDBACK.md`: ask the person whether you may draft a sanitized Markdown
+    report for GitHub Issues (`https://github.com/shyo21/herdr-custom/issues`),
+    covering what held or needed adaptation on this Windows machine (only
+    modified-file diffs and relevant error snippets, no zip archive). Show the
+    complete redacted text first, then either post the issue directly with
+    their explicit approval (when `gh` or a GitHub tool is available) or give
+    manual posting instructions. Once the issue is filed, if a verified
+    general-purpose fix is warranted, you may also ask permission to open a
+    linked PR.
 
 ## Done when
 

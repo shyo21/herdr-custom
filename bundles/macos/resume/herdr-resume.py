@@ -1,0 +1,309 @@
+#!/usr/bin/env python3
+"""Reopen Claude Code and opencode sessions in Herdr terminals after the terminal is lost.
+
+The record is a set of hc labels on the terminal (resume.*). A flag file per
+terminal under $CLAUDE_PLUGIN_DATA/herdr-resume/ holds the agent's pid, so the
+shell's prompt hook can skip hc while the agent is still running.
+
+  mark claude                                SessionStart hook; the hook JSON on stdin
+  mark opencode <session> <dir> <pid>        opencode TUI plugin
+  start <shell pid>                          the terminal's top shell at startup: prints
+                                             the shell code that reopens the session, or nothing
+  prompt <exit code>                         a prompt in any shell of the terminal after the
+                                             agent ended: drops the record on code 0
+  command                                    a command about to run in any shell of the
+                                             terminal: drops the record once its agent is gone
+  backfill                                   records the agents already running (once, at install)
+
+A loss is told apart from a normal exit by the terminal's top program: a kept
+terminal comes back with a new one, while an agent that exits normally leaves
+the top program in place (`exec "$0" -li` keeps its pid too). The record names
+the top program it was made under as "<boot session>:<pid>", since pids restart
+low after a reboot.
+
+An agent that ended under the same top program keeps its record unless it
+exited with code 0, which is how both harnesses end when the person quits them.
+A shutdown kills the agent while the interactive shell, which ignores SIGTERM,
+lives on to show a prompt. A kept record goes with the next command run in the
+terminal.
+"""
+import json
+import os
+import shlex
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+PREFIX = "resume."
+KEYS = ("agent", "session", "cwd", "pid", "shell", "at")
+COMMANDS = {"claude": ["claude", "--resume"], "opencode": ["opencode", "--session"]}
+
+
+class Fail(Exception):
+    pass
+
+
+def hc(*args):
+    try:
+        r = subprocess.run(["hc", *args], capture_output=True, text=True, timeout=10)
+    except FileNotFoundError:
+        raise Fail("hc 를 PATH 에서 찾지 못했습니다")
+    if r.returncode != 0:
+        raise Fail(f"hc {' '.join(args)} 가 실패했습니다: {r.stderr.strip() or r.returncode}")
+    return r.stdout
+
+
+def get(t):
+    return json.loads(hc("get", t, "--json"))
+
+
+def labels(info):
+    return {k[len(PREFIX):]: v for k, v in (info.get("labels") or {}).items() if k.startswith(PREFIX)}
+
+
+def boot():
+    r = subprocess.run(["sysctl", "-n", "kern.bootsessionuuid"], capture_output=True, text=True)
+    value = r.stdout.strip()
+    if r.returncode != 0 or not value:
+        raise Fail(f"부팅 세션 ID 를 읽지 못했습니다: {r.stderr.strip() or r.returncode}")
+    return value
+
+
+def env(name):
+    value = os.environ.get(name)
+    if not value:
+        raise Fail(f"{name} 가 없습니다")
+    return value
+
+
+def flag(t):
+    # One core per socket; the same address can exist on another core.
+    sock = env("HC_TERMINAL_SOCKET").replace("/", "%")
+    return Path(env("CLAUDE_PLUGIN_DATA")) / "herdr-resume" / f"{sock}-{t}"
+
+
+def record(t, agent, session, cwd, pid, top):
+    hc("label", t,
+       f"{PREFIX}agent={agent}", f"{PREFIX}session={session}", f"{PREFIX}cwd={cwd}",
+       f"{PREFIX}pid={pid}", f"{PREFIX}shell={boot()}:{top}", f"{PREFIX}at={int(time.time() * 1000)}")
+    write_flag(t, pid)
+    # A record kept in another terminal for this conversation would reopen it after a
+    # reboot even once it is ended here. Records from an earlier boot are left to start().
+    for item in json.loads(hc("ls", "--json", "--label", f"{PREFIX}session={session}"))["terminals"]:
+        other = item["address"]
+        if other != t and ended_this_boot(labels(get(other)), session):
+            clear(other)
+
+
+def write_flag(t, pid):
+    path = flag(t)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(f"{pid}\n")
+
+
+def clear(t):
+    hc("label", t, *(f"{PREFIX}{k}=" for k in KEYS))
+    flag(t).unlink(missing_ok=True)
+
+
+def alive(pid):
+    if pid <= 0:
+        return False
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    return True
+
+
+def parents():
+    out = subprocess.run(["ps", "-A", "-o", "pid=,ppid="], capture_output=True, text=True, check=True).stdout
+    return {int(a): int(b) for a, b in (line.split() for line in out.splitlines() if line.strip())}
+
+
+def chain(pid):
+    table, seen = parents(), []
+    while pid > 1 and pid not in seen:
+        seen.append(pid)
+        pid = table.get(pid, 0)
+    return seen
+
+
+def ended_this_boot(rec, session):
+    """A record of this conversation whose agent ran in this boot and is gone."""
+    if rec.get("session") != session or not rec.get("shell", "").startswith(f"{boot()}:"):
+        return False
+    pid = int(rec["pid"])
+    return pid > 0 and not alive(pid)
+
+
+def current(info, rec):
+    """The record was made under the program now at the top of the terminal: no loss since."""
+    return rec.get("shell") == f"{boot()}:{info['pid']}"
+
+
+def leads_foreground(pid):
+    """The process leads its tty's foreground group, by the kernel's account.
+
+    A shell starts each job as its own group, so the agent the person runs leads one.
+    A `claude -p` that a hook or the agent itself starts joins the agent's group
+    without leading it. hc's own `foreground` lags a new program by a sampling
+    interval, long enough to miss an agent marking itself at startup."""
+    out = subprocess.run(["ps", "-o", "pgid=,tpgid=", "-p", str(pid)], capture_output=True, text=True).stdout.split()
+    if len(out) != 2:
+        raise Fail(f"프로세스 {pid} 의 프로세스 그룹을 읽지 못했습니다")
+    pgid, tpgid = map(int, out)
+    return pgid == tpgid == pid
+
+
+def mark_claude():
+    hook = json.load(sys.stdin)
+    t = os.environ.get("HC_TERMINAL_ID")
+    if not t:
+        return  # not in a Herdr terminal
+    sessions = Path.home() / ".claude" / "sessions"
+    owner = next((p for p in chain(os.getppid()) if (sessions / f"{p}.json").exists()), None)
+    if owner is None:
+        raise Fail("이 훅을 띄운 Claude Code 프로세스를 찾지 못했습니다(~/.claude/sessions/<pid>.json 이 없습니다)")
+    # A `claude -p` run from the agent's own shell inherits HC_TERMINAL_ID; only the
+    # terminal's foreground Claude is the session to reopen.
+    if not leads_foreground(owner):
+        return
+    record(t, "claude", hook["session_id"], hook["cwd"], owner, get(t)["pid"])
+
+
+def mark_opencode(session, cwd, pid):
+    t = os.environ.get("HC_TERMINAL_ID")
+    if not t:
+        return
+    if not leads_foreground(int(pid)):
+        return
+    record(t, "opencode", session, cwd, int(pid), get(t)["pid"])
+
+
+def winner(session):
+    found = json.loads(hc("ls", "--json", "--label", f"{PREFIX}session={session}"))["terminals"]
+    ranked = []
+    for item in found:
+        rec = labels(get(item["address"]))
+        ranked.append((int(rec["at"]), item["address"]))
+    if not ranked:
+        raise Fail(f"{PREFIX}session={session} 를 단 터미널이 없습니다")
+    return max(ranked)[1]
+
+
+def start(shell):
+    t = env("HC_TERMINAL_ID")
+    info = get(t)
+    rec = labels(info)
+    if not rec.get("session"):
+        flag(t).unlink(missing_ok=True)
+        return
+    if info["pid"] != shell:
+        return  # a nested shell; only the terminal's own top shell reopens
+    if current(info, rec):
+        return  # `exec "$0" -li` kept the pid; the prompt decides on the agent's exit code
+    if info.get("parent"):
+        # An hc child: its parent reopens it from the labels, which stay. The flag
+        # goes, so this shell's prompts stop asking.
+        flag(t).unlink(missing_ok=True)
+        return
+    if rec["agent"] not in COMMANDS:
+        raise Fail(f"모르는 에이전트입니다: {rec['agent']}")
+    best = winner(rec["session"])
+    if best != t:
+        clear(t)
+        note = "[재개 안 함] 같은 대화를 %s 에서 엽니다: %s" % (best, rec["session"])
+        print("print -r -- " + shlex.quote(note))
+        return
+    cmd = [*COMMANDS[rec["agent"]], rec["session"]]
+    # Adopt the record into this shell with no live agent, so the first prompt after
+    # the attempt drops it whether or not the agent started (the agent re-marks itself).
+    hc("label", t, f"{PREFIX}pid=0", f"{PREFIX}shell={boot()}:{shell}")
+    write_flag(t, 0)
+    line = " ".join(shlex.quote(c) for c in cmd)
+    print("print -r -- " + shlex.quote("[재개] " + line))
+    print(f"cd -- {shlex.quote(rec['cwd'])} && {line}")
+    # The rest of the rc runs before the first prompt and would overwrite $?.
+    print("_herdr_resume_exit=$?")
+
+
+def own_record(t):
+    """This terminal's record, made under its current top program; None once it is gone."""
+    info = get(t)
+    rec = labels(info)
+    if not rec.get("session"):
+        flag(t).unlink(missing_ok=True)
+        return None
+    if not current(info, rec):
+        # start() settles every recovered terminal before its first prompt.
+        raise Fail(f"기록({rec.get('shell')})이 이 터미널의 지금 셸({info['pid']})에서 만든 것이 아닙니다")
+    return rec
+
+
+def prompt(code):
+    t = env("HC_TERMINAL_ID")
+    rec = own_record(t)
+    if rec is None:
+        return
+    pid = int(rec["pid"])
+    if pid == 0:
+        clear(t)  # a reopen whose agent never recorded itself; the next boot does not retry it
+    elif not alive(pid) and code == 0:
+        clear(t)
+
+
+def command():
+    t = env("HC_TERMINAL_ID")
+    rec = own_record(t)
+    if rec is not None and not alive(int(rec["pid"])):
+        clear(t)
+
+
+def backfill():
+    sessions = Path.home() / ".claude" / "sessions"
+    for item in json.loads(hc("ls", "--json"))["terminals"]:
+        t = item["address"]
+        info = get(t)
+        if labels(info).get("session"):
+            print(f"{t}: 이미 기록돼 있습니다")
+            continue
+        fg = info.get("foreground") or {}
+        pid = fg.get("pid")
+        path = sessions / f"{pid}.json"
+        if isinstance(pid, int) and path.exists():
+            s = json.loads(path.read_text())
+            record(t, "claude", s["sessionId"], s["cwd"], pid, info["pid"])
+            print(f"{t}: claude {s['sessionId']} 를 기록했습니다")
+        elif Path(str((fg.get("argv") or [""])[0])).name.startswith("opencode"):
+            print(f"{t}: opencode 는 채우지 못했습니다. 그 TUI 를 다시 열면 기록됩니다")
+
+
+def main(argv):
+    if argv == ["mark", "claude"]:
+        mark_claude()
+    elif len(argv) == 5 and argv[:2] == ["mark", "opencode"]:
+        mark_opencode(*argv[2:])
+    elif len(argv) == 2 and argv[0] == "start":
+        start(int(argv[1]))
+    elif len(argv) == 2 and argv[0] == "prompt":
+        if not argv[1].isdigit():
+            raise Fail(f"종료 코드가 숫자가 아닙니다: {argv[1]}")
+        prompt(int(argv[1]))
+    elif argv == ["command"]:
+        command()
+    elif argv == ["backfill"]:
+        backfill()
+    else:
+        raise Fail(f"알 수 없는 사용법입니다: {' '.join(argv)}")
+
+
+if __name__ == "__main__":
+    try:
+        main(sys.argv[1:])
+    except Fail as e:
+        print(f"herdr-resume: {e}", file=sys.stderr)
+        sys.exit(1)

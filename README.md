@@ -36,16 +36,16 @@ The agent asks you to pick your color theme; all other customizations are instal
   - Requires PowerShell 7 (`pwsh`) for auto-resume and notification scripts, plus the built-in .NET Framework `csc.exe` compiler for the notification click handler.
   - Assumes **native Windows mode**, not Herdr 0.1.19's WSL local mode (`Settings > Machines`), where local terminals, `hc`, and local mod `exec()` commands run inside Linux WSL.
   - The Windows auto-resume and notification builds come from real Windows 11 feedback; items not yet verified on Windows (including the 0.1.19 `sheet-tabs-custom` edit) are listed in the bundle.
-- **Feedback (macOS & Windows)**: Both bundles include `FEEDBACK.md`. When something breaks, needs adaptation for your environment, or you want to share results, your agent drafts a short sanitized Markdown report and, with your explicit approval, either opens a [GitHub Issue](https://github.com/shyo21/herdr-custom/issues) directly (when `gh` or a GitHub tool is available) or guides you to paste it manually.
+- **Feedback & Contributing (macOS & Windows)**: Both bundles include `FEEDBACK.md`. When something breaks, needs adaptation for your environment, or you want to share results, your agent drafts a short sanitized Markdown report and, with your explicit approval, either opens a [GitHub Issue](https://github.com/shyo21/herdr-custom/issues) directly (when `gh` or a GitHub tool is available) or guides you to paste it manually. Once an issue is filed, if a verified, general-purpose fix is warranted, the agent can also ask your permission to open a linked pull request (`Closes #N` / `Refs #N`) after showing you the full sanitized diff.
 
 ## Repository Layout
 
 | Path | Description |
 |---|---|
-| `bundles/macos/` | macOS-specific agent instructions, notification helper, settings snippet, example theme, and shared tab bar and feedback guides |
+| `bundles/shared/` | Shared files included in both bundles: `FEEDBACK.md`, `herdr` agent skill, settings snippet, example theme, and `sheet-tabs-custom` tab bar guide & reference |
+| `bundles/macos/` | macOS-specific agent instructions, auto-resume hooks & test suite (`herdr-resume.py`, `zsh`, OpenCode TUI plugin), and `toast-custom` macOS Notification Center mod |
 | `bundles/windows/` | Windows-specific agent instructions, PowerShell auto-resume build, and WinRT notification build |
-| `patches/` | Path patches applied when packaging scripts from the maintainer's dotfiles |
-| `build.py` | Packages the macOS and Windows zips into `dist/<date>/` (gitignored; published via GitHub Releases). Pulling shared hooks, skill, and mods requires the maintainer's local chezmoi source |
+| `build.py` | Standalone packager: run `python3 build.py` to build both macOS and Windows zips into `dist/<date>/` (gitignored; published via GitHub Releases) |
 
 ## License
 

@@ -1,10 +1,14 @@
-# Feedback via GitHub Issues (ask first)
+# Feedback via GitHub Issues and optional linked PR (ask first)
 
 This bundle is maintained at `https://github.com/shyo21/herdr-custom`. Sharing
 what broke, what had to be adapted for this machine, or what held on Windows
-helps fix the bundle for the next person. This guide drafts a short,
-sanitized Markdown report for GitHub Issues—never a zip archive and never
-uploaded without the person's explicit approval.
+helps fix the bundle for the next person.
+
+Always file a **GitHub Issue first** (never open a PR without an issue), and
+only consider an optional PR linked to that issue when a verified,
+general-purpose fix is warranted and the person explicitly approves. Never
+create a zip archive and never post anything without the person's approval of
+the exact text or diff.
 
 ## When to offer
 
@@ -21,7 +25,7 @@ uploaded without the person's explicit approval.
 
 Always ask the person before drafting anything. If they say no, stop here.
 
-## What goes in the issue (write in English)
+## Step 1: Draft the GitHub Issue (write in English)
 
 Keep the report short, factual, and ready to paste into a GitHub Issue.
 
@@ -53,9 +57,9 @@ Keep the report short, factual, and ready to paste into a GitHub Issue.
 
 ## Personal values (mandatory before showing or posting)
 
-Scrub all of the following from the title, body, diffs, and logs, replacing
-them with neutral placeholders (`<user>`, `<host>`, `<project>`, `<session>`,
-`<redacted>`):
+Scrub all of the following from every issue title, body, diff, log, commit
+message, and PR text, replacing them with neutral placeholders (`<user>`,
+`<host>`, `<project>`, `<session>`, `<redacted>`):
 
 - user names and home folder paths;
 - company or organisation folder names (such as a work OneDrive path);
@@ -70,10 +74,10 @@ them with neutral placeholders (`<user>`, `<host>`, `<project>`, `<session>`,
 Herdr's opaque terminal/tab/pane IDs (`t…`, `tb…`, `p…`) and public Windows
 COM `Guid("…")` constants in `notify/windows/install-shortcut.ps1` may stay.
 
-Run a quick check over the draft for the person's username, hostname, UUIDs,
-and token patterns before showing it.
+Run a quick check over the draft (and any PR diff) for the person's username,
+hostname, UUIDs, and token patterns before showing it.
 
-## Review and submit
+## Step 2: Review and file the GitHub Issue (always first)
 
 1. **Show the complete final draft first.** Print the exact suggested title
    and the full sanitized Markdown body for the person to review, and remind
@@ -87,8 +91,9 @@ and token patterns before showing it.
      exact draft they just approved. Only on a clear yes, create the issue
      (for example write the body to a temporary file, run
      `gh issue create --repo shyo21/herdr-custom --title "<title>" --body-file "<file>"`,
-     delete the temporary file) and give them the created issue URL. If
-     posting fails or the person prefers to post manually, follow Path B.
+     delete the temporary file) and print the created issue URL and number
+     (`#<n>`). If posting fails or the person prefers to post manually, follow
+     Path B.
    - **Path B — Direct posting is not available (no `gh`, not logged in, no
      network, or the person prefers manual posting):** Give clear steps:
      1. Open `https://github.com/shyo21/herdr-custom/issues/new`.
@@ -98,3 +103,39 @@ and token patterns before showing it.
         give them its path, and tell them they can delete it once submitted).
      3. Verify once more that no personal values remain and click **Submit
         new issue**.
+
+## Step 3: Optional linked PR (only after the issue exists, ask first)
+
+Skip this step unless **all** of the following hold:
+
+- The issue is already filed (you have its issue number `#<n>`).
+- You have a **verified, general-purpose** bug fix, documentation fix, or
+  tested Windows update that helps other users—never personal-taste tweaks
+  (theme choice, keybinds, personal extra features).
+- Direct git and GitHub tooling (such as an authenticated `gh` CLI) is
+  available to fork, push a branch, and open a PR against
+  `shyo21/herdr-custom`.
+
+When all three hold:
+
+1. **Ask before starting PR work.** Explain which files in
+   `shyo21/herdr-custom` (`bundles/shared/`, `bundles/macos/`,
+   `bundles/windows/`, or root docs) you would update and ask whether the
+   person wants you to prepare a PR linked to `#<n>`. If they say no, stop
+   here—the issue alone is complete.
+2. **Prepare on a clean fork and branch.** Clone a fork of
+   `shyo21/herdr-custom` in a temporary directory outside any cloud-synced
+   folder (e.g. `gh repo fork shyo21/herdr-custom --clone`), create a focused
+   branch, apply only the general-purpose fix, and run `python3 build.py`
+   (plus any applicable test suite) to confirm it builds cleanly. Never commit
+   `dist/`, personal config files, or personal-taste changes.
+3. **Review and approve before opening the PR.** Scrub personal values from
+   the diff, commit message, PR title, and PR body. Show the person the full
+   `git diff`, the PR title, and the PR body—linking the issue with
+   `Closes #<n>` (if the PR resolves the whole issue) or `Refs #<n>` (if
+   partial)—and ask explicit permission to push and create the PR.
+4. **Open the PR and clean up.** Only on a clear yes, push the branch and run
+   `gh pr create --repo shyo21/herdr-custom --title "<title>" --body-file "<file>"`,
+   print the PR URL, and delete the temporary clone directory. If anything
+   fails or the person declines, clean up the temporary clone and stop—the
+   issue already holds the report.
