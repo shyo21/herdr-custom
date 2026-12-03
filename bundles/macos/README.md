@@ -14,5 +14,10 @@ tab bar. It was built and tested on an Apple Silicon Mac with zsh.
   newer than their copy, then follow the "Updating an earlier install"
   section of `HANDOFF.md`.
 
+If an install or update fails, requires adapting steps for this Mac, or the
+person wants to share results, `FEEDBACK.md` drafts a sanitized Markdown
+report for GitHub Issues (`https://github.com/shyo21/herdr-custom/issues`)
+and posts it with permission or guides manual posting.
+
 Talk to the person in their language, and ask before anything `HANDOFF.md`
 marks as hard to undo.

@@ -35,14 +35,15 @@ macOS와 Windows용 [Herdr](https://herdr.dev) 데스크톱 앱 커스텀 설정
 - **Windows**:
   - 자동 재개와 알림 스크립트에 PowerShell 7(`pwsh`)이 필요하고, 알림 클릭 처리기 빌드에 Windows 기본 .NET Framework `csc.exe`를 씁니다.
   - **Windows 네이티브 모드**를 전제로 합니다. Herdr 0.1.19의 `Settings > Machines`에서 WSL 로컬 모드를 켜면 로컬 터미널, `hc`, 로컬 모드의 `exec()`가 Linux WSL 안에서 돌므로 PowerShell 자동 재개와 WinRT 알림은 동작하지 않습니다.
-  - Windows 자동 재개와 알림 코드는 실제 Windows 11 피드백으로 검증된 코드를 담았으며, 아직 Windows에서 확인되지 않은 항목(0.1.19 `sheet-tabs-custom` 포함)은 묶음 문서에 목록으로 남아 있습니다. Windows에서 사용해 보신 뒤 개인 정보를 지운 피드백 zip을 [GitHub Issues](https://github.com/shyo21/herdr-custom/issues)로 공유해 주시면 묶음을 다듬는 데 큰 도움이 됩니다.
+  - Windows 자동 재개와 알림 코드는 실제 Windows 11 피드백으로 검증된 코드를 담았으며, 아직 Windows에서 확인되지 않은 항목(0.1.19 `sheet-tabs-custom` 포함)은 묶음 문서에 목록으로 남아 있습니다.
+- **피드백 (macOS·Windows 공통)**: 두 묶음 모두 `FEEDBACK.md`를 담고 있습니다. 설치가 실패하거나 환경 차이로 코드를 고쳐야 했을 때, 또는 결과를 공유하고 싶을 때 에이전트가 개인 정보를 지운 마크다운 리포트를 작성해 보여 주고, 허가를 받으면 [GitHub Issues](https://github.com/shyo21/herdr-custom/issues)에 직접 등록하거나 직접 등록할 수 없는 환경이면 수동 등록 방법을 안내합니다.
 
 ## 저장소 구조
 
 | 위치 | 설명 |
 |---|---|
-| `bundles/macos/` | macOS 전용 에이전트 안내서, 알림 보조 스크립트, 설정 조각, 예시 테마, 공통 탭 막대 안내 |
-| `bundles/windows/` | Windows 전용 에이전트 안내서, PowerShell 자동 재개 코드, WinRT 알림 코드, 피드백 안내 |
+| `bundles/macos/` | macOS 전용 에이전트 안내서, 알림 보조 스크립트, 설정 조각, 예시 테마, 공통 탭 막대·피드백 안내 |
+| `bundles/windows/` | Windows 전용 에이전트 안내서, PowerShell 자동 재개 코드, WinRT 알림 코드 |
 | `patches/` | 메인테이너의 dotfiles에서 스크립트를 묶음 경로에 맞게 바꾸는 패치 |
 | `build.py` | macOS·Windows 두 zip을 `dist/<날짜>/`(git 미추적, GitHub Releases에 첨부)에 빌드합니다. 공용 훅·스킬·모드는 메인테이너의 로컬 chezmoi 소스에서 가져옵니다. |
 

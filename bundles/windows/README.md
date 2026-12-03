@@ -18,10 +18,11 @@ person what has not been verified on Windows yet.
   newer than their copy, then follow the "Updating an earlier install"
   section of `HANDOFF.md`.
 
-At the end of either, `FEEDBACK.md` has you ask the person whether to make
-a report for the repository (`https://github.com/shyo21/herdr-custom/issues`)
-on how this went on Windows; the Windows bundle is meant to become a tested
-one from those reports.
+At the end of either, or if something breaks or needs local adaptation,
+`FEEDBACK.md` has you ask the person whether to draft a sanitized Markdown
+report for GitHub Issues (`https://github.com/shyo21/herdr-custom/issues`)
+and, with their approval, post it directly when possible or guide them to
+post it manually.
 
 Talk to the person in their language, and ask before anything `HANDOFF.md`
 marks as hard to undo.
