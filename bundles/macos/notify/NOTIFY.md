@@ -1,6 +1,6 @@
 # Notifications in the macOS Notification Center
 
-Herdr (0.1.16 at the time of writing) shows its notices only as a toast inside its own window, so a
+Herdr (0.1.19 at the time of writing) shows its notices only as a toast inside its own window, so a
 person working in another app hears a sound and sees nothing. Native
 Notification Center support is requested upstream (herdr-app issue #120) but
 not built. Since 0.1.15 a layout can name the mod that shows notifications

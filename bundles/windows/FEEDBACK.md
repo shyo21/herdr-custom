@@ -142,7 +142,7 @@ herdr-windows-feedback-<YYYY-MM-DD>/
     notify/            the final notification build: main.js, mod.json,
                        toast.ps1, herdr-toast.cs, install-shortcut.ps1
                        (not the built .exe or the icon)
-    tabbar/            the edited tab bar clones
+    tabbar/            the edited tab bar clone
     skill/             only if the skill had to change on Windows
     settings/          only the keys this bundle sets, where Windows needed
                        a different value (e.g. the font family name)

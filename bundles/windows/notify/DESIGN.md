@@ -85,7 +85,11 @@ as written.
 | `windows/toast.ps1` | posts and removes notifications through WinRT; run by Windows PowerShell 5.1 |
 | `windows/herdr-toast.cs` | the click handler, compiled on the machine into `herdr-toast.exe` |
 | `windows/install-shortcut.ps1` | makes the Start menu shortcut that carries the notifications' app id |
-| `windows/WIRING.md` | the layout edits, the registry values and the build command, as installed |
+| `windows/WIRING.md` | the layout edits, the registry values and the build command, as installed on 0.1.16 (note: its tab bar line still names `tabs-custom`; on 0.1.19+, step 9 / `tabbar/TABBAR.md` uses `sheet-tabs-custom`) |
+
+This WinRT build assumes native Windows mode (not Herdr 0.1.19's WSL local
+mode under Settings > Machines, where local mod `exec()` runs inside WSL
+rather than Windows PowerShell).
 
 How each macOS-only piece was carried over:
 
