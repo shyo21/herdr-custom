@@ -211,13 +211,10 @@ instead of the steps below. `CHANGELOG.md` lists what changed, by date.
 12. **Feedback (optional, ask first).** If anything failed or had to be
     adapted for this Mac (such as a non-zsh shell or a path/permission
     difference), or if the person wants to share results, follow
-    `FEEDBACK.md`: ask first, draft a sanitized Markdown report for GitHub
-    Issues (`https://github.com/shyo21/herdr-custom/issues`), show the full
-    text for review, and either open the issue directly with their explicit
-    permission (when `gh` or a GitHub tool is available) or give manual
-    posting instructions. Once the issue is filed, if a verified
-    general-purpose fix is warranted, you may also ask permission to open a
-    linked PR.
+    `FEEDBACK.md`: scrub personal values, show the prepared content first,
+    and get explicit permission before opening a GitHub Issue
+    (`https://github.com/shyo21/herdr-custom/issues`) or an optional linked
+    PR (or guide manual posting when direct posting is unavailable).
 
 ## Done when
 

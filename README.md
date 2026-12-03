@@ -36,7 +36,7 @@ The agent asks you to pick your color theme; all other customizations are instal
   - Requires PowerShell 7 (`pwsh`) for auto-resume and notification scripts, plus the built-in .NET Framework `csc.exe` compiler for the notification click handler.
   - Assumes **native Windows mode**, not Herdr 0.1.19's WSL local mode (`Settings > Machines`), where local terminals, `hc`, and local mod `exec()` commands run inside Linux WSL.
   - The Windows auto-resume and notification builds come from real Windows 11 feedback; items not yet verified on Windows (including the 0.1.19 `sheet-tabs-custom` edit) are listed in the bundle.
-- **Feedback & Contributing (macOS & Windows)**: Both bundles include `FEEDBACK.md`. When something breaks, needs adaptation for your environment, or you want to share results, your agent drafts a short sanitized Markdown report and, with your explicit approval, either opens a [GitHub Issue](https://github.com/shyo21/herdr-custom/issues) directly (when `gh` or a GitHub tool is available) or guides you to paste it manually. Once an issue is filed, if a verified, general-purpose fix is warranted, the agent can also ask your permission to open a linked pull request (`Closes #N` / `Refs #N`) after showing you the full sanitized diff.
+- **Feedback & Contributing (macOS & Windows)**: Both bundles include `FEEDBACK.md`. You can share feedback or bug reports freely on [GitHub Issues](https://github.com/shyo21/herdr-custom/issues) (and optionally open a linked PR for general-purpose fixes). Your agent can prepare the post—scrubbing personal info and asking your explicit permission before posting directly or guiding you to post manually.
 
 ## Repository Layout
 
