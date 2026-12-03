@@ -84,8 +84,9 @@ When asked to pick your children back up:
    (a `--model`, say), `--keep` when its `keep` was true, `--outlive-parent`
    when its `die_with_parent` was false, and its `herdr.space` label so it
    shows where it was. A child that came back as a shell: type the `cd` and
-   the command into it with `env -u HC_TERMINAL_ID hc send <t> "…"`, then read
-   its screen. Sent from your own terminal, `hc send` can wrap the text in
-   `<hc from="…">…</hc>`, which the shell rejects as a syntax error.
+   the command into it with `env -u HC_TERMINAL_ID hc send <t> "…"` (or in
+   PowerShell, `& { $k = $env:HC_TERMINAL_ID; $env:HC_TERMINAL_ID = $null; try { hc send <t> "…" } finally { $env:HC_TERMINAL_ID = $k } }`),
+   then read its screen. Sent from your own terminal, `hc send` can wrap the
+   text in `<hc from="…">…</hc>`, which the shell rejects as a syntax error.
 4. A reopened session waits for input. Tell it the reboot cut its task off and
    to continue, then wait on it as the manual says.

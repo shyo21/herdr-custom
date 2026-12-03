@@ -18,11 +18,13 @@ file packaged into the release zips lives directly under `bundles/`.
   - `build.py` packages `bundles/` into `dist/<date>/herdr-app-handoff-<os>.zip`
     with zero external dependencies. A file under `bundles/` that no zip
     includes fails the build.
-- **Windows code.** `bundles/windows/*/windows/` is code verified on a
-  Windows 11 machine. Keep executable lines as verified on Windows; never edit
-  PowerShell or C# code blindly from macOS. Changes needed on Windows go under
-  "Not in the Windows code yet" in that design's "The Windows build" with a
-  dated CHANGELOG entry until verified on Windows (via issue/PR feedback).
+- **Windows code.** `bundles/windows/resume/` (`.ps1`) and
+  `bundles/windows/notify/toast-custom/` (`.js`, `.ps1`, `.cs`) hold code
+  verified on a Windows 11 machine. Keep executable lines as verified on
+  Windows; never edit PowerShell or C# code blindly from macOS. Changes
+  needed on Windows go under "Not in the Windows code yet" in that design's
+  "The Windows build" with a dated CHANGELOG entry until verified on Windows
+  (via issue/PR feedback).
 - **Build and releases.** `python3 build.py` writes
   `dist/<date>/herdr-app-handoff-<os>.zip`, `<date>` being the newest entry
   of that bundle's `CHANGELOG.md`. `dist/` is gitignored; publish the built

@@ -24,6 +24,9 @@ Tell them, then follow the "Updating an earlier install" section of
   `FEEDBACK.md` guiding agents to open GitHub Issues (and optional linked
   PRs) freely after scrubbing personal values and getting explicit user
   permission, with manual fallback (`README.md`, `HANDOFF.md`, `FEEDBACK.md`).
+- **Unified bundle layout (changed).** Renamed `notify/NOTIFY.md` to
+  `notify/DESIGN.md` to match the Windows bundle's 1:1 folder layout, and
+  added the PowerShell `hc send` form directly in `skill/herdr/SKILL.md`.
 
 ## 2026-12-02
 

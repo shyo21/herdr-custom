@@ -188,7 +188,7 @@ instead of the steps below. `CHANGELOG.md` lists what changed, by date.
      to be covered.
    - Ask the person for one real reboot when convenient.
 
-9. **Notifications.** Follow `notify/NOTIFY.md`: `terminal-notifier`, the
+9. **Notifications.** Follow `notify/DESIGN.md`: `terminal-notifier`, the
    `toast-custom` mod, and `Herdr-Custom`, a clone of the main layout that
    names it. Verify with the fake agent it describes; the person watches the
    screen and checks that clicking a banner lands on that agent's tab.
@@ -225,7 +225,7 @@ instead of the steps below. `CHANGELOG.md` lists what changed, by date.
   moving the person's view (if the person kept the rule).
 - The auto-resume suite passes, the backfill recorded the running sessions,
   and one real reboot reopened them.
-- Notifications behave as `notify/NOTIFY.md` describes, checked with the fake
+- Notifications behave as `notify/DESIGN.md` describes, checked with the fake
   agent and by the person.
 - The tab bar behaves as `tabbar/TABBAR.md` describes, checked by the
   person.
