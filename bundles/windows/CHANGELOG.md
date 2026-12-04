@@ -26,7 +26,7 @@ Tell them, then follow the "Updating an earlier install" section of
   mode is enabled, local terminals, `hc`, and local mod `exec()` run inside
   Linux WSL rather than Windows PowerShell, so this bundle's Windows
   PowerShell auto-resume and WinRT notifications do not apply in WSL mode
-  (`HANDOFF.md`, `auto-resume/DESIGN.md`, `notify/DESIGN.md`).
+  (`HANDOFF.md`, `resume/DESIGN.md`, `notify/DESIGN.md`).
 - **Public repository and GitHub Issues / PR feedback (changed).** Updated
   bundle wording for `https://github.com/shyo21/herdr-custom`, and replaced
   the old Windows feedback zip workflow with a shared `FEEDBACK.md` (included
@@ -34,6 +34,13 @@ Tell them, then follow the "Updating an earlier install" section of
   (with a short optional template) while requiring personal-data scrubbing
   and explicit user permission before opening a GitHub Issue or optional
   linked PR, with manual fallback (`README.md`, `HANDOFF.md`, `FEEDBACK.md`).
+- **Unified bundle layout (changed).** Aligned the Windows bundle layout 1:1
+  with macOS: renamed `auto-resume/` to `resume/`, flattened the nested
+  `windows/` folders (`resume/` and `notify/toast-custom/`), folded both
+  `WIRING.md` files into `resume/DESIGN.md` and `notify/DESIGN.md`, dropped
+  the 7 macOS `reference/` files from the Windows zip, and added the
+  PowerShell `hc send` form directly in `skill/herdr/SKILL.md` (all Windows
+  code files moved unchanged).
 
 ## 2026-12-02
 

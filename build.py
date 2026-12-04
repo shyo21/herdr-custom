@@ -33,52 +33,45 @@ SHARED = entries(
 )
 
 
-def macos_resume(prefix):
-    return [
-        (f"{prefix}/herdr-resume.py", "bundles/macos/resume/herdr-resume.py", 0o644),
-        (f"{prefix}/herdr-resume.zsh", "bundles/macos/resume/herdr-resume.zsh", 0o644),
-        (f"{prefix}/herdr-resume.test.sh", "bundles/macos/resume/herdr-resume.test.sh", 0o755),
-        (f"{prefix}/sessionstart-hook.json", "bundles/macos/resume/sessionstart-hook.json", 0o644),
-    ]
-
-
 BUNDLES = {
-    "macos": SHARED + macos_resume("resume") + entries(
+    "macos": SHARED + entries(
         "bundles/macos",
         "README.md",
         "CHANGELOG.md",
         "HANDOFF.md",
-        "notify/NOTIFY.md",
+        "resume/DESIGN.md",
+        "resume/herdr-resume.py",
+        "resume/herdr-resume.zsh",
+        "resume/sessionstart-hook.json",
+        "resume/opencode/herdr-resume/tui.js",
+        "notify/DESIGN.md",
         "notify/toast-custom/main.js",
         "notify/toast-custom/mod.json",
-        "resume/DESIGN.md",
-        "resume/opencode/herdr-resume/tui.js",
-    ) + entries("bundles/macos", "notify/fake-agent.sh", mode=0o755),
-    "windows": SHARED + macos_resume("auto-resume/reference") + entries(
+    ) + entries(
+        "bundles/macos",
+        "resume/herdr-resume.test.sh",
+        "notify/fake-agent.sh",
+        mode=0o755,
+    ),
+    "windows": SHARED + entries(
         "bundles/windows",
         "README.md",
         "CHANGELOG.md",
         "HANDOFF.md",
-        "auto-resume/DESIGN.md",
+        "resume/DESIGN.md",
+        # Windows code verified on a Windows 11 machine; keep executable lines
+        # as verified on Windows.
+        "resume/herdr-resume.ps1",
+        "resume/herdr-resume.test.ps1",
+        "resume/profile.ps1",
         "notify/DESIGN.md",
         "notify/fake-agent.ps1",
-        # Windows code that ran on a Windows 11 machine; keep executable lines
-        # as verified on Windows.
-        "auto-resume/windows/herdr-resume.ps1",
-        "auto-resume/windows/profile.ps1",
-        "auto-resume/windows/herdr-resume.test.ps1",
-        "auto-resume/windows/WIRING.md",
-        "notify/windows/main.js",
-        "notify/windows/mod.json",
-        "notify/windows/toast.ps1",
-        "notify/windows/herdr-toast.cs",
-        "notify/windows/install-shortcut.ps1",
-        "notify/windows/WIRING.md",
-    ) + [
-        ("notify/reference/fake-agent.sh", "bundles/macos/notify/fake-agent.sh", 0o644),
-        ("notify/reference/main.js", "bundles/macos/notify/toast-custom/main.js", 0o644),
-        ("notify/reference/mod.json", "bundles/macos/notify/toast-custom/mod.json", 0o644),
-    ],
+        "notify/toast-custom/main.js",
+        "notify/toast-custom/mod.json",
+        "notify/toast-custom/toast.ps1",
+        "notify/toast-custom/herdr-toast.cs",
+        "notify/toast-custom/install-shortcut.ps1",
+    ),
 }
 
 

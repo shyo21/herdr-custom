@@ -4,7 +4,7 @@ You are setting up the Herdr desktop app on this Windows machine for the
 person you work with. They have been running Claude Code inside the herdr TUI
 and want to move to the app, with the setup in this folder. The folder comes
 from someone who made the same move on macOS. Its Windows code
-(`auto-resume/windows/`, `notify/windows/`) and the tab bar ran on one
+(`resume/`, `notify/toast-custom/`) and the tab bar ran on one
 Windows 11 machine and came back from there: install that code as it is,
 change only what this machine needs, and report what you changed. Each design
 lists what has not been verified on Windows yet; check those with the person.
@@ -63,13 +63,15 @@ instead of the steps below. `CHANGELOG.md` lists what changed, by date.
    installed builds tell. A `system-toast` mod folder in the app home marks a
    copy older than 2026-11-16, an auto-resume build that clears records at
    the prompt whatever the exit code marks one older than 2026-11-12, and
-   installed files that match `windows/` apart from comments and the
-   person's own changes mark a copy from 2026-11-17 on.
-   - **Installed from `windows/` (2026-11-17 or later):** apply the changes
-     `CHANGELOG.md` lists for dates newer than their copy.
+   installed files that match this bundle's `resume/` and
+   `notify/toast-custom/` code apart from comments and the person's own
+   changes mark a copy from 2026-11-17 on.
+   - **Installed from the verified Windows build (2026-11-17 or later):**
+     apply the changes `CHANGELOG.md` lists for dates newer than their copy.
    - **Written by an agent from the designs (older copies):** replace both
-     builds with this folder's `windows/` code, which ran on a Windows
-     machine, instead of patching them. For a copy older than 2026-11-16,
+     builds with this folder's `resume/` and `notify/toast-custom/` code,
+     which ran on a Windows machine, instead of patching them. For a copy
+     older than 2026-11-16,
      first remove the notifications the old build still tracks: the ids
      under `system-toast.posted` in the app home's `shared.json`, with the
      old build's own removal, while it is still installed; the new build
@@ -169,12 +171,11 @@ instead of the steps below. `CHANGELOG.md` lists what changed, by date.
      and tab; this rule overrides it.
    - After a reboot, a parent reopens its `hc run` children from the
      `resume.*` labels. Those labels exist only once step 7 is done.
-   - The skill's `env -u HC_TERMINAL_ID hc send …` line is a POSIX command;
-     Git Bash runs it as written. If the shell your command tool runs is
-     PowerShell, drop the variable for that one call instead:
-     `& { $k = $env:HC_TERMINAL_ID; $env:HC_TERMINAL_ID = $null; try { hc send <t> "…" } finally { $env:HC_TERMINAL_ID = $k } }`.
-     That form has not run on Windows yet: confirm the text arrives without
-     an `<hc from="…">` wrapper, and say in the feedback what you used.
+   - The skill lists both the POSIX (`env -u HC_TERMINAL_ID hc send …`) and
+     PowerShell (`& { $k = $env:HC_TERMINAL_ID; … }`) forms for unwrapped
+     `hc send`. The PowerShell form has not run on Windows yet: confirm the
+     text arrives without an `<hc from="…">` wrapper, and share what you used
+     in feedback.
    - The skill also lists opencode among what reopens. This folder's Windows
      design covers Claude Code only and ships no opencode plugin, so
      opencode sessions do not reopen here unless you build that part too;
@@ -207,23 +208,24 @@ instead of the steps below. `CHANGELOG.md` lists what changed, by date.
    On macOS this setup also turns off font smoothing for the app; that is a
    macOS setting with no Windows counterpart.
 
-7. **Auto-resume.** Install the Windows build in `auto-resume/windows/`.
-   Read `auto-resume/DESIGN.md` first: what it does, and "The Windows build"
-   for how and what is not verified yet.
+7. **Auto-resume.** Install the Windows build in `resume/`. Read
+   `resume/DESIGN.md` first: what it does, "Install & wiring", and what is not
+   verified yet.
    - It needs PowerShell 7 (`pwsh`) as the shell of Herdr's terminals: the
      hook, the suite and the profile lines all run there. Windows ships only
      Windows PowerShell 5.1. Check that `pwsh` exists and that a new Herdr
      tab shows 7.x in `$PSVersionTable.PSVersion`. If not, tell the person
      and stop this step: installing PowerShell 7 or changing Herdr's shell is
      their call, and the build has not run on 5.1.
-   - Put `herdr-resume.ps1`, `profile.ps1` and `herdr-resume.test.ps1` in
-     `~/.claude/herdr-resume/`, or under `$env:CLAUDE_CONFIG_DIR` instead of
-     `~/.claude` when that variable is set; the profile lines look there.
-   - Add the lines and the hook entry `windows/WIRING.md` gives: the lines
-     at the very end of the PowerShell 7 profile
-     (`$PROFILE.CurrentUserCurrentHost`), the entry under `hooks.SessionStart`
-     in that folder's `settings.json`, with `<home>` written with forward
-     slashes (`C:/Users/<name>`; a backslash breaks the JSON string).
+   - Put `herdr-resume.ps1`, `profile.ps1` and `herdr-resume.test.ps1` from
+     `resume/` in `~/.claude/herdr-resume/`, or under `$env:CLAUDE_CONFIG_DIR`
+     instead of `~/.claude` when that variable is set; the profile lines look
+     there.
+   - Add the profile lines and `hooks.SessionStart` entry given in
+     `resume/DESIGN.md` ("Install & wiring"): the lines at the very end of
+     the PowerShell 7 profile (`$PROFILE.CurrentUserCurrentHost`), and the
+     hook entry in that folder's `settings.json`, with `<home>` written with
+     forward slashes (`C:/Users/<name>`; a backslash breaks the JSON string).
    - In a Herdr terminal, run
      `pwsh -NoProfile -File "$HOME/.claude/herdr-resume/herdr-resume.ps1" backfill`
      once: it records the Claude Code sessions already running.
@@ -245,17 +247,16 @@ instead of the steps below. `CHANGELOG.md` lists what changed, by date.
      the person, the real reboot included: the reopen has not been through a
      real reboot since its last fix.
 
-8. **Notifications.** Install the Windows build in `notify/windows/` as the
-   "Install" section of `notify/DESIGN.md` says: a mod that sends Herdr's
-   notices to Windows notifications instead of the in-window toast, stays
-   quiet while Herdr is in front, and clears what piled up when the person
-   comes back. It writes the registry, so ask the person first, and its
-   scripts need PowerShell 7 as step 7 does. Verify with
-   `notify/fake-agent.ps1` while the person watches the screen ("Verify" in
-   that document); those cases have not been watched on Windows since the
-   build took its current name. Make the changes that design lists under
-   "Not in the Windows code yet", then work through its "Not verified on
-   Windows yet" list with the person.
+8. **Notifications.** Install `notify/toast-custom/` as the "Install" section
+   of `notify/DESIGN.md` says: a mod that sends Herdr's notices to Windows
+   notifications instead of the in-window toast, stays quiet while Herdr is
+   in front, and clears what piled up when the person comes back. It writes
+   the registry, so ask the person first, and its scripts need PowerShell 7
+   as step 7 does. Verify with `notify/fake-agent.ps1` while the person
+   watches the screen ("Verify" in that document); those cases have not been
+   watched on Windows since the build took its current name. Make the changes
+   that design lists under "Not in the Windows code yet", then work through
+   its "Not verified on Windows yet" list with the person.
 
 9. **Tab bar.** Follow `tabbar/TABBAR.md` to create `sheet-tabs-custom`
    with all three of its changes: numbers instead of session titles on
@@ -318,7 +319,7 @@ instead of the steps below. `CHANGELOG.md` lists what changed, by date.
   on and showed a prompt; the first version took that for the person quitting
   and cleared every record. Check what a Windows shutdown or update restart
   does to an agent and its shell, and what exit code the agent leaves, before
-  relying on the keep-or-clear rule in `auto-resume/DESIGN.md`. On Windows so
+  relying on the keep-or-clear rule in `resume/DESIGN.md`. On Windows so
   far, a forced end left exit code 1, and a shutdown with Fast Startup left
   the records in place; a shutdown's effect on a running agent has not been
   measured there.
@@ -334,5 +335,5 @@ instead of the steps below. `CHANGELOG.md` lists what changed, by date.
   separate machine (`hc machine add --via 'wsl.exe -d Ubuntu -e sh -c' --name wsl`).
   When WSL local mode is enabled, local terminals, `hc`, and local mod
   `exec()` commands run inside Linux WSL rather than Windows PowerShell, so
-  this bundle's Windows PowerShell auto-resume (`auto-resume/windows/`) and
-  WinRT notifications (`notify/windows/`) do not apply in WSL mode.
+  this bundle's Windows PowerShell auto-resume (`resume/`) and WinRT
+  notifications (`notify/toast-custom/`) do not apply in WSL mode.
