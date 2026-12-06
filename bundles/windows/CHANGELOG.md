@@ -6,6 +6,41 @@ earlier copy, the entries newer than their copy say what changed and why.
 Tell them, then follow the "Updating an earlier install" section of
 `HANDOFF.md`.
 
+## 2026-12-06
+
+- **No PowerShell per event (changed).** Claude Code's SessionStart hook is
+  now `herdr-resume.exe mark claude`, a program compiled at install from
+  `resume/herdr-resume.cs` with the `csc.exe` that ships with Windows,
+  instead of `pwsh -File herdr-resume.ps1 mark claude`. The notification mod
+  posts and removes through `herdr-toast.exe`, now built against Windows' own
+  WinRT metadata, instead of `toast.ps1` under Windows PowerShell 5.1, which
+  this bundle no longer needs. On a Windows 11 machine the hook went from
+  about 450 ms to 30 ms per session start, and a notification call from
+  about 220 ms to 25 ms. To update an earlier install:
+  - Copy `resume/herdr-resume.cs`, `herdr-resume.ps1` and
+    `herdr-resume.test.ps1` over the installed ones (`mark` moved out of the
+    script), compile `herdr-resume.exe` beside them, and change the
+    `SessionStart` hook command, both as `resume/DESIGN.md` "Install &
+    wiring" shows.
+  - In the mod folder, replace `main.js` and `herdr-toast.cs`, rebuild
+    `herdr-toast.exe` with the command in `notify/DESIGN.md` "Install" step
+    2 (the click handler is the same program, so the registry stays as it
+    is), and delete `toast.ps1`.
+  - Run the suite and `notify/DESIGN.md` "Install" step 4.
+- **opencode auto-resume (new).** opencode 2.x conversations reopen after a
+  reboot too: `resume/opencode/herdr-resume/tui.js` records the conversation
+  the TUI shows with `herdr-resume.exe mark opencode`, and the shell reopens
+  it with `opencode --session <ID>`. For a person who uses opencode 2.x,
+  install it as `resume/DESIGN.md` "Install & wiring" says. It ran against
+  the suite's stub only so far.
+- **Suite (changed).** `Lose` now waits until every killed process is gone
+  before starting the core again, and a loss that cannot start it stops the
+  suite with a FATAL line and exit code 1 (the change `resume/DESIGN.md`
+  listed under "Not in the Windows code yet"). New scenarios: running the
+  profile again in a terminal that was not lost reopens nothing (`p2`), the
+  core restarts only after the killed processes are gone (`l1`, `l2`), and
+  opencode is recorded and reopened (`o1`, `o2`, `r19`).
+
 ## 2026-12-04
 
 - **Herdr 0.1.19 sheet layout and `sheet-tabs-custom` (changed).** Herdr

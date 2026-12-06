@@ -1,14 +1,24 @@
-// herdr-toast: the URL protocol handler. Windows starts it when a Herdr notification is clicked. It runs without a window.
-//  herdr-toast:focus/<terminal>   go to that agent's tab, then bring the Herdr window forward
-//  herdr-toast:show               only bring the window forward
-// Any link can open these addresses, so it does nothing but these two.
+// herdr-toast: posts and removes Herdr's Windows notifications, and handles their clicks. It runs without a window.
+//  herdr-toast post <tag> <title> <body> [<click uri>]   posts silently; the same tag replaces the earlier notification
+//  herdr-toast remove <tag>...                          removes those notifications from the notification center
+//  herdr-toast herdr-toast:focus/<terminal>             (a click) go to that agent's tab, then bring the Herdr window forward
+//  herdr-toast herdr-toast:show                         (a click) only bring the window forward
+// Notifications show under the name (Herdr) registered at HKCU\Software\Classes\AppUserModelId\Herdr.Notify.
+// Any link can open the herdr-toast: addresses, so a click does nothing but those two.
 // The WinRT path a notification opens an address through refuses a script host (wscript and the like) as the handler, hence a program.
-//  Build: csc.exe /nologo /target:winexe /out:herdr-toast.exe herdr-toast.cs
+// Source is ASCII only: csc reads a file without a BOM in the system code page. Korean text is written as \u escapes.
+//  Build (the WinRT types come from Windows' own metadata; nothing is installed):
+//   $fw = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319"; $md = "$env:WINDIR\System32\WinMetadata"
+//   & "$fw\csc.exe" /nologo /target:winexe /out:herdr-toast.exe "/r:$md\Windows.Data.winmd" "/r:$md\Windows.UI.winmd" `
+//     "/r:$md\Windows.Foundation.winmd" "/r:$fw\System.Runtime.WindowsRuntime.dll" "/r:$fw\System.Runtime.dll" herdr-toast.cs
 using System;
 using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
+using Microsoft.Win32;
+using Windows.Data.Xml.Dom;
+using Windows.UI.Notifications;
 
 static class HerdrToast
 {
@@ -42,8 +52,48 @@ static class HerdrToast
         return GetForegroundWindow() == h ? "attach" : "no";
     }
 
+    const string AppId = "Herdr.Notify";
+    const string Group = "herdr";
+
+    // Exit code 1 with the reason on stderr: the mod draws it in the window when a notification cannot be posted.
+    static int Toast(string[] a)
+    {
+        try
+        {
+            using (RegistryKey k = Registry.CurrentUser.OpenSubKey(@"Software\Classes\AppUserModelId\" + AppId))
+            {
+                if (k == null) throw new Exception("\uc54c\ub9bc \uc571 \uc774\ub984(" + AppId + ")\uc774 \ub4f1\ub85d\ub3fc \uc788\uc9c0 \uc54a\uc2b5\ub2c8\ub2e4");
+            }
+            if (a[0] == "post")
+            {
+                if (a.Length < 4) throw new Exception("\uc0ac\uc6a9\ubc95: post <tag> <title> <body> [<click uri>]");
+                string launch = a.Length > 4 && a[4].Length > 0 ? " activationType=\"protocol\" launch=\"" + Esc(a[4]) + "\"" : "";
+                var xml = new XmlDocument();
+                xml.LoadXml("<toast" + launch + "><visual><binding template=\"ToastGeneric\"><text>" + Esc(a[2]) + "</text><text>" +
+                            Esc(a[3]) + "</text></binding></visual><audio silent=\"true\"/></toast>");
+                var n = new ToastNotification(xml);
+                n.Tag = a[1];
+                n.Group = Group;
+                ToastNotificationManager.CreateToastNotifier(AppId).Show(n);
+            }
+            else
+            {
+                for (int i = 1; i < a.Length; i++) ToastNotificationManager.History.Remove(a[i], Group, AppId);
+            }
+            return 0;
+        }
+        catch (Exception e)
+        {
+            Console.Error.WriteLine(e.Message);
+            return 1;
+        }
+    }
+
+    static string Esc(string s) { return System.Security.SecurityElement.Escape(s); }
+
     static int Main(string[] args)
     {
+        if (args.Length > 0 && (args[0] == "post" || args[0] == "remove")) return Toast(args);
         string uri = args.Length > 0 ? args[0] : "";
         string rest = uri.Substring(uri.IndexOf(':') + 1).TrimEnd('/');
         string app = Environment.ExpandEnvironmentVariables(@"%LOCALAPPDATA%\Programs\herdr-app\herdr-app.exe");

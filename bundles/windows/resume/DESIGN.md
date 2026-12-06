@@ -60,12 +60,13 @@ profile (`profile.ps1`) and the Claude Code hook only call it.
 
 ### The record: terminal labels
 
-Claude Code's SessionStart hook runs `herdr-resume.ps1 mark claude`, which puts
-six labels on its own terminal:
+Claude Code's SessionStart hook runs `herdr-resume.exe mark claude`, and the
+opencode TUI plugin runs `herdr-resume.exe mark opencode <session> <folder> <pid>`.
+Each puts six labels on its own terminal:
 
 | Label | Value |
 |---|---|
-| `resume.agent` | `claude` |
+| `resume.agent` | `claude` or `opencode` |
 | `resume.session` | session ID |
 | `resume.cwd` | folder |
 | `resume.pid` | `<PID>@<procStart FILETIME>` of the agent |
@@ -150,18 +151,35 @@ this folder; every other line is what ran there. This PowerShell build assumes
 native Windows mode (not Herdr 0.1.19's WSL local mode under Settings >
 Machines, where local terminals and `hc` run inside Linux WSL).
 
+The agents' side was moved out of PowerShell later, on a Windows 11 Pro 26H2
+machine with Herdr 0.1.19: `mark` became the C# program `herdr-resume.cs`,
+compiled at install with the `csc.exe` that ships with Windows, so a Claude
+Code session start runs no PowerShell (starting `pwsh` took about 0.6 s
+there), and opencode got the same record through a TUI plugin. The suite ran
+there against both.
+
 | File | Role |
 |---|---|
-| `resume/herdr-resume.ps1` | every decision (`mark`, `start`, `prompt`, `command`, `backfill`) |
+| `resume/herdr-resume.cs` | `mark claude` (the SessionStart hook) and `mark opencode` (the TUI plugin); compiled into `herdr-resume.exe` |
+| `resume/herdr-resume.ps1` | the shell's decisions (`start`, `prompt`, `command`, `backfill`) |
 | `resume/profile.ps1` | the shell side: `prompt` wrapper, Enter key wrapper, the start step |
-| `resume/herdr-resume.test.ps1` | the suite, on an isolated core with a stub `claude` |
+| `resume/opencode/herdr-resume/tui.js` | the opencode 2.x TUI plugin that records the conversation it shows |
+| `resume/herdr-resume.test.ps1` | the suite, on an isolated core with stub `claude` and `opencode` |
 
 ## Install & wiring
 
-Put `herdr-resume.ps1`, `profile.ps1`, and `herdr-resume.test.ps1` in
-`~/.claude/herdr-resume/` (or `<CLAUDE_CONFIG_DIR>/herdr-resume/` when
-`$env:CLAUDE_CONFIG_DIR` is set; marker data lives in `data\` beside the
-script).
+Put `herdr-resume.cs`, `herdr-resume.ps1`, `profile.ps1`, and
+`herdr-resume.test.ps1` in `~/.claude/herdr-resume/` (or
+`<CLAUDE_CONFIG_DIR>/herdr-resume/` when `$env:CLAUDE_CONFIG_DIR` is set;
+marker data lives in `data\` beside them), and compile the program there:
+
+```powershell
+& "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /optimize /out:herdr-resume.exe herdr-resume.cs
+```
+
+For a person who uses opencode 2.x, put `opencode/herdr-resume/tui.js` in a
+`herdr-resume` folder beside opencode's `cli.json` and add `"./herdr-resume"`
+to `plugins` in that `cli.json`; merge, never replace it.
 
 ### Last lines of the PowerShell 7 profile (`$PROFILE.CurrentUserCurrentHost`)
 
@@ -173,7 +191,10 @@ Remove-Variable __herdrResumeProfile
 
 ### `hooks.SessionStart` entry in `~/.claude/settings.json`
 
-Write `<home>` with forward slashes (`C:/Users/<name>`):
+Write `<home>` with forward slashes (`C:/Users/<name>`). Claude Code runs the
+command through Git Bash when Git for Windows is installed and through
+PowerShell otherwise; an unquoted path works in both, so a home folder with a
+space needs quoting fitted to the shell that runs it:
 
 ```json
 {
@@ -181,7 +202,7 @@ Write `<home>` with forward slashes (`C:/Users/<name>`):
   "hooks": [
     {
       "type": "command",
-      "command": "pwsh -NoProfile -NonInteractive -File \"<home>/.claude/herdr-resume/herdr-resume.ps1\" mark claude",
+      "command": "<home>/.claude/herdr-resume/herdr-resume.exe mark claude",
       "timeout": 10
     }
   ]
@@ -200,9 +221,9 @@ How the Windows build handles differences from macOS/POSIX:
 | App-opened agent tab | No `exec` on Windows; the prompt of that tab's shell clears the record (tests f1, f2, r11) |
 | Reopen invocation | `start` returns an object (`Session`, `Cwd`, `Command`) and `profile.ps1` splats `$argv = ...; & $cmd @argv` (no `Invoke-Expression`). Writing `& $cmd @(...)` inline passed the whole array as one argument to `claude.ps1` and failed after a reboot |
 | Process identity | **No boot ID.** `LastBootUpTime` does not change across a shutdown with Fast Startup. Every process is identified as `pid@start time (FILETIME)` (matching `procStart` in `sessions\<pid>.json`), which also rejects a reused pid |
-| Foreground & liveness | Walks `ParentProcessId` from `Win32_Process` (stopping at parents created later than their child); checks `Get-Process -Id` with start-time comparison |
+| Foreground & liveness | Walks the parent chain (stopping at parents created later than their child): `herdr-resume.exe` reads a Toolhelp process snapshot and each process's creation time, the backfill in `herdr-resume.ps1` reads `Win32_Process`. Liveness compares a process's start time with the recorded one, in both |
 | UTF-8 output | `hc` writes UTF-8; `[Console]::OutputEncoding` is set to UTF-8 around every `hc` call so Korean folder names in `resume.cwd` do not break |
-| Marker file & hook JSON | `\ / : * ? " < > \|` become `%` in marker file names; `data\` sits beside `herdr-resume.ps1`; hook JSON is read from stdin as UTF-8 bytes |
+| Marker file & hook JSON | `\ / : * ? " < > \|` become `%` in marker file names; `data\` sits beside `herdr-resume.ps1` and `herdr-resume.exe`; `herdr-resume.exe` reads the hook JSON from stdin as UTF-8 |
 
 A Windows shutdown with Fast Startup left the records in place: after
 power-on, three terminals tried to reopen their conversations. The test stub
@@ -218,29 +239,18 @@ step 7) and report what you saw:
   and whether its shell lives on to show a prompt.
 - Removing each guard to watch its scenario fail; the suite has not been
   checked that way on Windows.
-- opencode: the Windows build covers Claude Code only.
+- opencode with a real opencode TUI: the plugin's `mark opencode` and the
+  reopen with `opencode --session <ID>` ran only against the suite's stub.
 
-Not in the Windows code yet. A later macOS change the Windows code needs too
-is listed here rather than made blindly from macOS; after installing, make
-each listed change, test it, and report it:
-
-- `herdr-resume.test.ps1`, `Lose` (2026-12-02). On herdr-core 0.1.23 the
-  macOS suite's restart, run right after killing the core, hung about 10 s
-  and failed. The next hc command then started a core without the suite's
-  environment, so every check after the loss failed (17 to 19 of 62). The
-  macOS suite (`bundles/macos/resume/herdr-resume.test.sh` in the repository)
-  now waits until every killed process is gone before `hc server start`, and
-  stops with a FATAL line and exit code 1 when they do not go or the core
-  does not start. `Lose` in `herdr-resume.test.ps1` starts right after
-  `taskkill` and goes on after its FATAL line. Whether the Windows core hangs
-  the same way is not known: run the suite on herdr-core 0.1.23 or newer,
-  then make both changes either way.
+Not in the Windows code yet: none. A later macOS change the Windows code
+needs too is listed here rather than made blindly from macOS; after
+installing, make each listed change, test it, and report it.
 
 ## Tests
 
 `resume/herdr-resume.test.ps1` starts its own core with `HC_SESSION` and its
-own `CLAUDE_CONFIG_DIR` with a stub `claude` so the person's core is never
-touched, and simulates a lost terminal by killing that core and starting it
+own `CLAUDE_CONFIG_DIR` with stub `claude` and `opencode` so the person's
+core is never touched, and simulates a lost terminal by killing that core and starting it
 again. It covers the scenarios listed by label in its code:
 
 - Outside Herdr it does nothing.
@@ -271,11 +281,19 @@ again. It covers the scenarios listed by label in its code:
   cleared record is not retried.
 - A second loss reopens the running session again.
 - A backfilled session reopens too.
+- An opencode session is recorded and reopens with `opencode --session` in
+  its folder.
+- Running the profile again in a terminal that was not lost reopens nothing.
+- A loss starts the core again only once every killed process is gone, and
+  a loss that cannot start it stops the suite with a FATAL line.
 
 The macOS suite was checked against itself: each decision in `start`, `prompt` and
 `mark` was removed in turn, and the scenario covering it failed. The same was
 done for each guard of the keep-or-clear rule. It was then
 confirmed with real Claude Code sessions, and finally with one real reboot.
+The Windows suite was checked the same way on a Windows 11 Pro 26H2 machine:
+each of 16 guards was removed in turn and its scenario failed, once the
+scenario for `start`'s "not lost" guard was added.
 
 ## Known limits
 
@@ -298,6 +316,6 @@ confirmed with real Claude Code sessions, and finally with one real reboot.
 
 Two things are needed: a way for that agent to leave its session ID and
 folder in the same labels when a session starts (its hooks or plugins), and
-its resume command in the script's `COMMANDS` table. On macOS opencode was
-added this way through a TUI plugin (`opencode --session <ID>`); that part is
-not in this folder.
+its resume command in the script's `$Commands` table. opencode was added
+this way through a TUI plugin (`opencode/herdr-resume/tui.js`, reopened with
+`opencode --session <ID>`).

@@ -176,10 +176,8 @@ instead of the steps below. `CHANGELOG.md` lists what changed, by date.
      `hc send`. The PowerShell form has not run on Windows yet: confirm the
      text arrives without an `<hc from="…">` wrapper, and share what you used
      in feedback.
-   - The skill also lists opencode among what reopens. This folder's Windows
-     design covers Claude Code only and ships no opencode plugin, so
-     opencode sessions do not reopen here unless you build that part too;
-     tell the person.
+   - The skill also lists opencode among what reopens. That holds here once
+     step 7 installs the opencode plugin, for a person who uses opencode 2.x.
 
 6. **App settings.** Merge `settings/settings-snippet.json` into the app's
    `settings.json`. The app manual gives the settings folder
@@ -212,15 +210,20 @@ instead of the steps below. `CHANGELOG.md` lists what changed, by date.
    `resume/DESIGN.md` first: what it does, "Install & wiring", and what is not
    verified yet.
    - It needs PowerShell 7 (`pwsh`) as the shell of Herdr's terminals: the
-     hook, the suite and the profile lines all run there. Windows ships only
+     profile lines, the shell's decisions and the suite run there. The
+     SessionStart hook is a compiled program and starts no PowerShell.
+     Windows ships only
      Windows PowerShell 5.1. Check that `pwsh` exists and that a new Herdr
      tab shows 7.x in `$PSVersionTable.PSVersion`. If not, tell the person
      and stop this step: installing PowerShell 7 or changing Herdr's shell is
      their call, and the build has not run on 5.1.
-   - Put `herdr-resume.ps1`, `profile.ps1` and `herdr-resume.test.ps1` from
-     `resume/` in `~/.claude/herdr-resume/`, or under `$env:CLAUDE_CONFIG_DIR`
-     instead of `~/.claude` when that variable is set; the profile lines look
-     there.
+   - Put `herdr-resume.cs`, `herdr-resume.ps1`, `profile.ps1` and
+     `herdr-resume.test.ps1` from `resume/` in `~/.claude/herdr-resume/`, or
+     under `$env:CLAUDE_CONFIG_DIR` instead of `~/.claude` when that variable
+     is set; the profile lines look there. Compile `herdr-resume.exe` there
+     with the `csc.exe` that ships with Windows, as "Install & wiring" shows.
+   - If the person uses opencode 2.x, install `resume/opencode/herdr-resume/`
+     as "Install & wiring" says.
    - Add the profile lines and `hooks.SessionStart` entry given in
      `resume/DESIGN.md` ("Install & wiring"): the lines at the very end of
      the PowerShell 7 profile (`$PROFILE.CurrentUserCurrentHost`), and the
@@ -251,8 +254,9 @@ instead of the steps below. `CHANGELOG.md` lists what changed, by date.
    of `notify/DESIGN.md` says: a mod that sends Herdr's notices to Windows
    notifications instead of the in-window toast, stays quiet while Herdr is
    in front, and clears what piled up when the person comes back. It writes
-   the registry, so ask the person first, and its scripts need PowerShell 7
-   as step 7 does. Verify with `notify/fake-agent.ps1` while the person
+   the registry, so ask the person first. Its program is compiled with the
+   `csc.exe` that ships with Windows; only the shortcut script needs
+   PowerShell 7, as step 7 does. Verify with `notify/fake-agent.ps1` while the person
    watches the screen ("Verify" in that document); those cases have not been
    watched on Windows since the build took its current name. Make the changes
    that design lists under "Not in the Windows code yet", then work through

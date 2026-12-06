@@ -61,14 +61,15 @@ BUNDLES = {
         "resume/DESIGN.md",
         # Windows code verified on a Windows 11 machine; keep executable lines
         # as verified on Windows.
+        "resume/herdr-resume.cs",
         "resume/herdr-resume.ps1",
         "resume/herdr-resume.test.ps1",
         "resume/profile.ps1",
+        "resume/opencode/herdr-resume/tui.js",
         "notify/DESIGN.md",
         "notify/fake-agent.ps1",
         "notify/toast-custom/main.js",
         "notify/toast-custom/mod.json",
-        "notify/toast-custom/toast.ps1",
         "notify/toast-custom/herdr-toast.cs",
         "notify/toast-custom/install-shortcut.ps1",
     ),

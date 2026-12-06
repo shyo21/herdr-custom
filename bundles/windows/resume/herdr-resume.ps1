@@ -2,7 +2,7 @@
 # The record is the terminal's hc labels (resume.*). Each terminal also gets a marker file in data\ naming its agent, so the shell
 # reads only that file and never calls this script in a terminal with no record.
 #
-#  mark claude          SessionStart hook. Reads the hook JSON from stdin
+#  (mark claude, mark opencode: herdr-resume.exe, built from herdr-resume.cs, so an agent start runs no PowerShell)
 #  start <shell pid>    called by the terminal's top shell at the end of the profile. Returns the conversation to reopen as an object
 #  prompt <exit code>   the prompt after an agent ended: code 0 (the person quit) clears the record
 #  command              just before a command runs after an agent ended: clears the record
@@ -18,7 +18,7 @@ $ErrorActionPreference = 'Stop'
 
 $Prefix = 'resume.'
 $Keys = 'agent', 'session', 'cwd', 'pid', 'shell', 'at'
-$Commands = @{ claude = @('claude', '--resume') }
+$Commands = @{ claude = @('claude', '--resume'); opencode = @('opencode', '--session') }
 $DataDir = Join-Path $PSScriptRoot 'data'
 $Sessions = Join-Path $(if ($env:CLAUDE_CONFIG_DIR) { $env:CLAUDE_CONFIG_DIR } else { Join-Path $HOME '.claude' }) 'sessions'
 $Utf8 = [Text.UTF8Encoding]::new($false)
@@ -147,32 +147,6 @@ function Test-Current($Info, $Rec) {
     $Rec.shell -and $Rec.shell -eq (Get-Ident ([int]$Info.pid))
 }
 
-function Invoke-Mark {
-    $ms = [IO.MemoryStream]::new()
-    [Console]::OpenStandardInput().CopyTo($ms)
-    $hook = $Utf8.GetString($ms.ToArray()) | ConvertFrom-Json
-    $t = $env:HC_TERMINAL_ID
-    if (-not $t) { return }  # outside a Herdr terminal
-    $table = Get-ProcTable
-    $chain = Get-Chain ([int]$table[$PID].ParentProcessId) $table
-    $owner = $chain | Where-Object { Get-ClaudeSession $_ } | Select-Object -First 1
-    if (-not $owner) { throw "이 훅을 띄운 Claude Code 프로세스를 찾지 못했습니다($Sessions\<pid>.json 이 없습니다)" }
-    $info = Get-Term $t
-    $top = [int]$info.pid
-    if (-not (Test-DirectUnder $owner $top $chain)) { return }
-    $session = [string]$hook.session_id
-    Write-Record $t 'claude' $session ([string]$hook.cwd) (Get-Ident $owner) (Get-Ident $top)
-    # Clear the record of the same conversation left in another terminal once its agent has ended; kept, a conversation ended
-    # here would reopen there after a reboot. The record of a lost terminal (its shell is gone) is left to start.
-    foreach ($item in (Hc ls --json --label "${Prefix}session=$session" | ConvertFrom-Json).terminals) {
-        if ($item.address -eq $t) { continue }
-        $r = Get-Rec (Get-Term $item.address)
-        if ($r.session -eq $session -and (Test-Alive $r.shell) -and $r.pid -ne '0' -and -not (Test-Alive $r.pid)) {
-            Clear-Record $item.address "같은 대화를 $t 에서 다시 기록함"
-        }
-    }
-}
-
 function Get-Winner([string]$Session) {
     $ranked = foreach ($item in (Hc ls --json --label "${Prefix}session=$Session" | ConvertFrom-Json).terminals) {
         $r = Get-Rec (Get-Term $item.address)
@@ -264,8 +238,7 @@ function Invoke-Backfill {
 
 try {
     $usage = "$Command $($Rest -join ' ')".Trim()
-    if ($Command -eq 'mark' -and $usage -eq 'mark claude') { Invoke-Mark }
-    elseif ($Command -eq 'start' -and $Rest.Count -eq 1 -and $Rest[0] -match '^\d+$') { Invoke-Start ([int]$Rest[0]) }
+    if ($Command -eq 'start' -and $Rest.Count -eq 1 -and $Rest[0] -match '^\d+$') { Invoke-Start ([int]$Rest[0]) }
     elseif ($Command -eq 'prompt') {
         if ($Rest.Count -ne 1 -or $Rest[0] -notmatch '^-?\d+$') { throw "종료 코드가 숫자가 아닙니다: $($Rest -join ' ')" }
         Invoke-Prompt ([long]$Rest[0])
