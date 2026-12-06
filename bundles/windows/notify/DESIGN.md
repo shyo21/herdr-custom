@@ -118,25 +118,23 @@ its `IconUri`, and `TOAST` in `main.js`. Moving or renaming the folder means
 changing all three. The Start menu shortcut points at the app, not the
 folder.
 
-Not verified on Windows yet, so check these with the person ("Verify") and
-report what you saw:
+Checked on a Windows 11 Pro 26H2 machine, driven remotely: `fake-agent.ps1`
+and the "Verify" cases with another app in front, back to Herdr and Herdr in
+front; the mod running `herdr-toast.exe post` and `remove` itself; an app
+notice posting while Herdr is in front; and, on a copy of the mod with the
+`checking()` guard removed, `herdr-app check` warning about the program the
+mod started on every run (no warning with the guard back). A click was
+reproduced by starting the handler with the notification's address: it
+switched to the agent's tab and brought Herdr forward.
 
-- The four cases of "Verify" since the build moved to the name
-  `toast-custom`, and `fake-agent.ps1`, which has not been run there.
-- An app notice posting while Herdr is in front.
-- That `herdr-app check` left no empty notification before the `checking()`
-  guard; on Windows the guard was added without seeing the failure. On
-  macOS, with the guard removed, `herdr-app check` printed a warning for the
-  program the mod started every time, while the empty notification itself
-  showed in about one run in ten. On a copy of the mod, look for the same
-  warning with the guard removed and for none with it back.
-- The mod running `herdr-toast.exe post` and `remove` itself; until then
-  the program was run only from a PowerShell prompt, where it posted and
-  removed a notification under `Herdr.Notify`.
+Not verified on Windows yet, so check these with the person and report what
+you saw:
 
-Not in the Windows code yet: none. A later macOS change the Windows code
-needs too is listed here rather than made blindly from macOS; after
-installing, make each listed change, test it, and report it.
+- Clicking a real notification lands on that agent's tab.
+- Herdr's sound with Herdr in front.
+- Minimizing Herdr by hand, then an agent finishing: a notification should
+  appear. Minimized from a program started by a scheduled task, Herdr stayed
+  Windows' foreground window, counted as in front, and posted nothing.
 
 ## What a click may run, and quoting
 
@@ -219,7 +217,9 @@ hc run --bg --no-parent --no-notify --name notify-test --label herdr.space=<spac
   stays empty.
 - With another app in front (ask the person to bring one forward; do not
   switch windows yourself): a notification appears and its id joins that
-  list.
+  list. A window opened from a remote session or a scheduled task does not
+  take the foreground, so Herdr still counts as in front even when that
+  window covers it.
 - Back to Herdr: the list empties and the notification is gone.
 - Clicking a notification lands on that agent's tab: the person checks this.
 - An app notice still posts with Herdr in front. On macOS this was tested
