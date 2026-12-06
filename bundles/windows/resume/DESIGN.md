@@ -230,17 +230,18 @@ power-on, three terminals tried to reopen their conversations. The test stub
 for `claude` must be a script started the way npm's `claude.ps1` is (a
 PowerShell function receives arguments differently and hides splatting bugs).
 
+A real reboot after that, with two Claude Code tabs and one opencode tab
+open: the three terminals came back as shells, not as finished records, and
+each reopened its conversation (`claude --resume`, `opencode --session`).
+Three shells reopening at once lost a line of `log.txt`, since Windows
+refuses a second writer; both programs now retry the write for up to half a
+second and print to stderr if it still fails.
+
 Not verified on Windows yet, so check these with the person (`HANDOFF.md`
 step 7) and report what you saw:
 
-- A real reboot since the splatting fix. The one real reboot so far happened
-  before it, and its reopen failed with that bug.
 - The exit code an agent killed by a shutdown or an update restart leaves,
   and whether its shell lives on to show a prompt.
-- Removing each guard to watch its scenario fail; the suite has not been
-  checked that way on Windows.
-- opencode with a real opencode TUI: the plugin's `mark opencode` and the
-  reopen with `opencode --session <ID>` ran only against the suite's stub.
 
 Not in the Windows code yet: none. A later macOS change the Windows code
 needs too is listed here rather than made blindly from macOS; after
@@ -293,7 +294,8 @@ done for each guard of the keep-or-clear rule. It was then
 confirmed with real Claude Code sessions, and finally with one real reboot.
 The Windows suite was checked the same way on a Windows 11 Pro 26H2 machine:
 each of 16 guards was removed in turn and its scenario failed, once the
-scenario for `start`'s "not lost" guard was added.
+scenario for `start`'s "not lost" guard was added; so did five decisions of
+`herdr-resume.cs` after `mark` moved there.
 
 ## Known limits
 

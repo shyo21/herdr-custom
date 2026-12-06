@@ -247,23 +247,38 @@ static class HerdrResume
 
     static void Log(string t, string msg)
     {
-        try
+        string f = Path.Combine(DataDir, "log.txt");
+        string sock = Environment.GetEnvironmentVariable("HC_TERMINAL_SOCKET") ?? "";
+        string core = sock.Substring(Math.Max(sock.LastIndexOf('\\'), sock.LastIndexOf('/')) + 1);
+        if (core.StartsWith("herdr-core-", StringComparison.Ordinal)) core = core.Substring(11);
+        if (core.EndsWith(".sock", StringComparison.Ordinal)) core = core.Substring(0, core.Length - 5);
+        string line = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss.fff") + " " + core + "/" + t + " " + msg + "\r\n";
+        // Shells brought back together after a reboot write at once, and Windows refuses a second writer: retry for up to half a second.
+        for (int attempt = 1; ; attempt++)
         {
-            Directory.CreateDirectory(DataDir);
-            string f = Path.Combine(DataDir, "log.txt");
-            if (File.Exists(f) && new FileInfo(f).Length > 1024 * 1024)
+            try
             {
-                File.Delete(f + ".old");
-                File.Move(f, f + ".old");
+                Directory.CreateDirectory(DataDir);
+                if (File.Exists(f) && new FileInfo(f).Length > 1024 * 1024)
+                {
+                    File.Delete(f + ".old");
+                    File.Move(f, f + ".old");
+                }
+                File.AppendAllText(f, line, Utf8);
+                return;
             }
-            string sock = Environment.GetEnvironmentVariable("HC_TERMINAL_SOCKET") ?? "";
-            string core = sock.Substring(Math.Max(sock.LastIndexOf('\\'), sock.LastIndexOf('/')) + 1);
-            if (core.StartsWith("herdr-core-", StringComparison.Ordinal)) core = core.Substring(11);
-            if (core.EndsWith(".sock", StringComparison.Ordinal)) core = core.Substring(0, core.Length - 5);
-            File.AppendAllText(f, DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss.fff") + " " + core + "/" + t + " " + msg + "\r\n", Utf8);
+            catch (IOException e)
+            {
+                if (attempt < 50) { System.Threading.Thread.Sleep(10); continue; }
+                Console.Error.WriteLine("herdr-resume: " + f + " \uc5d0 \uae30\ub85d\uc744 \ub0a8\uae30\uc9c0 \ubabb\ud588\uc2b5\ub2c8\ub2e4: " + e.Message);
+                return;
+            }
+            catch (UnauthorizedAccessException e)
+            {
+                Console.Error.WriteLine("herdr-resume: " + f + " \uc5d0 \uae30\ub85d\uc744 \ub0a8\uae30\uc9c0 \ubabb\ud588\uc2b5\ub2c8\ub2e4: " + e.Message);
+                return;
+            }
         }
-        catch (IOException) { }
-        catch (UnauthorizedAccessException) { }
     }
 
     static void Record(string t, string agent, string session, string cwd, string agentId, string topId)

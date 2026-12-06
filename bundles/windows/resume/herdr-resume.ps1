@@ -71,13 +71,25 @@ function Get-FlagPath([string]$T) {
 }
 
 function Write-Log([string]$T, [string]$Msg) {
-    try {
-        New-Item -ItemType Directory -Force $DataDir | Out-Null
-        $f = Join-Path $DataDir 'log.txt'
-        if ((Test-Path -LiteralPath $f) -and (Get-Item -LiteralPath $f).Length -gt 1MB) { Move-Item -LiteralPath $f "$f.old" -Force }
-        $core = ($env:HC_TERMINAL_SOCKET -split '[\\/]')[-1] -replace '^herdr-core-|\.sock$'
-        [IO.File]::AppendAllText($f, ("{0:yyyy-MM-dd HH:mm:ss.fff} {1}/{2} {3}`r`n" -f (Get-Date), $core, $T, $Msg), $Utf8)
-    } catch {}
+    $f = Join-Path $DataDir 'log.txt'
+    $core = ($env:HC_TERMINAL_SOCKET -split '[\\/]')[-1] -replace '^herdr-core-|\.sock$'
+    $line = "{0:yyyy-MM-dd HH:mm:ss.fff} {1}/{2} {3}`r`n" -f (Get-Date), $core, $T, $Msg
+    # Shells brought back together after a reboot write at once, and Windows refuses a second writer: retry for up to half a second.
+    for ($try = 1; ; $try++) {
+        try {
+            New-Item -ItemType Directory -Force $DataDir | Out-Null
+            if ((Test-Path -LiteralPath $f) -and (Get-Item -LiteralPath $f).Length -gt 1MB) { Move-Item -LiteralPath $f "$f.old" -Force }
+            [IO.File]::AppendAllText($f, $line, $Utf8)
+            return
+        } catch [IO.IOException] {
+            if ($try -lt 50) { Start-Sleep -Milliseconds 10; continue }
+            [Console]::Error.WriteLine("herdr-resume: $f 에 기록을 남기지 못했습니다: $($_.Exception.Message)")
+            return
+        } catch {
+            [Console]::Error.WriteLine("herdr-resume: $f 에 기록을 남기지 못했습니다: $($_.Exception.Message)")
+            return
+        }
+    }
 }
 
 function Write-Flag([string]$T, [string]$Agent) {

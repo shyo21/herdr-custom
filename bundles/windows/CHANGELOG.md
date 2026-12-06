@@ -31,8 +31,9 @@ Tell them, then follow the "Updating an earlier install" section of
   reboot too: `resume/opencode/herdr-resume/tui.js` records the conversation
   the TUI shows with `herdr-resume.exe mark opencode`, and the shell reopens
   it with `opencode --session <ID>`. For a person who uses opencode 2.x,
-  install it as `resume/DESIGN.md` "Install & wiring" says. It ran against
-  the suite's stub only so far.
+  install it as `resume/DESIGN.md` "Install & wiring" says. Checked with a
+  real opencode 2.4.5 TUI and one real reboot, where two Claude Code tabs and
+  one opencode tab came back as shells and reopened their conversations.
 - **Suite (changed).** `Lose` now waits until every killed process is gone
   before starting the core again, and a loss that cannot start it stops the
   suite with a FATAL line and exit code 1 (the change `resume/DESIGN.md`
@@ -44,6 +45,11 @@ Tell them, then follow the "Updating an earlier install" section of
   ending the whole tree at once let the core outlive the shells on hc 0.1.23
   and record them as exited rather than lost, so they did not come back and
   `s1`/`s3` failed now and then; `l3` checks that they come back as shells.
+- **Lost log lines (fixed).** Shells that reopen together after a reboot
+  write `log.txt` at the same moment, and Windows refuses the second writer,
+  so a line went missing without a word. `herdr-resume.ps1` and
+  `herdr-resume.cs` now retry for up to half a second and print to stderr if
+  the write still fails.
 
 ## 2026-12-04
 
