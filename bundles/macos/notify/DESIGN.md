@@ -27,7 +27,7 @@ is actually looking. The in-window toast is gone in every case.
 
 | Part | Where | Role |
 |---|---|---|
-| `terminal-notifier` | `brew install terminal-notifier` | Posts the banners (they show under its name and icon) |
+| Notifier app | `~/Applications/Herdr Notifier.app`, built at install from `herdr-notifier/` | Posts and removes the banners (they show under its name and Herdr's icon) and handles their clicks |
 | `toast-custom` mod | `~/.config/herdr-app/mods/toast-custom/` (`main.js`, `mod.json` from this folder) | Receives every notice, posts or suppresses it, closes at once; tracks posted agent banners in shared state `toast-custom.posted` |
 | Layout copy | `~/.config/herdr-app/layouts/Herdr-Custom.json` | A clone of the shipped `main` layout that names the mod and hosts a zero-size watcher block. It is the home for every local change; the tab bar step uses it too |
 
@@ -38,16 +38,49 @@ The clone does not follow later changes to the shipped `main` layout.
 `herdr-app check` loads the mod once with no notice; the mod returns at once
 when `checking()` is true, so a check posts nothing.
 
+## The notifier app
+
+macOS posts a banner only from an app bundle, so the bundle carries a small
+Swift program, `herdr-notifier`, compiled at install with `swiftc` from the
+Command Line Tools (the same package that provides `python3` for
+auto-resume, so nothing more is installed):
+
+- `herdr-notifier post <tag> <title> <body> [<command> <args json>]` posts a
+  silent banner; the same tag replaces the earlier one. The mod passes the
+  notice's action as `<command> <args json>`.
+- `herdr-notifier remove <tag>...` removes those banners.
+- With no arguments, as macOS starts it for a click: it runs the banner's
+  command as `Herdr do <command> <args json>` with the CLI inside Herdr's app
+  bundle (found by its id, `dev.herdr.app`), then brings Herdr forward. Each
+  click goes on a line of `~/Library/Logs/herdr-notifier.log` with the
+  command's exit code. Started by hand, it only brings Herdr forward.
+
+It must sit in `~/Applications`: macOS refused to post from a bundle under
+`/tmp`. Its id is `io.github.shyo21.herdr-notifier`, its name Herdr Notifier,
+and its icon a copy of `Herdr.icns` from Herdr's app bundle. It is signed ad
+hoc at build. A failed post or removal exits
+non-zero with the reason on stderr, which the mod shows in the window.
+
 ## Install
 
-1. `brew install terminal-notifier`, then post one test banner:
-   `terminal-notifier -title test -message test -group herdr-setup-test`.
-   macOS asks for permission once. If it says "Notifications are turned off
-   for this application", the person turns them on in System Settings >
-   Notifications > terminal-notifier (or `tccutil reset UserNotification
-   fr.julienxx.oss.terminal-notifier` and post again to get the prompt back).
-   Banner style ("배너" / Banners) is the one that goes away by itself. Remove
-   the test banner with `terminal-notifier -remove herdr-setup-test`.
+1. Build the notifier app (from this bundle's folder):
+
+   ```sh
+   app="$HOME/Applications/Herdr Notifier.app"
+   mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
+   swiftc -O -swift-version 5 -o "$app/Contents/MacOS/herdr-notifier" notify/herdr-notifier/herdr-notifier.swift
+   cp notify/herdr-notifier/Info.plist "$app/Contents/Info.plist"
+   cp /Applications/Herdr.app/Contents/Resources/Herdr.icns "$app/Contents/Resources/"
+   codesign --force --sign - "$app"
+   "$app/Contents/MacOS/herdr-notifier" post herdr-setup-test test test
+   ```
+
+   The first post asks for permission and waits up to two minutes. The prompt
+   can stay hidden (a Focus mode, say); then the post fails with "알림 허용
+   창에 답이 없습니다", the person turns notifications on in System Settings >
+   Notifications > Herdr Notifier, and the post is run again. Banner style
+   ("배너" / Banners) is the one that goes away by itself. Remove the test
+   banner with `"$app/Contents/MacOS/herdr-notifier" remove herdr-setup-test`.
 2. Copy `toast-custom/` to `~/.config/herdr-app/mods/toast-custom/` and run
    `herdr-app check ~/.config/herdr-app/mods/toast-custom`. The app adds its
    own `gpui-kit.d.ts` and `jsconfig.json` there; leave them.
@@ -78,10 +111,13 @@ hc run --bg --no-parent --no-notify --name notify-test --cwd "$PWD" \
   appears (ask the person to watch). `jq '."toast-custom.posted"'
   ~/.config/herdr-app/shared.json` stays empty.
 - With another app frontmost (ask the person to bring one forward; do not
-  switch apps yourself): a banner
-  appears and its group (`herdr-<terminal>`) shows up in that list.
-- Back to Herdr (`open -a Herdr`): the list empties and the banner is gone.
-- Clicking a banner lands on that agent's tab: the person checks this.
+  switch apps yourself): a banner appears and its group
+  (`herdr-<terminal>`) shows up in that list and in
+  `"$HOME/Applications/Herdr Notifier.app/Contents/MacOS/herdr-notifier" list`.
+- Back to Herdr (`open -a Herdr`): both lists empty and the banner is gone.
+- Clicking a banner lands on that agent's tab: the person checks this, and
+  `~/Library/Logs/herdr-notifier.log` gets a `click ... agent.focus exit 0`
+  line.
 - Clean up with `hc kill notify-test; hc rm notify-test`.
 
 ## Undo
@@ -90,3 +126,4 @@ Once Herdr ships its own Notification Center support: remove the `toast`
 field and the `notify-watch` block from `Herdr-Custom.json`, then delete the
 mod folder. If the layout holds nothing else of yours (no tab bar step),
 `herdr-app do layout.switch '{"name":"main"}'` and delete it instead.
+Then delete `~/Applications/Herdr Notifier.app`.

@@ -47,6 +47,8 @@ BUNDLES = {
         "notify/DESIGN.md",
         "notify/toast-custom/main.js",
         "notify/toast-custom/mod.json",
+        "notify/herdr-notifier/herdr-notifier.swift",
+        "notify/herdr-notifier/Info.plist",
     ) + entries(
         "bundles/macos",
         "resume/herdr-resume.test.sh",

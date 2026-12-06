@@ -22,8 +22,8 @@ The agent asks you to pick your color theme; all other customizations are instal
 
 | Feature | macOS | Windows |
 |---|---|---|
-| **Auto-resume after reboot** | Reopens Claude Code and OpenCode sessions by session ID after a reboot, logout, or core crash (Python + zsh hooks + OpenCode TUI plugin). Skips sessions you quit cleanly (`exit 0`). | Reopens Claude Code sessions by session ID (PowerShell 7 + profile hooks, Fast Startup aware). OpenCode is not included. |
-| **Native OS notifications** | Replaces Herdr's in-window toast with macOS Notification Center (`terminal-notifier`). Silent while Herdr is frontmost (sound still plays), clears piled-up agent banners when you return to Herdr, clicks jump to the agent's tab. | Replaces the in-window toast with Windows WinRT toast notifications + compiled C# click handler (`herdr-toast.exe`). Same focus/clear behavior. |
+| **Auto-resume after reboot** | Reopens Claude Code and OpenCode sessions by session ID after a reboot, logout, or core crash (Python + zsh hooks + OpenCode TUI plugin). Skips sessions you quit cleanly (`exit 0`). | Reopens Claude Code and OpenCode sessions by session ID (PowerShell 7 profile hooks; sessions are recorded by a C# program compiled at install, plus the OpenCode TUI plugin; Fast Startup aware). |
+| **Native OS notifications** | Replaces Herdr's in-window toast with macOS Notification Center (`Herdr Notifier`, a small Swift app compiled at install). Silent while Herdr is frontmost (sound still plays), clears piled-up agent banners when you return to Herdr, clicks jump to the agent's tab. | Replaces the in-window toast with Windows notifications posted, removed and clicked through `herdr-toast.exe`, a C# program compiled at install. Same focus/clear behavior. |
 | **Sheet tab bar (`sheet-tabs-custom`)** | Cloned from Herdr 0.1.19's `sheet-tabs`: position numbers (`1`, `2`, …) instead of live session titles on unnamed tabs, no active-tab hover tooltip, and scroll-wheel tab switching disabled. Uses Herdr 0.1.19's built-in `+` menu (`new-menu`). | Same `sheet-tabs-custom` mod edit (uses Herdr's cross-platform mod API). |
 | **Agent skill (`herdr`)** | One space per repository (named after the repo), new tabs opened unnamed without stealing focus (`--focus false`), and post-reboot recovery for `hc run` children. | Same skill (with PowerShell guidance for unwrapped `hc send`). |
 | **Settings, font & example theme** | `telemetry: false`, `font_ligatures: true`, D2Coding Nerd Font, macOS font smoothing off (`AppleFontSmoothing 0`), and an example Vira Graphene theme. | Same settings snippet and example theme (font smoothing is macOS-only). |
@@ -31,9 +31,9 @@ The agent asks you to pick your color theme; all other customizations are instal
 ## Requirements & Notes
 
 - **Herdr desktop app 0.1.19 or newer** (tested on 0.1.19 / 0.1.20 with `herdr-core` 0.1.23).
-- **macOS**: Tested on Apple Silicon macOS with `zsh`, Homebrew, `python3`, and `terminal-notifier`.
+- **macOS**: Tested on Apple Silicon macOS with `zsh`, Homebrew (for the app and the font), and the Command Line Tools (`python3`, `swiftc`).
 - **Windows**:
-  - Requires PowerShell 7 (`pwsh`) for auto-resume and notification scripts, plus the built-in .NET Framework `csc.exe` compiler for the notification click handler.
+  - Requires PowerShell 7 (`pwsh`) for the auto-resume shell hooks; the built-in .NET Framework `csc.exe` compiles the C# programs for the session record and notifications.
   - Assumes **native Windows mode**, not Herdr 0.1.19's WSL local mode (`Settings > Machines`), where local terminals, `hc`, and local mod `exec()` commands run inside Linux WSL.
   - The Windows auto-resume and notification builds come from real Windows 11 feedback; items not yet verified on Windows (including the 0.1.19 `sheet-tabs-custom` edit) are listed in the bundle.
 - **Feedback & Contributing (macOS & Windows)**: Both bundles include `FEEDBACK.md`. You can share feedback or bug reports freely on [GitHub Issues](https://github.com/shyo21/herdr-custom/issues) (and optionally open a linked PR for general-purpose fixes). Your agent can prepare the post—scrubbing personal info and asking your explicit permission before posting directly or guiding you to post manually.
