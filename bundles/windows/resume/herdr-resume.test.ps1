@@ -214,7 +214,13 @@ function Fatal([string]$why) { Write-Host "FATAL: $why"; $script:fails++; exit 1
 function Lose([switch]$Tree) {
     $st = T server status --json 2>$null | ConvertFrom-Json
     $procs = TreeProcs
-    if ($Tree) { foreach ($p in CoreTree) { taskkill /F /T /PID $p 2>&1 | Out-Null } }
+    # -Tree ends the core on its own first, then each holder with everything under it. taskkill /T ends a tree leaves first, so
+    # with the core in the tree it outlived the shells under its holder and recorded them as exited (code 1), not lost: they
+    # did not come back.
+    if ($Tree) {
+        taskkill /F /PID $st.pid 2>&1 | Out-Null
+        foreach ($h in $st.holders) { taskkill /F /T /PID $h.pid 2>&1 | Out-Null }
+    }
     else {
         foreach ($h in $st.holders) { KillPid $h.pid }
         Start-Sleep -Milliseconds 300
@@ -428,6 +434,7 @@ try {
     foreach ($t in 'a', 'e', 'w', 'k') { $old[$t] = Top $t }
     Lose -Tree
     Check 'l2 두 번째 손실에도 끝낸 프로세스가 모두 사라진 뒤 코어를 띄웁니다' 0 $script:leftAtStart
+    Check 'l3 두 번째 손실 뒤 keep 터미널은 끝난 기록이 아니라 셸로 돌아옵니다' ok (OkIf (WaitFor 30 { @('a', 'e', 'w', 'k' | Where-Object { (Info $_).state -ne 'live' }).Count -eq 0 }))
     Fresh e; Fresh k
     Check 's1 두 번째 손실에도 돌던 세션을 다시 엽니다' ok (OkIf (WaitFor 20 { (Count 'claude --resume S-A') -eq 2 }))
     Check 's2 실패해 지운 기록은 다시 시도하지 않습니다' 1 (Count '--resume gone-E')

@@ -39,7 +39,11 @@ Tell them, then follow the "Updating an earlier install" section of
   listed under "Not in the Windows code yet"). New scenarios: running the
   profile again in a terminal that was not lost reopens nothing (`p2`), the
   core restarts only after the killed processes are gone (`l1`, `l2`), and
-  opencode is recorded and reopened (`o1`, `o2`, `r19`).
+  opencode is recorded and reopened (`o1`, `o2`, `r19`). The second
+  simulated loss (`Lose -Tree`) now ends the core before the holders' trees:
+  ending the whole tree at once let the core outlive the shells on hc 0.1.23
+  and record them as exited rather than lost, so they did not come back and
+  `s1`/`s3` failed now and then; `l3` checks that they come back as shells.
 
 ## 2026-12-04
 
