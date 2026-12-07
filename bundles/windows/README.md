@@ -7,7 +7,8 @@ It moves the person from the herdr TUI to the Herdr desktop app with this
 repository's setup (`https://github.com/shyo21/herdr-custom`): settings, an
 example theme and the agent skill, auto-resume of conversations after a
 reboot, notifications that use Windows notifications instead of the in-window
-toast, and a change to the tab bar.
+toast, and a change to the tab bar. One part is the person's choice: a mod
+that makes Ctrl+V paste images into Claude Code inside Herdr.
 The setup was built on macOS. The Windows code for auto-resume and
 notifications, and the tab bar edits, ran on one Windows machine and came
 back from there; `HANDOFF.md` has you install that code and check with the

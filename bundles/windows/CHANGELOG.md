@@ -15,6 +15,14 @@ Tell them, then follow the "Updating an earlier install" section of
   install, copy `notify/toast-custom/install-shortcut.ps1` over the
   installed one and run it: it makes the new shortcut and deletes the old
   one. The notification settings stay, since they belong to the app id.
+- **Ctrl+V image paste in Claude Code (new, optional).** Claude Code on
+  Windows pastes a clipboard image with Alt+V; Herdr hands it Ctrl+V, which
+  it ignores. `paste/paste-custom/`, a Herdr mod bound to Ctrl+V, sends Alt+V
+  in a Claude Code tab when the clipboard holds no text, and otherwise does
+  what Ctrl+V did before. Nothing outside Herdr changes. It is the person's
+  choice: explain it and ask, as `HANDOFF.md` step 10 and `paste/DESIGN.md`
+  say, then install it only if they want it. Checked with real key presses on
+  a Windows 11 machine.
 
 ## 2026-12-06
 

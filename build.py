@@ -74,6 +74,9 @@ BUNDLES = {
         "notify/toast-custom/mod.json",
         "notify/toast-custom/herdr-toast.cs",
         "notify/toast-custom/install-shortcut.ps1",
+        "paste/DESIGN.md",
+        "paste/paste-custom/main.js",
+        "paste/paste-custom/mod.json",
     ),
 }
 

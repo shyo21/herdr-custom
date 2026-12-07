@@ -32,7 +32,7 @@ tell the person what you could not verify.
 - Talk to the person in their language. This brief is in English only because
   you are its reader.
 - If the install or an update fails, or the person stops it partway, still
-  offer step 11 (`FEEDBACK.md`) at that point: a report of what broke helps
+  offer step 12 (`FEEDBACK.md`) at that point: a report of what broke helps
   improve the repository most.
 
 ## Updating an earlier install
@@ -109,7 +109,7 @@ instead of the steps below. `CHANGELOG.md` lists what changed, by date.
      `mods\new-menu-custom\`.
 8. Shells started before the update run the old code until they restart. Ask
    the person to reopen those tabs or reboot once.
-9. Report what you changed and how you verified it, then do step 11, as at
+9. Report what you changed and how you verified it, then do step 12, as at
    the end of a first install.
 
 ## Steps
@@ -268,16 +268,21 @@ instead of the steps below. `CHANGELOG.md` lists what changed, by date.
    scrolling over the tab bar. They are part of this setup, not choices to
    ask about. Since Herdr 0.1.19 the shipped `+` menu already opens agent
    tabs unnamed, so no `+` menu clone is needed. The mod uses only the Herdr
-   mod API. The earlier `tabs-custom` edit ran on Windows 0.1.16; the 0.1.19
-   `sheet-tabs-custom` edit was verified on macOS and has not been tested on
-   Windows yet, so check numbers, hover tooltip, scrolling, and `+` menu
-   agent tabs with the person and report them in feedback.
+   mod API. On a Windows 11 machine a person saw the numbers, no hover
+   tooltip and no tab switching by scrolling; check them with the person
+   too, and the `+` menu's agent tabs, which were not looked at there.
 
-10. **Report.** Tell the person what you did, what you verified and how, and
+10. **Ctrl+V image paste (optional, ask).** Claude Code on Windows pastes a
+   clipboard image with Alt+V, not Ctrl+V. `paste/DESIGN.md` describes an
+   optional mod that makes Ctrl+V do it inside Herdr, leaving Claude Code
+   outside Herdr as it is. Explain it to the person as its "Ask the person"
+   section says, with its behaviour and side effects, and install it only if
+   they choose it.
+
+11. **Report.** Tell the person what you did, what you verified and how, and
    what only they can check:
-   - In Claude Code inside the app, Ctrl+V pastes a clipboard image. The app
-     manual says Ctrl+V on Windows pastes clipboard text, so this may differ
-     from macOS, where it worked as is.
+   - In Claude Code inside the app, Alt+V pastes a clipboard image, and so
+     does Ctrl+V if they chose step 10's mod.
    - Ctrl+C reaches the program while the Korean IME is on. It did on macOS.
    - The theme they chose and the font look right.
    - After a reboot, the sessions they had open come back.
@@ -285,7 +290,7 @@ instead of the steps below. `CHANGELOG.md` lists what changed, by date.
      app in front a notification appears, and it is gone after coming back to
      Herdr; clicking one lands on that agent's tab.
 
-11. **Feedback via GitHub Issues and optional PR (ask first).** Follow
+12. **Feedback via GitHub Issues and optional PR (ask first).** Follow
     `FEEDBACK.md`: ask the person whether to share what held or needed
     adaptation on this Windows machine on GitHub Issues
     (`https://github.com/shyo21/herdr-custom/issues`). Scrub personal values,
@@ -306,9 +311,11 @@ instead of the steps below. `CHANGELOG.md` lists what changed, by date.
   agent and by the person.
 - The tab bar behaves as `tabbar/TABBAR.md` describes, checked by the
   person.
+- The person was asked about the Ctrl+V image paste mod (step 10); if they
+  chose it, its "Verify" checks passed with them.
 - The TUI's Claude Code integration is gone, and no hook in
   `settings.json` points at a missing script.
-- The person was asked about sharing feedback via `FEEDBACK.md` (step 11); if
+- The person was asked about sharing feedback via `FEEDBACK.md` (step 12); if
   they agreed, the sanitized issue was posted with their approval or handed
   over with manual posting instructions.
 
