@@ -35,7 +35,7 @@ The agent asks you to pick your color theme; all other customizations are instal
 - **Windows**:
   - Requires PowerShell 7 (`pwsh`) for the auto-resume shell hooks; the built-in .NET Framework `csc.exe` compiles the C# programs for the session record and notifications.
   - Assumes **native Windows mode**, not Herdr 0.1.19's WSL local mode (`Settings > Machines`), where local terminals, `hc`, and local mod `exec()` commands run inside Linux WSL.
-  - The Windows auto-resume and notification builds come from real Windows 11 feedback; items not yet verified on Windows (including the 0.1.19 `sheet-tabs-custom` edit) are listed in the bundle.
+  - The Windows auto-resume and notification code was installed and checked on a Windows 11 machine, the 0.1.19 `sheet-tabs-custom` edit included; what is still unverified is listed in the bundle's design documents.
 - **Feedback & Contributing (macOS & Windows)**: Both bundles include `FEEDBACK.md`. You can share feedback or bug reports freely on [GitHub Issues](https://github.com/shyo21/herdr-custom/issues) (and optionally open a linked PR for general-purpose fixes). Your agent can prepare the post—scrubbing personal info and asking your explicit permission before posting directly or guiding you to post manually.
 
 ## Repository Layout

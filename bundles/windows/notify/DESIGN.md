@@ -131,17 +131,15 @@ mod started on every run (no warning with the guard back). A click was
 reproduced by starting the handler with the notification's address: it
 switched to the agent's tab and brought Herdr forward.
 
-Not verified on Windows yet, so check these with the person and report what
-you saw:
+The person then checked at that machine, with Claude Code in a Herdr tab:
+clicking a real notification landed on that agent's tab and removed it from
+the notification center; with Herdr in front, Herdr's sound played and no
+notification appeared; with Herdr minimized by hand, a notification appeared.
+Minimizing from a program started by a scheduled task does not count: Herdr
+stayed Windows' foreground window there, counted as in front, and posted
+nothing.
 
-- Clicking a real notification lands on that agent's tab. A real click on a
-  test notification posted with `herdr-toast:show` did reach the handler
-  through the Start menu shortcut (a new `click.log` line), so what is left
-  is the jump to the agent's tab.
-- Herdr's sound with Herdr in front.
-- Minimizing Herdr by hand, then an agent finishing: a notification should
-  appear. Minimized from a program started by a scheduled task, Herdr stayed
-  Windows' foreground window, counted as in front, and posted nothing.
+Not verified on Windows yet: none.
 
 ## What a click may run, and quoting
 
