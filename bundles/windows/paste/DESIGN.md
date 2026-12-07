@@ -22,6 +22,8 @@ Herdr there.
 | Alt+V in a Claude Code tab | pastes the image | the same |
 | Ctrl+V in a space on another machine | Herdr copies the image there and pastes its path | the same |
 | Claude Code outside Herdr | Alt+V | the same |
+| Any layout other than `Herdr-Custom` (Herdr's `main`, say) | Herdr's own Ctrl+V | the same: the mod's binding belongs to `Herdr-Custom` only |
+| A Herdr update | new default shortcuts arrive by themselves | the same: the mod brings them in (below) |
 
 What the mod does on Ctrl+V: when the clipboard holds no text and the focused
 tab on this computer runs Claude Code (Herdr reports it as `claude-code`), it
@@ -30,12 +32,46 @@ sends Alt+V to that terminal; otherwise it runs Herdr's own
 the clipboard's text, not whether an image is there, so an empty clipboard or
 copied files in a Claude Code tab also send Alt+V.
 
+## Keeping keys.json current
+
+Herdr gives a release's new default shortcuts to `keys.json` only while the
+file is untouched; one edited line makes the whole file the person's, and
+updates leave it alone. The install edits it, so the mod takes that job over
+(`keys.js`, `rebase.js`). On the first start after the install it records
+Herdr's default keys for the running version. On the first start after a
+Herdr update it fetches the new default and rebuilds `keys.json` from it: every
+line where the file differed from the old default (the mod's three Ctrl+V
+lines, and any key the person changed, added or removed) goes onto the new
+default, and on a key both changed, the person's line wins. Then Herdr shows a
+notice, "키 설정을 새 Herdr 에 맞췄습니다".
+
+Herdr has no command that prints its default keys, but it writes its default
+`keys.json` within seconds when the file is missing, byte for byte the file it
+ships. So the mod moves `keys.json` aside to `keys.json.paste-custom`, reads
+what Herdr writes, writes the rebuilt file, and deletes the aside copy. It
+moves and deletes with `cmd.exe` through Herdr's `exec`, which shows no window
+(Herdr's own Changes panel runs `git` the same way). The recorded default
+lives in Herdr's shared mod state (`shared.json`, key `paste-custom.keys`).
+
+If any step fails, the mod puts the person's file back as it was and shows a
+notice titled "키 설정 맞추기 실패" with the reason. If `keys.json.paste-custom`
+is still there when it starts, an earlier run did not finish and that file is
+the person's `keys.json` from then: the mod touches nothing and says so in the
+notice. Decide with the person which file to keep, then delete the aside copy;
+the next start tries again. The mod also leaves `keys.json` alone while
+`keys.error` reports a broken file.
+
+The mod runs only while a layout that holds it is shown, so after an update
+the rebuild waits until `Herdr-Custom` is shown. This assumes Herdr's native
+Windows mode, not the WSL local mode, where `exec` runs inside WSL.
+
 ## Side effects to tell the person
 
-- Ctrl+V works only while the layout with the `paste-watch` block is shown.
-  With another layout (Herdr's own `main`, say), Ctrl+V in a terminal does
-  nothing at all, text included; Ctrl+Shift+V and Shift+Insert still paste
-  text. Switching back to `Herdr-Custom` brings it back.
+- `keys.json` is now edited, so Herdr no longer updates it; the mod does, as
+  "Keeping keys.json current" says, once per Herdr version. It shows a notice
+  when it has done so, and one with the reason if it could not.
+- On the first start after the install and after each Herdr update, the keys
+  are Herdr's defaults for a second or two while the mod rebuilds the file.
 - In a Claude Code tab, Ctrl+V with an empty clipboard or copied files now
   sends Alt+V. On the check below nothing was pasted and no message stayed on
   screen, as before.
@@ -47,12 +83,16 @@ copied files in a Claude Code tab also send Alt+V.
 
 | Part | Where | Role |
 |---|---|---|
-| `paste-custom` mod | `<app home>\mods\paste-custom\` (`main.js`, `mod.json` from this folder) | Receives Ctrl+V and decides as above |
+| `paste-custom` mod | `<app home>\mods\paste-custom\` (`main.js`, `keys.js`, `rebase.js`, `mod.json` from this folder) | Receives Ctrl+V and decides as above; keeps `keys.json` current |
 | Layout block | `layouts\Herdr-Custom.json`, block `paste-watch` | A zero-size block that keeps a copy of the mod shown: a mod command reaches shown copies only |
-| Key binding | `<app home>\keys.json`, section `terminal` | `"ctrl-v": "paste-custom.paste"` in place of Herdr's `"terminal.paste_image"` |
+| Key bindings | `<app home>\keys.json` | `"ctrl-v": "paste-custom.paste"` in a new `layout:Herdr-Custom` section; Herdr's own `"ctrl-v": "terminal.paste_image"` moved from `terminal` to `global` |
 
-The binding sits in the `terminal` section because that section wins over a
-`layout:<name>` one, and Herdr's own Ctrl+V binding lives there.
+Herdr picks the most specific section: `terminal` wins over `layout:<name>`,
+which wins over `global`. Herdr's default puts Ctrl+V in `terminal`, where it
+would hide the layout's binding, so the install moves that line to `global`:
+every other layout keeps Herdr's Ctrl+V, and only `Herdr-Custom` hands it to
+the mod. A text field (the terminal's find bar, the command palette) still
+pastes text with Ctrl+V in both.
 
 ## Ask the person
 
@@ -62,7 +102,8 @@ After the tab bar step, tell the person, in their language:
   image on Windows, Alt+V does (Claude Code's own key on Windows);
 - what the mod changes, as the "Behaviour" table says, and that nothing
   outside Herdr changes;
-- the side effects in the section above;
+- that the mod keeps `keys.json` current across Herdr updates, and the side
+  effects in the section above;
 - how to turn it off later ("Turning it off").
 
 Then ask whether to install it. It is their choice; do not recommend either
@@ -70,14 +111,22 @@ way. Install it only if they say yes.
 
 ## Install
 
-1. Copy `paste-custom/` to `<app home>\mods\paste-custom\` and run
-   `herdr-app check <app home>\mods\paste-custom`.
-2. In `<app home>\layouts\Herdr-Custom.json`, append to the children of the
+1. In `<app home>\keys.json`, back the file up first, then: delete
+   `"ctrl-v"` from the `terminal` section, add `"ctrl-v":
+   "terminal.paste_image"` to the `global` section, and add a section
+   `"layout:Herdr-Custom": {"ctrl-v": "paste-custom.paste"}`. Keep every other
+   key as it is. If `ctrl-v` is not `terminal.paste_image` in `terminal`, or
+   `global` already binds it, the person changed it: stop and ask.
+2. Copy `paste-custom/` to `<app home>\mods\paste-custom\` and run
+   `herdr-app check <app home>\mods\paste-custom` in the logged-in session.
+3. In `<app home>\layouts\Herdr-Custom.json`, append to the children of the
    column with `"id": "work"`:
    `{"id": "paste-watch", "type": "block", "size": {"px": 0}, "content": {"mod": "paste-custom"}}`.
-3. In `<app home>\keys.json`, set `"ctrl-v": "paste-custom.paste"` in the
-   `terminal` section; keep every other key as it is. Back the file up first.
-4. `herdr-app status` must show `"layout": "Herdr-Custom"` and no errors.
+   The mod starts and records Herdr's default keys: `keys.json` is moved
+   aside and put back within seconds.
+4. `herdr-app status` must show `"layout": "Herdr-Custom"` and no errors;
+   `keys.json.paste-custom` must be gone and `keys.json` the same as after
+   step 1.
 
 ## Verify
 
@@ -87,12 +136,19 @@ With the person, in a Claude Code tab and a PowerShell tab:
   appears in the input. Clear it.
 - Copy some text, press Ctrl+V in both tabs: the text is pasted.
 - Copy an image, press Ctrl+V in the PowerShell tab: nothing, as before.
+- Switch to Herdr's `main` layout (`ctrl-shift-l`), copy some text, press
+  Ctrl+V in the PowerShell tab: the text is pasted. Switch back.
 
 ## Turning it off
 
-Set `"ctrl-v"` in the `terminal` section of `keys.json` back to
-`"terminal.paste_image"`, remove the `paste-watch` block from
-`Herdr-Custom.json`, and delete `<app home>\mods\paste-custom\`.
+Remove the `paste-watch` block from `Herdr-Custom.json` and delete
+`<app home>\mods\paste-custom\`. In `keys.json`, delete the
+`layout:Herdr-Custom` section and the `global` Ctrl+V line, and put
+`"ctrl-v": "terminal.paste_image"` back in `terminal`. If the person changed
+no other key, the file is then Herdr's default again and Herdr updates it
+itself; otherwise updates leave it alone from then on, as Herdr does for any
+edited file. The `paste-custom.keys` entries left in `shared.json` do
+nothing.
 
 ## The Windows build
 
@@ -107,10 +163,26 @@ real key presses sent in the logged-in session:
 | Claude Code tab, empty clipboard, Ctrl+V | nothing pasted, no message left on screen |
 | PowerShell tab, text, Ctrl+V | the text at the prompt |
 | PowerShell tab, image, Ctrl+V | nothing, as without the mod |
-| Herdr's `main` layout shown, PowerShell tab, text, Ctrl+V | nothing: the side effect above |
+| Command palette, text, Ctrl+V | the text in the palette |
+| Herdr's `main` layout: Claude Code tab, image, Ctrl+V | nothing, Herdr's own Ctrl+V |
+| Herdr's `main` layout: Claude Code tab, PowerShell tab, find bar and command palette, text, Ctrl+V | the text, as without the mod |
+
+The Alt+V, empty clipboard and PowerShell image rows were checked with an
+earlier install that bound Ctrl+V in `terminal`; the mod handles them the same
+way under the binding above.
+
+Keeping `keys.json` current, on Herdr 0.1.20:
+
+| Case | Result |
+|---|---|
+| Moving `keys.json` away | Herdr wrote its default within seconds, byte for byte the file it ships |
+| First start | the default recorded, `keys.json` back unchanged, the aside copy gone |
+| An update, reproduced by recording an older default (one shortcut missing, one extra) with the person's own key added | `keys.json` became the new default with the missing shortcut, without the extra one, with the person's key and the Ctrl+V lines; the notice shown |
+| `keys.json.paste-custom` left over | `keys.json` and the aside copy untouched, the failure notice with its path; after deleting it, the next start rebuilt the file |
+| Windows opened while it ran | none: `cmd.exe` ran without a window |
 
 `herdr-app check` passes. It needs a window, so run it in the logged-in
 session, not over ssh ("cannot open windows while headless").
 
-Not verified on Windows yet: the failure notice (it needs the mod to throw),
-and opencode, which takes the same path as the PowerShell tab.
+Not verified on Windows yet: a real Herdr update (reproduced as above), and
+opencode, which takes the same path as the PowerShell tab.
