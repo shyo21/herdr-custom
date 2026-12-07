@@ -134,7 +134,10 @@ switched to the agent's tab and brought Herdr forward.
 Not verified on Windows yet, so check these with the person and report what
 you saw:
 
-- Clicking a real notification lands on that agent's tab.
+- Clicking a real notification lands on that agent's tab. A real click on a
+  test notification posted with `herdr-toast:show` did reach the handler
+  through the Start menu shortcut (a new `click.log` line), so what is left
+  is the jump to the agent's tab.
 - Herdr's sound with Herdr in front.
 - Minimizing Herdr by hand, then an agent finishing: a notification should
   appear. Minimized from a program started by a scheduled task, Herdr stayed
