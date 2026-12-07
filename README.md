@@ -16,7 +16,7 @@ Instead of reading a long setup guide and wiring hooks, mods, and layouts by han
    - First install: *"Follow `HANDOFF.md` in this folder to set up Herdr."*
    - Updating an earlier bundle: *"Read `CHANGELOG.md` and follow the 'Updating an earlier install' section of `HANDOFF.md`."*
 
-The agent asks you to pick your color theme; all other customizations are installed and verified step by step, asking before any destructive action.
+The agent asks you to pick your color theme and, on Windows, whether to add Ctrl+V image paste for Claude Code; all other customizations are installed and verified step by step, asking before any destructive action.
 
 ## What's Included
 
@@ -25,6 +25,7 @@ The agent asks you to pick your color theme; all other customizations are instal
 | **Auto-resume after reboot** | Reopens Claude Code and OpenCode sessions by session ID after a reboot, logout, or core crash (Python + zsh hooks + OpenCode TUI plugin). Skips sessions you quit cleanly (`exit 0`). | Reopens Claude Code and OpenCode sessions by session ID (PowerShell 7 profile hooks; sessions are recorded by a C# program compiled at install, plus the OpenCode TUI plugin; Fast Startup aware). |
 | **Native OS notifications** | Replaces Herdr's in-window toast with macOS Notification Center (`Herdr Notifier`, a small Swift app compiled at install). Silent while Herdr is frontmost (sound still plays), clears piled-up agent banners when you return to Herdr, clicks jump to the agent's tab. | Replaces the in-window toast with Windows notifications posted, removed and clicked through `herdr-toast.exe`, a C# program compiled at install. Same focus/clear behavior. |
 | **Sheet tab bar (`sheet-tabs-custom`)** | Cloned from Herdr 0.1.19's `sheet-tabs`: position numbers (`1`, `2`, …) instead of live session titles on unnamed tabs, no active-tab hover tooltip, and scroll-wheel tab switching disabled. Uses Herdr 0.1.19's built-in `+` menu (`new-menu`). | Same `sheet-tabs-custom` mod edit (uses Herdr's cross-platform mod API). |
+| **Ctrl+V image paste in Claude Code** | Works as is: Claude Code pastes clipboard images with Ctrl+V on macOS. | Optional, your choice at install: a small Herdr mod makes Ctrl+V paste a clipboard image into Claude Code inside Herdr (Claude Code's own key on Windows is Alt+V). Text paste, other programs, and Claude Code outside Herdr are unchanged. |
 | **Agent skill (`herdr`)** | One space per repository (named after the repo), new tabs opened unnamed without stealing focus (`--focus false`), and post-reboot recovery for `hc run` children. | Same skill (with PowerShell guidance for unwrapped `hc send`). |
 | **Settings, font & example theme** | `telemetry: false`, `font_ligatures: true`, D2Coding Nerd Font, macOS font smoothing off (`AppleFontSmoothing 0`), and an example Vira Graphene theme. | Same settings snippet and example theme (font smoothing is macOS-only). |
 

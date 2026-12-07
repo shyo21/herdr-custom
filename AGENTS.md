@@ -14,13 +14,15 @@ file packaged into the release zips lives directly under `bundles/`.
   - `bundles/macos/`: macOS-specific docs, auto-resume scripts, and
     `toast-custom`.
   - `bundles/windows/`: Windows-specific docs, PowerShell auto-resume build,
-    and WinRT notification build.
+    WinRT notification build, and the optional Ctrl+V image paste mod
+    (`paste/`, Windows only: macOS Herdr already pastes images with Ctrl+V).
   - `build.py` packages `bundles/` into `dist/<date>/herdr-app-handoff-<os>.zip`
     with zero external dependencies. A file under `bundles/` that no zip
     includes fails the build.
 - **Windows code.** `bundles/windows/resume/` (`.ps1`, `.cs`, the opencode
-  plugin's `.js`) and `bundles/windows/notify/toast-custom/` (`.js`, `.ps1`,
-  `.cs`) hold code verified on a Windows 11 machine. Keep executable lines as
+  plugin's `.js`), `bundles/windows/notify/toast-custom/` (`.js`, `.ps1`,
+  `.cs`) and `bundles/windows/paste/paste-custom/` (`.js`) hold code verified
+  on a Windows 11 machine. Keep executable lines as
   verified on Windows; never edit PowerShell or C# code blindly from macOS.
   Changes needed on Windows go under "Not in the Windows code yet" in that
   design's "The Windows build" with a dated CHANGELOG entry until verified on
@@ -32,9 +34,10 @@ file packaged into the release zips lives directly under `bundles/`.
 - **Changelog.** Every change a recipient must act on gets a dated entry in
   each affected bundle's `CHANGELOG.md`; a rename also gets steps in
   `HANDOFF.md`'s "Updating an earlier install".
-- **Only the theme is a choice.** The recipient's agent asks which theme
-  the person wants; everything else (tab bar, font smoothing, the skill's
-  rules) is applied as written, without asking.
+- **Two choices.** The recipient's agent asks which theme the person wants,
+  and on Windows whether to install the optional Ctrl+V image paste mod
+  (`bundles/windows/paste/`); everything else (tab bar, font smoothing, the
+  skill's rules) is applied as written, without asking.
 - **Feedback and PRs (`bundles/shared/FEEDBACK.md`).** Both bundles let
   agents help file GitHub Issues (and optional linked PRs for general-purpose
   fixes) using GitHub's native features freely, without forcing a rigid
