@@ -12,7 +12,7 @@ import UserNotifications
 let herdrID = "dev.herdr.app"
 let center = UNUserNotificationCenter.current()
 let args = Array(CommandLine.arguments.dropFirst())
-let settingsHint = "시스템 설정 > 알림 > Herdr Notifier 에서 알림을 켜십시오"
+let settingsHint = "시스템 설정 > 알림 > Herdr 에서 알림을 켜십시오"
 
 func fail(_ s: String) -> Never {
     FileHandle.standardError.write(Data(("herdr-notifier: " + s + "\n").utf8))

@@ -27,7 +27,7 @@ is actually looking. The in-window toast is gone in every case.
 
 | Part | Where | Role |
 |---|---|---|
-| Notifier app | `~/Applications/Herdr Notifier.app`, built at install from `herdr-notifier/` | Posts and removes the banners (they show under its name and Herdr's icon) and handles their clicks |
+| Notifier app | `~/Applications/Herdr Notifier.app`, built at install from `herdr-notifier/` | Posts and removes the banners (they carry Herdr's icon) and handles their clicks |
 | `toast-custom` mod | `~/.config/herdr-app/mods/toast-custom/` (`main.js`, `mod.json` from this folder) | Receives every notice, posts or suppresses it, closes at once; tracks posted agent banners in shared state `toast-custom.posted` |
 | Layout copy | `~/.config/herdr-app/layouts/Herdr-Custom.json` | A clone of the shipped `main` layout that names the mod and hosts a zero-size watcher block. It is the home for every local change; the tab bar step uses it too |
 
@@ -56,10 +56,15 @@ auto-resume, so nothing more is installed):
   command's exit code. Started by hand, it only brings Herdr forward.
 
 It must sit in `~/Applications`: macOS refused to post from a bundle under
-`/tmp`. Its id is `io.github.shyo21.herdr-notifier`, its name Herdr Notifier,
-and its icon a copy of `Herdr.icns` from Herdr's app bundle. It is signed ad
-hoc at build. A failed post or removal exits
-non-zero with the reason on stderr, which the mod shows in the window.
+`/tmp`. Its id is `io.github.shyo21.herdr-notifier` and its icon a copy of
+`Herdr.icns` from Herdr's app bundle. It goes by two names: Finder and
+Spotlight show the file name, Herdr Notifier, and System Settings >
+Notifications lists it under the name in its `Info.plist`, Herdr
+(`CFBundleName` and `CFBundleDisplayName`). Banners show no app name. Herdr
+itself posts no macOS notifications, so no second Herdr row appears there,
+and `open -a Herdr` still opens Herdr. It is signed ad hoc at build. A
+failed post or removal exits non-zero with the reason on stderr, which the
+mod shows in the window.
 
 ## Install
 
@@ -78,7 +83,7 @@ non-zero with the reason on stderr, which the mod shows in the window.
    The first post asks for permission and waits up to two minutes. The prompt
    can stay hidden (a Focus mode, say); then the post fails with "알림 허용
    창에 답이 없습니다", the person turns notifications on in System Settings >
-   Notifications > Herdr Notifier, and the post is run again. Banner style
+   Notifications > Herdr, and the post is run again. Banner style
    ("배너" / Banners) is the one that goes away by itself. Remove the test
    banner with `"$app/Contents/MacOS/herdr-notifier" remove herdr-setup-test`.
 2. Copy `toast-custom/` to `~/.config/herdr-app/mods/toast-custom/` and run

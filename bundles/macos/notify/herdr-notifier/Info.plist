@@ -5,7 +5,9 @@
 	<key>CFBundleIdentifier</key>
 	<string>io.github.shyo21.herdr-notifier</string>
 	<key>CFBundleName</key>
-	<string>Herdr Notifier</string>
+	<string>Herdr</string>
+	<key>CFBundleDisplayName</key>
+	<string>Herdr</string>
 	<key>CFBundleExecutable</key>
 	<string>herdr-notifier</string>
 	<key>CFBundleIconFile</key>

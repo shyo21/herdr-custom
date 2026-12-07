@@ -85,7 +85,8 @@ instead of the steps below. `CHANGELOG.md` lists what changed, by date.
    Do this before step 3 replaces `notify/toast-custom/main.js`, so banners
    keep working in between:
    - Build the app and post the test banner as `notify/DESIGN.md` "Install"
-     step 1 says; the person allows notifications for Herdr Notifier once.
+     step 1 says; the person allows its notifications once (System Settings
+     lists them under Herdr).
    - After `main.js` is replaced, the mod no longer removes banners that
      `terminal-notifier` posted: remove each group listed under
      `toast-custom.posted` in `~/.config/herdr-app/shared.json` with

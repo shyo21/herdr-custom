@@ -16,7 +16,8 @@ Tell them, then follow the "Updating an earlier install" section of
   installed. Banners carry Herdr's icon, and a click runs the same Herdr
   command as before. On an Apple Silicon Mac a post took 13 ms (about 90 ms
   with `terminal-notifier`) and a removal 19 ms (about 60 ms). The person
-  allows notifications for Herdr Notifier once. To update an earlier
+  allows its notifications once: System Settings > Notifications lists
+  them under Herdr, and the app list shows Herdr Notifier. To update an earlier
   install, follow step 6 of "Updating an earlier install" in `HANDOFF.md`.
 
 ## 2026-12-04

@@ -73,7 +73,7 @@ finished agents by the person's own choice; the copy here does what
 |---|---|
 | `toast-custom/main.js`, `toast-custom/mod.json` | the Herdr mod calling `herdr-toast.exe` |
 | `toast-custom/herdr-toast.cs` | posts and removes notifications through WinRT and handles their clicks; compiled on the machine into `herdr-toast.exe` |
-| `toast-custom/install-shortcut.ps1` | makes the Start menu shortcut (`Herdr 알림.lnk`) that carries the notifications' app id |
+| `toast-custom/install-shortcut.ps1` | makes the Start menu shortcut (`Herdr Notifier.lnk`) that carries the notifications' app id |
 
 This WinRT build assumes native Windows mode (not Herdr 0.1.19's WSL local
 mode under Settings > Machines, where local mod `exec()` runs inside WSL
@@ -93,7 +93,11 @@ Key Windows implementation details:
 - **App ID & Start menu shortcut:** Windows requires an app ID
   (`HKCU\Software\Classes\AppUserModelId\Herdr.Notify`) plus a Start menu
   shortcut carrying `System.AppUserModel.ID = Herdr.Notify`
-  (`install-shortcut.ps1`).
+  (`install-shortcut.ps1`). The Start menu shows the shortcut's file name,
+  Herdr Notifier. The banner header and Settings > Notifications both show
+  the app id's `DisplayName`, Herdr: one value serves both, so a blank one
+  (U+200B) that hides the banner name also leaves the Settings row without
+  a name, and an empty or missing one makes both show the shortcut's name.
 - **Click handler (`herdr-toast.exe`):** protocol activation
   (`herdr-toast:focus/<terminal>` or `herdr-toast:show`) handled by a small
   C# executable compiled with .NET Framework `csc.exe` (a script host was
@@ -174,7 +178,7 @@ no elevation. `<app home>` is the folder `herdr-app --skill` gives
    leave `IconUri` out, and report what the notification looked like.
 3. Write these HKCU registry values (replacing `<app home>` with the real
    path), then run `pwsh -NoProfile -File install-shortcut.ps1` (which
-   creates Start menu shortcut `Herdr 알림.lnk` targeting `herdr-app.exe`
+   creates Start menu shortcut `Herdr Notifier.lnk` targeting `herdr-app.exe`
    with `System.AppUserModel.ID = Herdr.Notify`):
 
    | Key (under `HKCU\`) | Value |

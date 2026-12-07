@@ -6,6 +6,16 @@ earlier copy, the entries newer than their copy say what changed and why.
 Tell them, then follow the "Updating an earlier install" section of
 `HANDOFF.md`.
 
+## 2026-12-07
+
+- **Start menu shortcut renamed (changed).** The shortcut that carries the
+  notifications' app id is now `Herdr Notifier.lnk` (was `Herdr 알림.lnk`),
+  the name the macOS notifier app has. Banners and Settings > Notifications
+  still show Herdr, from the app id's `DisplayName`. To update an earlier
+  install, copy `notify/toast-custom/install-shortcut.ps1` over the
+  installed one and run it: it makes the new shortcut and deletes the old
+  one. The notification settings stay, since they belong to the app id.
+
 ## 2026-12-06
 
 - **No PowerShell per event (changed).** Claude Code's SessionStart hook is
