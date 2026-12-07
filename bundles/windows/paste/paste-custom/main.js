@@ -2,16 +2,18 @@
 //
 // Claude Code on Windows pastes images with Alt+V. Herdr's Ctrl+V pastes clipboard text,
 // and with no text it hands Ctrl+V to the program, which Claude Code ignores. keys.json
-// binds ctrl-v to "paste-custom.paste" in its "terminal" section; this mod, a zero-size
-// block in the layout, receives it:
+// binds ctrl-v to "paste-custom.paste" in a "layout:Herdr-Custom" section; this mod, a
+// zero-size block in that layout, receives it:
 // - no clipboard text, in a Claude Code tab on this computer: Alt+V to that terminal;
 // - anything else: Herdr's own terminal.paste_image, which is what Ctrl+V did before.
-// Claude Code's own settings are untouched, so Claude Code outside Herdr keeps Alt+V.
-// A mod command reaches shown copies only: with this block gone (another layout), Ctrl+V
-// in a terminal does nothing. Ctrl+Shift+V still pastes text.
+// Herdr's own "terminal" Ctrl+V line would win over a layout section, so the install moves
+// it to "global": every other layout keeps Herdr's Ctrl+V. Claude Code's own settings are
+// untouched, so Claude Code outside Herdr keeps Alt+V. keys.js keeps keys.json current
+// across Herdr updates.
 
 import { View, div } from "gpui-kit";
 import { nextCommand, focused, agents, spaces, run, notify, checking } from "herdr";
+import { syncKeys, reportSync } from "./keys.js";
 
 // Claude Code reports itself as app "claude-code"; Herdr's program table names it "claude".
 const isClaude = (a) => a.app === "claude-code" || a.program?.key === "claude";
@@ -33,8 +35,16 @@ function paste(cx) {
 
 export default class PasteCustom extends View {
   init(_props, cx) {
-    // herdr-app check loads the mod once: a loop left waiting there is stranded on reload.
+    // herdr-app check runs init for real: no key sync there, and a waiting loop would be
+    // stranded on reload.
     if (checking()) return;
+    cx.spawn(async (cx) => {
+      try {
+        reportSync(await syncKeys(cx));
+      } catch (e) {
+        notify({ title: "키 설정 맞추기 실패", body: `${e?.message ?? e}`, level: "error" });
+      }
+    });
     cx.spawn(async (cx) => {
       for (;;) {
         const command = await nextCommand();

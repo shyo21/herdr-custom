@@ -76,6 +76,8 @@ BUNDLES = {
         "notify/toast-custom/install-shortcut.ps1",
         "paste/DESIGN.md",
         "paste/paste-custom/main.js",
+        "paste/paste-custom/keys.js",
+        "paste/paste-custom/rebase.js",
         "paste/paste-custom/mod.json",
     ),
 }
