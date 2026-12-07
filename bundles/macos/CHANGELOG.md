@@ -6,6 +6,20 @@ earlier copy, the entries newer than their copy say what changed and why.
 Tell them, then follow the "Updating an earlier install" section of
 `HANDOFF.md`.
 
+## 2026-12-07
+
+- **Herdr Notifier in place of terminal-notifier (changed).** Banners are now
+  posted and removed by `Herdr Notifier`, a small Swift app built at install
+  from `notify/herdr-notifier/` into `~/Applications`, instead of
+  `terminal-notifier` from Homebrew. It compiles with `swiftc` from the
+  Command Line Tools, which `python3` already needs, so nothing more is
+  installed. Banners carry Herdr's icon, and a click runs the same Herdr
+  command as before. On an Apple Silicon Mac a post took 13 ms (about 90 ms
+  with `terminal-notifier`) and a removal 19 ms (about 60 ms). The person
+  allows its notifications once: System Settings > Notifications lists
+  them under Herdr, and the app list shows Herdr Notifier. To update an earlier
+  install, follow step 6 of "Updating an earlier install" in `HANDOFF.md`.
+
 ## 2026-12-04
 
 - **Herdr 0.1.19 sheet layout and `sheet-tabs-custom` (changed).** Herdr

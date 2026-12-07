@@ -11,16 +11,20 @@
 // The same mod runs twice: as the toast overlay Herdr opens for each notice,
 // and as a zero-size block in the layout (props {"watch": true}) that sees
 // Herdr come to the front.
+//
+// macOS build: the app "Herdr Notifier" in ~/Applications, built from
+// notify/herdr-notifier at install, posts and removes the banners and handles
+// their clicks; macOS posts only from an app bundle.
 
 import { View, div, image } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { props, closeOverlay, run, theme, exec, window, shared, setShared, notify, checking } from "herdr";
+import { props, closeOverlay, run, theme, exec, window, shared, setShared, notify, checking, home } from "herdr";
 
 const DOT = { error: "blocked", warning: "working", success: "done", info: "accent" };
 // Agent banners still in Notification Center, removed on return.
 const POSTED = "toast-custom.posted";
+const NOTIFIER = `${home()}/Applications/Herdr Notifier.app/Contents/MacOS/herdr-notifier`;
 
-const quote = (s) => "'" + String(s).replace(/'/g, "'\\''") + "'";
 const agentOf = (p) => (p.action?.name === "agent.focus" ? p.action.args?.terminal : undefined);
 const posted = () => (Array.isArray(shared(POSTED)) ? shared(POSTED) : []);
 // Herdr writes an agent notice's body as "<space> / <tab>"; the person wants a middle dot.
@@ -31,24 +35,19 @@ const bodyOf = (p) => {
 };
 
 async function notifier(args) {
-  const r = await exec("terminal-notifier", args);
-  if (r.code !== 0) throw new Error(`terminal-notifier ${r.code}: ${(r.stderr || r.stdout).trim().split("\n")[0]}`);
+  const r = await exec(NOTIFIER, args);
+  if (r.code !== 0) throw new Error(`herdr-notifier ${r.code}: ${(r.stderr || r.stdout).trim().split("\n")[0]}`);
 }
 
 async function removeBanners(groups) {
-  const failed = [];
-  for (const g of groups) {
-    try {
-      await notifier(["-remove", g]);
-    } catch (e) {
-      failed.push({ g, why: `${e?.message ?? e}` });
-    }
+  let why = null;
+  try {
+    await notifier(["remove", ...groups]);
+  } catch (e) {
+    why = `${e?.message ?? e}`;
   }
-  const kept = new Set(failed.map((f) => f.g));
-  setShared(POSTED, posted().filter((g) => !groups.includes(g) || kept.has(g)));
-  if (failed.length) {
-    notify({ title: "Herdr 알림을 지우지 못했습니다", body: failed.map((f) => `${f.g}: ${f.why}`).join(", "), level: "error" });
-  }
+  setShared(POSTED, why ? posted() : posted().filter((g) => !groups.includes(g)));
+  if (why) notify({ title: "Herdr 알림을 지우지 못했습니다", body: `${groups.join(", ")}: ${why}`, level: "error" });
 }
 
 export default class SystemToast extends View {
@@ -70,23 +69,11 @@ export default class SystemToast extends View {
     }
     cx.spawn(async (cx) => {
       try {
-        // A click relaunches terminal-notifier after this mod is gone, with
-        // launchd's PATH, so the action runs through the CLI's full path.
-        const which = await exec("/usr/bin/which", ["herdr-app"]);
-        const cli = which.stdout.trim();
-        if (which.code !== 0 || !cli) throw new Error("herdr-app CLI not found on PATH");
         // One entry per agent: a newer notice replaces the older one.
         const group = agent ? `herdr-${agent}` : `herdr-notice-${p.title ?? "notice"}`;
-        const args = [
-          "-title", p.title || "Herdr",
-          "-message", bodyOf(p) || p.title || "Herdr",
-          "-group", group,
-          "-activate", "dev.herdr.app",
-        ];
-        if (p.action?.name) {
-          args.push("-execute", `${quote(cli)} do ${quote(p.action.name)} ${quote(JSON.stringify(p.action.args ?? {}))}`);
-        }
-        await notifier(args);
+        // A click runs the action with Herdr's CLI after this mod is gone, then brings Herdr forward.
+        const action = p.action?.name ? [p.action.name, JSON.stringify(p.action.args ?? {})] : [];
+        await notifier(["post", group, p.title || "Herdr", bodyOf(p) || p.title || "Herdr", ...action]);
         closeOverlay(p.overlay);
         if (agent) {
           setShared(POSTED, [...new Set([...posted(), group])]);

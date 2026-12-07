@@ -1,10 +1,14 @@
 # For Windows to open herdr-toast: when a notification is clicked, a Start menu shortcut carrying the notification's app id (Herdr.Notify) must exist.
-# This makes or fixes that shortcut ("Herdr 알림"). Its target is the Herdr app, so opening it only opens Herdr.
+# This makes or fixes that shortcut ("Herdr Notifier") and deletes the one copies before 2026-12-07 made ("Herdr 알림").
+# Its target is the Herdr app, so opening it only opens Herdr.
 #   pwsh -NoProfile -File install-shortcut.ps1 [-Remove]
 param([switch]$Remove)
 $ErrorActionPreference = 'Stop'
-$lnk = Join-Path ([Environment]::GetFolderPath('Programs')) 'Herdr 알림.lnk'
-if ($Remove) { Remove-Item -LiteralPath $lnk -ErrorAction SilentlyContinue; return }
+$programs = [Environment]::GetFolderPath('Programs')
+$lnk = Join-Path $programs 'Herdr Notifier.lnk'
+$old = Join-Path $programs 'Herdr 알림.lnk'
+if (Test-Path -LiteralPath $old) { Remove-Item -LiteralPath $old }
+if ($Remove) { if (Test-Path -LiteralPath $lnk) { Remove-Item -LiteralPath $lnk }; return }
 $exe = Join-Path $env:LOCALAPPDATA 'Programs\herdr-app\herdr-app.exe'
 $s = (New-Object -ComObject WScript.Shell).CreateShortcut($lnk)
 $s.TargetPath = $exe

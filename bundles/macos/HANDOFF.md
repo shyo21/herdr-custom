@@ -80,11 +80,25 @@ instead of the steps below. `CHANGELOG.md` lists what changed, by date.
      confirm `herdr-app status` shows `"layout": "Herdr-Custom"` with no
      errors; only then delete old `mods/tabs-custom/` and
      `mods/new-menu-custom/`.
-6. Run the auto-resume suite before and after, as step 8 says.
-7. Shells started before the update keep the old shell code until they
+6. **From a copy older than 2026-12-07** (the installed mod's `main.js`
+   runs `terminal-notifier`), move notifications to the Herdr Notifier app.
+   Do this before step 3 replaces `notify/toast-custom/main.js`, so banners
+   keep working in between:
+   - Build the app and post the test banner as `notify/DESIGN.md` "Install"
+     step 1 says; the person allows its notifications once (System Settings
+     lists them under Herdr).
+   - After `main.js` is replaced, the mod no longer removes banners that
+     `terminal-notifier` posted: remove each group listed under
+     `toast-custom.posted` in `~/.config/herdr-app/shared.json` with
+     `terminal-notifier -remove <group>`.
+   - `terminal-notifier` is no longer needed for Herdr. Uninstall it
+     (`brew uninstall terminal-notifier`) only if the person agrees and
+     nothing else on the Mac calls it.
+7. Run the auto-resume suite before and after, as step 8 says.
+8. Shells started before the update keep the old shell code until they
    restart. Tell the person what `CHANGELOG.md` says happens in them, and
    that `exec zsh -l` in an idle tab, or one reboot, ends it.
-8. Report what you replaced and how you verified it. If anything broke or
+9. Report what you replaced and how you verified it. If anything broke or
    had to be adapted for this Mac (or the person wants to share results),
    follow `FEEDBACK.md`.
 
@@ -188,7 +202,7 @@ instead of the steps below. `CHANGELOG.md` lists what changed, by date.
      to be covered.
    - Ask the person for one real reboot when convenient.
 
-9. **Notifications.** Follow `notify/DESIGN.md`: `terminal-notifier`, the
+9. **Notifications.** Follow `notify/DESIGN.md`: the Herdr Notifier app, the
    `toast-custom` mod, and `Herdr-Custom`, a clone of the main layout that
    names it. Verify with the fake agent it describes; the person watches the
    screen and checks that clicking a banner lands on that agent's tab.

@@ -1,6 +1,6 @@
-﻿# Tests for herdr-resume.ps1 and profile.ps1. Exits 0 when all pass, otherwise with the number of failures.
+﻿# Tests for herdr-resume.ps1, herdr-resume.exe and profile.ps1. Exits 0 when all pass, otherwise with the number of failures.
 #
-#  pwsh -NoProfile -File herdr-resume.test.ps1 [-Dir <folder holding both files>] [-Session <core name>] [-Root <work folder>] [-Keep]
+#  pwsh -NoProfile -File herdr-resume.test.ps1 [-Dir <folder holding the three files>] [-Session <core name>] [-Root <work folder>] [-Keep]
 #
 # Runs against its own herdr-core (HC_SESSION) and its own CLAUDE_CONFIG_DIR. Shells read the real $PROFILE, whose last lines
 # pick the test profile.ps1 under CLAUDE_CONFIG_DIR. A reboot is simulated by ending that core's holder and core and starting it again.
@@ -27,6 +27,11 @@ New-Item -ItemType Directory -Force $R, (Join-Path $H 'sessions'), (Join-Path $D
 New-Item -ItemType File $LOG | Out-Null
 Copy-Item (Join-Path $Dir 'herdr-resume.ps1') $R
 $SCRIPT = Join-Path $R 'herdr-resume.ps1'
+if (-not (Test-Path -LiteralPath (Join-Path $Dir 'herdr-resume.exe'))) {
+    Write-Host "FATAL: $Dir 에 herdr-resume.exe 가 없습니다. herdr-resume.cs 를 먼저 컴파일하십시오"; exit 99
+}
+Copy-Item (Join-Path $Dir 'herdr-resume.exe') $R
+$MARK = Join-Path $R 'herdr-resume.exe'
 $DATALOG = Join-Path $R 'data\log.txt'
 
 # Several processes write the log. On a sharing violation, write again a moment later.
@@ -36,6 +41,12 @@ $logFn = 'function __L($s) { for ($i = 0; $i -lt 100; $i++) { try { [IO.File]::A
 # claude is started as a script, shaped like npm's claude.ps1, as the real one is. A function receives arguments differently and hides the bug.
 $stub = Join-Path $D 'stubs\claude.ps1'
 $launcher = Join-Path $D 'stubs\claude-launcher.ps1'
+$ostub = Join-Path $D 'stubs\opencode.ps1'
+$olauncher = Join-Path $D 'stubs\opencode-launcher.ps1'
+@"
+& pwsh -NoProfile -NoLogo -File '$ostub' `$args
+exit `$LASTEXITCODE
+"@ | Set-Content -LiteralPath $olauncher -Encoding utf8
 @"
 & pwsh -NoProfile -NoLogo -File '$stub' `$args
 exit `$LASTEXITCODE
@@ -43,6 +54,7 @@ exit `$LASTEXITCODE
 @"
 $logFn
 Set-Alias -Name claude -Value '$launcher' -Scope Global
+Set-Alias -Name opencode -Value '$olauncher' -Scope Global
 try { Set-PSReadLineOption -HistorySaveStyle SaveNothing } catch {}
 "@ + "`r`n" + (Get-Content -LiteralPath (Join-Path $Dir 'profile.ps1') -Raw) + "`r`n" + @'
 # A program running after this line in a profile (oh-my-posh init and the like) changes $LASTEXITCODE.
@@ -68,7 +80,7 @@ if ($A.Count -ge 2 -and $A[0] -eq '--resume' -and $sid -like 'gone-*') {
 $start = (Get-Process -Id $PID).StartTime.ToFileTimeUtc()
 [IO.File]::WriteAllText("$env:CLAUDE_CONFIG_DIR\sessions\$PID.json", (@{ pid = $PID; sessionId = $sid; cwd = $here; procStart = $start } | ConvertTo-Json -Compress))
 if (-not $env:STUB_NOMARK) {
-    @{ session_id = $sid; cwd = $here; source = 'startup' } | ConvertTo-Json -Compress | pwsh -NoProfile -NoLogo -File $env:HRT_SCRIPT mark claude
+    @{ session_id = $sid; cwd = $here; source = 'startup' } | ConvertTo-Json -Compress | & $env:HRT_MARK mark claude
     if ($LASTEXITCODE -ne 0) { __L "mark-failed $sid" }
 }
 if ($env:STUB_INNER) { Start-Process pwsh -ArgumentList '-NoProfile', '-NoLogo', '-File', "$PSScriptRoot\inner.ps1" -NoNewWindow }
@@ -80,11 +92,30 @@ while ($true) {
 }
 '@ | Set-Content -LiteralPath $stub -Encoding utf8
 
+# Stub opencode: records itself the way the TUI plugin does (mark opencode <session> <folder> <its pid>), waits for Ctrl+C/Ctrl+D.
+@"
+param([Parameter(ValueFromRemainingArguments = `$true)][string[]]`$A = @())
+$logFn
+"@ + "`r`n" + @'
+$sid = $env:STUB_SID
+if ($A.Count -ge 2 -and $A[0] -eq '--session') { $sid = $A[1] }
+$here = (Get-Location).Path
+__L "opencode $($A -join ' ') | $here"
+& $env:HRT_MARK mark opencode $sid $here $PID
+if ($LASTEXITCODE -ne 0) { __L "mark-failed $sid" }
+__L "running $sid $PID"
+[Console]::TreatControlCAsInput = $true
+while ($true) {
+    $k = [Console]::ReadKey($true)
+    if (($k.Modifiers -band [ConsoleModifiers]::Control) -and ($k.Key -eq 'C' -or $k.Key -eq 'D')) { exit 0 }
+}
+'@ | Set-Content -LiteralPath $ostub -Encoding utf8
+
 # Something like a claude -p an agent started with its Bash tool: not started directly by the terminal's top shell.
 $logFn + "`r`n" + @'
 $start = (Get-Process -Id $PID).StartTime.ToFileTimeUtc()
 [IO.File]::WriteAllText("$env:CLAUDE_CONFIG_DIR\sessions\$PID.json", (@{ pid = $PID; sessionId = 'S-INNER'; cwd = 'C:\'; procStart = $start } | ConvertTo-Json -Compress))
-'{"session_id":"S-INNER","cwd":"C:\\","source":"startup"}' | pwsh -NoProfile -NoLogo -File $env:HRT_SCRIPT mark claude
+'{"session_id":"S-INNER","cwd":"C:\\","source":"startup"}' | & $env:HRT_MARK mark claude
 __L "inner-done $LASTEXITCODE"
 '@ | Set-Content -LiteralPath (Join-Path $D 'stubs\inner.ps1') -Encoding utf8
 
@@ -94,6 +125,7 @@ $env:HC_HOLDER_GRACE_MS = '1000'
 $env:CLAUDE_CONFIG_DIR = $H
 $env:HRT_LOG = $LOG
 $env:HRT_SCRIPT = $SCRIPT
+$env:HRT_MARK = $MARK
 
 function T { $enc = [Console]::OutputEncoding; [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false); try { & $hcExe @args } finally { [Console]::OutputEncoding = $enc } }
 function CoreTree { $st = T server status --json 2>$null | ConvertFrom-Json; if ($st) { $st.pid; $st.holders | ForEach-Object { $_.pid } } }
@@ -142,29 +174,61 @@ function Shell([string]$name, [string[]]$opts = @()) {
     if (-not (WaitFor 40 { RcDone $a $p })) { Write-Host "FATAL: $name 셸이 뜨지 않았습니다" }
 }
 function Claude([string]$t, [string]$sid, [string]$extra = '') { Send $t "`$env:STUB_SID='$sid'; $extra claude" }
+function Opencode([string]$t, [string]$sid) { Send $t "`$env:STUB_SID='$sid'; opencode" }
 
 # Runs the script outside a terminal, or as if it belonged to -Term. The person's HC_* are not passed.
 function TP([string]$Term, [string]$Stdin, [string[]]$Argv) {
     $env:HC_TERMINAL_SOCKET = $script:SOCK
     if ($Term) { $env:HC_TERMINAL_ID = $Term } else { Remove-Item Env:HC_TERMINAL_ID -ErrorAction SilentlyContinue }
     try {
-        $out = if ($Stdin) { $Stdin | pwsh -NoProfile -NoLogo -File $SCRIPT @Argv 2>&1 } else { pwsh -NoProfile -NoLogo -File $SCRIPT @Argv 2>&1 }
+        $out = if ($Argv[0] -eq 'mark') { $Stdin | & $MARK @Argv 2>&1 }
+               elseif ($Stdin) { $Stdin | pwsh -NoProfile -NoLogo -File $SCRIPT @Argv 2>&1 } else { pwsh -NoProfile -NoLogo -File $SCRIPT @Argv 2>&1 }
         [pscustomobject]@{ Code = $LASTEXITCODE; Out = (($out | ForEach-Object { "$_" }) -join "`n").Trim() }
     } finally { Remove-Item Env:HC_TERMINAL_ID, Env:HC_TERMINAL_SOCKET -ErrorAction SilentlyContinue }
 }
 
 function StartCore { $script:startOut = T server start 2>&1; $LASTEXITCODE -eq 0 }
+# Every process of the test core's tree (core, holders, and the shells and agents under them), as pid -> start time.
+# A child counts only if it was created after its parent, as in Get-Chain of herdr-resume.ps1, so a reused pid does not.
+function TreeProcs {
+    $table = @{}; foreach ($p in Get-CimInstance Win32_Process -Property ProcessId, ParentProcessId, CreationDate) { $table[[int]$p.ProcessId] = $p }
+    $seen = @{}; $queue = [Collections.Generic.Queue[int]]::new()
+    foreach ($r in CoreTree) { $queue.Enqueue([int]$r) }
+    while ($queue.Count) {
+        $id = $queue.Dequeue()
+        if ($seen.ContainsKey($id) -or -not $table.ContainsKey($id)) { continue }
+        $seen[$id] = $table[$id].CreationDate
+        foreach ($c in $table.Values) { if ([int]$c.ParentProcessId -eq $id -and $c.CreationDate -ge $table[$id].CreationDate) { $queue.Enqueue([int]$c.ProcessId) } }
+    }
+    $seen
+}
+function StillAlive($procs) {
+    @($procs.Keys | Where-Object { $p = Get-Process -Id $_ -ErrorAction SilentlyContinue; $p -and [math]::Abs(($p.StartTime - $procs[$_]).TotalSeconds) -lt 1 })
+}
+# Stops the suite: every check after a failed loss would fail for that reason alone.
+function Fatal([string]$why) { Write-Host "FATAL: $why"; $script:fails++; exit 1 }
 # Like a reboot: ending the holder closes the console, and the shell and agent end with it (real Claude exits 0 then).
 # Then the core is ended and started again. -Tree force-ends all three at once.
+# The core is started only once every killed process is gone: on herdr-core 0.1.23 (macOS) a start right after the kill hung
+# about 10 s and failed, and the next hc command then started a core without the suite's environment.
 function Lose([switch]$Tree) {
     $st = T server status --json 2>$null | ConvertFrom-Json
-    if ($Tree) { foreach ($p in CoreTree) { taskkill /F /T /PID $p 2>&1 | Out-Null } }
+    $procs = TreeProcs
+    # -Tree ends the core on its own first, then each holder with everything under it. taskkill /T ends a tree leaves first, so
+    # with the core in the tree it outlived the shells under its holder and recorded them as exited (code 1), not lost: they
+    # did not come back.
+    if ($Tree) {
+        taskkill /F /PID $st.pid 2>&1 | Out-Null
+        foreach ($h in $st.holders) { taskkill /F /T /PID $h.pid 2>&1 | Out-Null }
+    }
     else {
         foreach ($h in $st.holders) { KillPid $h.pid }
         Start-Sleep -Milliseconds 300
         taskkill /F /T /PID $st.pid 2>&1 | Out-Null
     }
-    if (-not (WaitFor 20 { StartCore })) { Write-Host "FATAL: 코어를 다시 띄우지 못했습니다: $script:startOut" }
+    if (-not (WaitFor 20 { (StillAlive $procs).Count -eq 0 })) { Fatal "끝낸 프로세스가 사라지지 않았습니다: $((StillAlive $procs) -join ', ')" }
+    $script:leftAtStart = (StillAlive $procs).Count
+    if (-not (WaitFor 20 { StartCore })) { Fatal "코어를 다시 띄우지 못했습니다: $script:startOut" }
 }
 function Cleanup {
     if ($Keep) { Write-Host "남겨 둠: $D (HC_SESSION=$Session)"; return }
@@ -279,6 +343,11 @@ try {
     T label z3 resume.agent= resume.session= resume.cwd= resume.pid= resume.shell= resume.at= | Out-Null
     Keys z4 ctrl+c; $null = WaitFor 20 { LabelIs z4 session '' }
 
+    Shell o
+    Opencode o S-O
+    Check 'o1 opencode 세션이 기록됩니다' ok (OkIf (WaitFor 20 { LabelIs o agent opencode }))
+    Check '  o2 그 세션 ID 가 기록됩니다' S-O (Label o session)
+
     Shell k
     Claude k S-K "`$env:STUB_NOMARK='1';"
     $null = WaitFor 20 { InLog 'running S-K' }
@@ -298,12 +367,27 @@ try {
     T label p resume.agent= resume.session= resume.cwd= resume.pid= resume.shell= resume.at= | Out-Null
     Remove-Item -LiteralPath $pflag -ErrorAction SilentlyContinue
 
+    # A record this top shell made, with its agent alive: the terminal was not lost, so running the profile again
+    # in that shell (. $PROFILE) must not open the conversation a second time.
+    Shell q; $Q = Addr q; $qTop = Top q
+    $qId = "$qTop@$((Get-Process -Id $qTop).StartTime.ToFileTimeUtc())"
+    $qflag = Join-Path $R ("data\{0}-{1}" -f ($script:SOCK -replace '[\\/:*?"<>|]', '%'), $Q)
+    T label q resume.agent=claude resume.session=S-Q "resume.cwd=$D\w\q" "resume.pid=$qId" "resume.shell=$qId" "resume.at=$([DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds())" | Out-Null
+    Set-Content -LiteralPath $qflag -Value $qId -NoNewline
+    Send q '. $PROFILE'
+    $null = WaitFor 30 { (Count "rc-done $Q $qTop ") -ge 2 }
+    Start-Sleep -Seconds 2
+    Check 'p2 잃지 않은 터미널에서 프로필을 다시 읽어도 대화를 다시 열지 않습니다' 0 (Count '--resume S-Q')
+    T label q resume.agent= resume.session= resume.cwd= resume.pid= resume.shell= resume.at= | Out-Null
+    Remove-Item -LiteralPath $qflag -ErrorAction SilentlyContinue
+
     # --- first loss: the console closes -------------------------------------------
 
-    $names = 'a', 'b', 'c', 'd1', 'd2', 'e', 'f', 'g', 'n', 'x', 'w', 'z1', 'z2', 'k'
+    $names = 'a', 'b', 'c', 'd1', 'd2', 'e', 'f', 'g', 'n', 'x', 'w', 'z1', 'z2', 'k', 'o'
     $old = @{}; foreach ($t in $names) { $old[$t] = Top $t }
     $clears0 = DataCount 'clear: agent exited 0'
     Lose
+    Check 'l1 코어를 다시 띄우기 전에 끝낸 프로세스가 모두 사라졌습니다' 0 $script:leftAtStart
     function Fresh([string]$t) { $null = WaitFor 30 { RcAgain (Addr $t) $old[$t] } }
     foreach ($t in 'b', 'c', 'd1', 'f', 'n', 'x', 'z1') { Fresh $t }
 
@@ -330,6 +414,7 @@ try {
     $null = WaitFor 20 { InLog 'claude --resume S-Z' }
     Check 'r16 다른 터미널에서 다시 연 대화는 앞 터미널에서 열지 않습니다' 1 (Count '--resume S-Z')
     Check 'r17 채워 넣은 세션도 다시 엽니다' ok (OkIf (WaitFor 20 { (Count 'claude --resume S-K') -eq 1 }))
+    Check 'r19 opencode 는 opencode --session 으로 그 폴더에서 엽니다' ok (OkIf (WaitFor 20 { InLog "opencode --session S-O | $D\w\o" }))
     Check 'r18 다시 연 에이전트가 자기를 다시 기록합니다' ok (OkIf (WaitFor 20 { (Count 'running S-A') -eq 2 -and (Label a pid) -ne '0' }))
 
     # The reopened agent: force-ended, it stays even through an empty Enter; quit by the person, it is cleared.
@@ -348,6 +433,8 @@ try {
 
     foreach ($t in 'a', 'e', 'w', 'k') { $old[$t] = Top $t }
     Lose -Tree
+    Check 'l2 두 번째 손실에도 끝낸 프로세스가 모두 사라진 뒤 코어를 띄웁니다' 0 $script:leftAtStart
+    Check 'l3 두 번째 손실 뒤 keep 터미널은 끝난 기록이 아니라 셸로 돌아옵니다' ok (OkIf (WaitFor 30 { @('a', 'e', 'w', 'k' | Where-Object { (Info $_).state -ne 'live' }).Count -eq 0 }))
     Fresh e; Fresh k
     Check 's1 두 번째 손실에도 돌던 세션을 다시 엽니다' ok (OkIf (WaitFor 20 { (Count 'claude --resume S-A') -eq 2 }))
     Check 's2 실패해 지운 기록은 다시 시도하지 않습니다' 1 (Count '--resume gone-E')

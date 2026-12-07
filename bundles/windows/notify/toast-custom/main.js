@@ -12,10 +12,10 @@
 // and as a zero-size block in the layout (props {"watch": true}) that sees
 // Herdr come to the front.
 //
-// Windows build: toast.ps1 (Windows PowerShell, WinRT) posts and removes the
-// notifications under the app id Herdr.Notify; a click opens the herdr-toast:
-// protocol, handled by herdr-toast.exe (built from herdr-toast.cs). Both are
-// registered under HKCU.
+// Windows build: herdr-toast.exe (built from herdr-toast.cs at install) posts
+// and removes the notifications through WinRT under the app id Herdr.Notify,
+// and handles the herdr-toast: protocol a click opens. Both are registered
+// under HKCU.
 
 import { View, div, image } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
@@ -24,7 +24,7 @@ import { props, closeOverlay, run, theme, exec, window, shared, setShared, notif
 const DOT = { error: "blocked", warning: "working", success: "done", info: "accent" };
 // Agent notifications still in the notification center, removed on return.
 const POSTED = "toast-custom.posted";
-const TOAST = `${appHome()}\\mods\\toast-custom\\toast.ps1`;
+const TOAST = `${appHome()}\\mods\\toast-custom\\herdr-toast.exe`;
 
 const agentOf = (p) => (p.action?.name === "agent.focus" ? p.action.args?.terminal : undefined);
 const posted = () => (Array.isArray(shared(POSTED)) ? shared(POSTED) : []);
@@ -42,8 +42,8 @@ const hash = (s) => {
 };
 
 async function notifier(args) {
-  const r = await exec("powershell.exe", ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", TOAST, ...args]);
-  if (r.code !== 0) throw new Error(`toast.ps1 ${r.code}: ${(r.stderr || r.stdout).trim().split("\n")[0]}`);
+  const r = await exec(TOAST, args);
+  if (r.code !== 0) throw new Error(`herdr-toast ${r.code}: ${(r.stderr || r.stdout).trim().split("\n")[0]}`);
 }
 
 async function removeToasts(tags) {
