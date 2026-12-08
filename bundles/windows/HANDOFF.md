@@ -201,7 +201,8 @@ instead of the steps below. `CHANGELOG.md` lists what changed, by date.
    the app home) gives (background, foreground, selection, cursor and 16 ANSI
    colors); `vira-graphene.json` is an example of that format. Put the choice
    in `settings.json` as `theme`, copying a theme file into `themes/` first
-   when it is one.
+   when it is one. The value is a preset's name or a theme file's name
+   without `.json`: `"theme": "vira-graphene"` for the example.
 
    On macOS this setup also turns off font smoothing for the app; that is a
    macOS setting with no Windows counterpart.

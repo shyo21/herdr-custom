@@ -1,8 +1,11 @@
 #!/usr/bin/env bash
-# Tests for herdr-resume.py and the shell side, ~/.config/zsh/herdr-resume.zsh.
+# Tests for herdr-resume.py and the shell side, herdr-resume.zsh.
 # Exits 0 on pass, nonzero on failure.
 #
-#   bash herdr-resume.test.sh [script path]
+#   bash herdr-resume.test.sh [script path [shell file path]]
+#
+# Both default to the files beside this suite. After installing, pass the installed
+# copies to test what was installed.
 #
 # Runs a private herdr-core (its own HC_SESSION, state, HOME and ZDOTDIR) and
 # simulates a reboot by SIGKILLing that core, its holders and every program
@@ -20,9 +23,8 @@ if [[ -z $SCRIPT ]]; then
 fi
 SCRIPT=$(cd "$(dirname "$SCRIPT")" && pwd)/$(basename "$SCRIPT")
 [[ -r $SCRIPT ]] || { echo "FATAL: 스크립트를 읽을 수 없습니다: $SCRIPT" >&2; exit 1; }
-# The shell side: herdr-resume.zsh beside this file first, then the installed copy.
-ZSHFILE="$HERE/herdr-resume.zsh"
-[[ -f $ZSHFILE ]] || ZSHFILE="$HOME/.config/zsh/herdr-resume.zsh"
+# No other copy is tried: a run that names the installed file must test that file.
+ZSHFILE=${2:-$HERE/herdr-resume.zsh}
 [[ -r $ZSHFILE ]] || { echo "FATAL: 셸 쪽 파일을 찾지 못했습니다: $ZSHFILE" >&2; exit 1; }
 HC=$(command -v hc) || { echo "FATAL: hc 가 없습니다" >&2; exit 1; }
 

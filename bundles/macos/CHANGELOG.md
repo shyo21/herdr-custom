@@ -6,6 +6,23 @@ earlier copy, the entries newer than their copy say what changed and why.
 Tell them, then follow the "Updating an earlier install" section of
 `HANDOFF.md`.
 
+## 2026-12-08
+
+- **The auto-resume suite tests what was installed.** It takes the shell file
+  as an optional second argument, as it takes the script, and no longer
+  falls back to another copy. Before installing, run it with no arguments on
+  the bundle's copies; after installing, pass the installed script and shell
+  file (`HANDOFF.md` step 8). Before, it always read the bundle's shell file,
+  and the step had a first install run it on an installed script that did
+  not exist yet.
+- **Smaller fixes to the instructions.** The notification check asks the
+  person to bring Herdr back to the front instead of running `open -a
+  Herdr`; step 5 shows the theme value (`"theme": "vira-graphene"` for the
+  example); the bundle notes Herdr 0.1.20, which it also runs on; the
+  auto-resume design gives the shell file's place and its `.zshrc` line; the
+  ground rules name the folder for backups; the notifier's `list` command,
+  which the checks use, is described.
+
 ## 2026-12-07
 
 - **Herdr Notifier in place of terminal-notifier (changed).** Banners are now

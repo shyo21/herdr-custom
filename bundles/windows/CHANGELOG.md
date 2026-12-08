@@ -6,6 +6,12 @@ earlier copy, the entries newer than their copy say what changed and why.
 Tell them, then follow the "Updating an earlier install" section of
 `HANDOFF.md`.
 
+## 2026-12-08
+
+- **Step 5 shows the theme value**: a preset's name or a theme file's name
+  without `.json` (`"theme": "vira-graphene"` for the example). Nothing to
+  change in an existing install.
+
 ## 2026-12-07
 
 - **Start menu shortcut renamed (changed).** The shortcut that carries the

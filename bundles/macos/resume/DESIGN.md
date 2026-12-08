@@ -158,7 +158,7 @@ the feature was installed.
 |---|---|---|
 | `herdr-resume.py` | `~/.claude/herdr-resume/herdr-resume.py` | Python 3.9 or later |
 | (data folder) | `~/.claude/herdr-resume/data/` | create it; the script keeps its marker files in `data/herdr-resume/` |
-| `herdr-resume.zsh` | e.g. `~/.config/zsh/herdr-resume.zsh`, sourced at the end of `~/.zshrc` (see "Shell start: reopen") | zsh only; for bash or fish see "Porting the shell side" |
+| `herdr-resume.zsh` | `~/.config/zsh/herdr-resume.zsh`, sourced at the end of `~/.zshrc` with `[ -f "$HOME/.config/zsh/herdr-resume.zsh" ] && source "$HOME/.config/zsh/herdr-resume.zsh"` (see "Shell start: reopen") | zsh only; for bash or fish see "Porting the shell side" |
 | SessionStart hook | `hooks.SessionStart` in `~/.claude/settings.json` | command: `CLAUDE_PLUGIN_DATA="$HOME/.claude/herdr-resume/data" python3 "$HOME/.claude/herdr-resume/herdr-resume.py" mark claude`, timeout 10 |
 | `opencode/herdr-resume/tui.js` | `~/.config/opencode/herdr-resume/tui.js`, and `"./herdr-resume"` in `plugins` of `~/.config/opencode/cli.json` | only for opencode 2.x users |
 
@@ -217,7 +217,7 @@ in "Shell start: reopen" and "After the agent ends: keep or clear".
 
 ## Tests
 
-`herdr-resume.test.sh` is the bash suite: `bash herdr-resume.test.sh [path to herdr-resume.py]` (default: the file beside it). It starts its own
+`herdr-resume.test.sh` is the bash suite: `bash herdr-resume.test.sh [path to herdr-resume.py [path to herdr-resume.zsh]]` (default: the files beside it). It starts its own
 core with `HC_SESSION` so the person's core is never touched, and simulates a
 lost terminal by killing that core, waiting until its processes are gone,
 and starting it again. It ends with "전부 통과" when every scenario passes,
