@@ -23,6 +23,12 @@ Tell them, then follow the "Updating an earlier install" section of
   says. The 2026-12-07 zips were replaced that day with ones that already
   carried this mod; a copy whose `CHANGELOG.md` lists it under 2026-12-07
   is one of those.
+- **The auto-resume test leaves nothing in `%TEMP%`.** It removed its folder
+  half a second after ending its test core, while shells under it were still
+  ending, and left their empty folders behind, one set per run. It now waits
+  for them, and a folder it cannot remove fails the run. Replace the
+  installed `herdr-resume.test.ps1`; the `hrt-*` folders earlier runs left in
+  `%TEMP%` can be deleted.
 - **Smaller fixes to the instructions.** Step 6 shows the theme value (a
   preset's name or a theme file's name without `.json`: `"theme":
   "vira-graphene"` for the example); the ground rules name the backup folder;
