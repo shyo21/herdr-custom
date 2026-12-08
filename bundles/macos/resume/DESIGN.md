@@ -217,7 +217,7 @@ in "Shell start: reopen" and "After the agent ends: keep or clear".
 
 ## Tests
 
-`herdr-resume.test.sh` is the bash suite: `bash herdr-resume.test.sh [path to herdr-resume.py]` (default: the file beside it). It starts its own
+`herdr-resume.test.sh` is the bash suite: `bash herdr-resume.test.sh [path to herdr-resume.py [path to herdr-resume.zsh]]` (default: the files beside it). It starts its own
 core with `HC_SESSION` so the person's core is never touched, and simulates a
 lost terminal by killing that core, waiting until its processes are gone,
 and starting it again. It ends with "전부 통과" when every scenario passes,

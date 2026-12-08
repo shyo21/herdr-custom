@@ -4,10 +4,9 @@ You are setting up the Herdr desktop app on this Mac for the person you work
 with. They have been running coding agents (Claude Code, maybe opencode)
 inside the herdr TUI and want to move to the app, with the setup in this
 folder. The folder comes from someone who made the same move on an Apple
-Silicon Mac with zsh and Herdr 0.1.15, updated on 0.1.19; it was built and
-tested there. Check
-each step on this machine anyway, and tell the person what you could not
-verify.
+Silicon Mac with zsh and Herdr 0.1.15, updated on 0.1.19 and 0.1.20; it was
+built and tested there. Check each step on this machine anyway, and tell the
+person what you could not verify.
 
 ## Ground rules
 
@@ -156,7 +155,9 @@ instead of the steps below. `CHANGELOG.md` lists what changed, by date.
    installed guide `~/.config/herdr-app/AGENTS.md` gives (background,
    foreground, selection, cursor and 16 ANSI colors); `vira-graphene.json`
    is an example of that format. Put the choice in `settings.json` as
-   `theme`, copying a theme file into `themes/` first when it is one.
+   `theme`, copying a theme file into `themes/` first when it is one. The
+   value is a preset's name or a theme file's name without `.json`:
+   `"theme": "vira-graphene"` for the example.
 
    Turn macOS font smoothing off for the app:
    `defaults write dev.herdr.app AppleFontSmoothing -int 0`. With it on,
@@ -190,8 +191,10 @@ instead of the steps below. `CHANGELOG.md` lists what changed, by date.
 8. **Auto-resume.** Read `resume/DESIGN.md` first, then install as its
    "Install layout" section says (script, data folder, shell line, the
    `settings.json` hook, the opencode plugin only if they use opencode 2.x).
-   - Run the suite before and after installing:
-     `bash resume/herdr-resume.test.sh ~/.claude/herdr-resume/herdr-resume.py`.
+   - Run the suite before installing, on the bundle's copies:
+     `bash resume/herdr-resume.test.sh`. After installing, run it on the
+     installed copies:
+     `bash resume/herdr-resume.test.sh ~/.claude/herdr-resume/herdr-resume.py ~/.config/zsh/herdr-resume.zsh`.
      It starts its own core (`HC_SESSION`) and never touches the person's.
      It needs zsh, python3 and `hc`, and ends with "전부 통과".
    - If the person's shell is not zsh (`echo $SHELL`), port the shell

@@ -1,6 +1,6 @@
 # Notifications in the macOS Notification Center
 
-Herdr (0.1.19 at the time of writing) shows its notices only as a toast inside its own window, so a
+Herdr (0.1.19 and 0.1.20 at the time of writing) shows its notices only as a toast inside its own window, so a
 person working in another app hears a sound and sees nothing. Native
 Notification Center support is requested upstream (herdr-app issue #120) but
 not built. Since 0.1.15 a layout can name the mod that shows notifications
@@ -119,7 +119,8 @@ hc run --bg --no-parent --no-notify --name notify-test --cwd "$PWD" \
   switch apps yourself): a banner appears and its group
   (`herdr-<terminal>`) shows up in that list and in
   `"$HOME/Applications/Herdr Notifier.app/Contents/MacOS/herdr-notifier" list`.
-- Back to Herdr (`open -a Herdr`): both lists empty and the banner is gone.
+- Back to Herdr (ask the person to bring it forward): both lists empty and the
+  banner is gone.
 - Clicking a banner lands on that agent's tab: the person checks this, and
   `~/Library/Logs/herdr-notifier.log` gets a `click ... agent.focus exit 0`
   line.
