@@ -88,6 +88,13 @@ and holds the agent's PID. The shell checks only whether that file exists on
 every prompt, so a terminal with no record never calls the script and the
 prompt stays fast.
 
+Closing a tab while its agent runs ends its shell too, so nothing in that
+terminal deletes its marker. Each time `mark` records an agent (and each time
+the backfill does), the script also deletes the markers of this core whose
+terminal `hc ls --all` no longer lists. A finished terminal is still listed
+and keeps its marker; markers of other cores are left, since only their own
+core can say which of their terminals exist.
+
 ### Shell start: reopen
 
 The shell's startup (`herdr-resume.zsh`, sourced at the end of `.zshrc`)
@@ -245,6 +252,9 @@ shell see "Porting the shell side". The scenarios:
 - `prompt` without an exit code (an older shell) fails and keeps the record.
 - A suspended agent keeps its record when a command runs.
 - Opening a nested shell in a recorded terminal does not reopen anything.
+- A tab closed while its agent runs keeps its marker until the next agent is
+  recorded in the same core, which deletes it; markers of terminals that
+  still exist (finished ones included) and of other cores stay.
 - After a loss, a running Claude reopens in its folder by session ID, and the
   reopened agent records itself again.
 - Sessions exited earlier and `hc run` children are not reopened.
@@ -261,9 +271,6 @@ confirmed with real Claude Code sessions, and finally with one real reboot.
 
 ## Known limits
 
-- Closing a tab ends its shell too, so the clean-up step never runs and the
-  marker file stays. A closed terminal never reopens, so it does no harm;
-  only a few bytes pile up.
 - A shell opened before the feature was installed has no prompt hook, so an
   agent exited there keeps its record. Opening a new shell fixes it.
 - The keep-or-clear rule rests on how the agents exit: 0 when the person

@@ -329,6 +329,32 @@ check "p1 중첩 셸은 맨 위 셸이 만든 것이 아닌 기록으로 대화�
 T label p resume.agent= resume.session= resume.cwd= resume.pid= resume.shell= resume.at= > /dev/null
 rm -f "$PFLAG"
 
+# A tab closed while its agent runs keeps no shell to delete its marker; the next agent recorded
+# in the same core deletes it. A finished terminal is still listed, and another core is not asked.
+flag_of() { printf '%s\n' "$DATA/herdr-resume/${SOCK//\//%}-$1"; }
+exists() { [[ -e $1 ]] && echo 있음 || echo 없음; }
+shell j1; J1=$(addr j1)
+send j1 "STUB_SID=S-J1 claude"; wait_for 15 label_is j1 session S-J1
+check "j1 기록한 터미널에는 마커가 있습니다" 있음 "$(exists "$(flag_of "$J1")")"
+T kill j1 > /dev/null; T rm j1 > /dev/null
+mkdir -p "$D/w/jf"
+T run --bg --name jf --cwd "$D/w/jf" /bin/sh -c 'exit 0' > /dev/null; JF=$(addr jf)
+echo 0 > "$(flag_of "$JF")"
+# Another core whose socket path has the same length, and one whose path starts with this one's.
+o=${SOCK//\//%}; OTHER="$DATA/herdr-resume/${o%?}q-$J1"; echo 0 > "$OTHER"
+LONGER=$(flag_of "2%hrt.sock-$J1"); echo 0 > "$LONGER"
+check "  j2 닫은 탭의 마커는 다음 기록 전까지 남아 있습니다" 있음 "$(exists "$(flag_of "$J1")")"
+shell j2
+send j2 "STUB_SID=S-J2 claude"; wait_for 15 label_is j2 session S-J2
+check "  j3 다음 에이전트를 기록할 때 닫은 탭의 마커가 지워집니다" 없음 "$(exists "$(flag_of "$J1")")"
+check "  j4 있는 터미널의 마커는 남습니다" 있음 "$(exists "$(flag_of "$A")")"
+check "  j5 끝난 터미널의 마커도 남습니다" 있음 "$(exists "$(flag_of "$JF")")"
+check "  j6 다른 코어의 마커는 남습니다" 있음 "$(exists "$OTHER")"
+check "  j7 이 코어의 경로로 시작하는 다른 코어의 마커도 남습니다" 있음 "$(exists "$LONGER")"
+T keys j2 ctrl+c > /dev/null; wait_for 15 label_is j2 session ''
+rm -f "$OTHER" "$LONGER" "$(flag_of "$JF")"
+T kill j2 > /dev/null; T rm j2 > /dev/null; T rm jf > /dev/null
+
 # --- first loss --------------------------------------------------------------
 
 # A terminal that reopens an agent writes rc-done only after that agent ends, so

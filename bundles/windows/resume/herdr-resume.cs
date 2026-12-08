@@ -290,6 +290,34 @@ static class HerdrResume
         Directory.CreateDirectory(Path.GetDirectoryName(f));
         File.WriteAllText(f, agentId, Utf8);
         Log(t, "mark " + agent + " " + session + " agent=" + agentId + " shell=" + topId);
+        Prune(t);
+    }
+
+    // Deletes the markers of terminals this core no longer has: a tab closed while its agent runs leaves one, with no shell left
+    // to delete it. Markers of other cores are left, since only this core can be asked.
+    static void Prune(string t)
+    {
+        string prefix = Path.GetFileName(FlagPath(""));
+        var there = new HashSet<string>();
+        var all = (Dictionary<string, object>)Json.Parse(Hc("ls", "--all", "--json"));
+        foreach (object o in (List<object>)all["terminals"]) there.Add(Json.Text(((Dictionary<string, object>)o)["address"]));
+        foreach (string f in Directory.GetFiles(DataDir))
+        {
+            string name = Path.GetFileName(f);
+            if (!name.StartsWith(prefix, StringComparison.Ordinal)) continue;
+            string addr = name.Substring(prefix.Length);
+            // A longer pipe name can start with this one; its markers carry a "-" after it.
+            if (!Alnum(addr) || there.Contains(addr)) continue;
+            try { File.Delete(f); }
+            catch (IOException e) { Log(t, "prune: " + name + ": " + e.Message); }
+        }
+    }
+
+    static bool Alnum(string s)
+    {
+        if (s.Length == 0) return false;
+        foreach (char ch in s) if (!char.IsLetterOrDigit(ch)) return false;
+        return true;
     }
 
     static void Clear(string t, string why)

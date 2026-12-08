@@ -386,6 +386,34 @@ try {
     T label q resume.agent= resume.session= resume.cwd= resume.pid= resume.shell= resume.at= | Out-Null
     Remove-Item -LiteralPath $qflag -ErrorAction SilentlyContinue
 
+    # A tab closed while its agent runs keeps no shell to delete its marker; the next agent recorded in the same core deletes it.
+    # A finished terminal is still listed, and another core is not asked.
+    $sockName = $script:SOCK -replace '[\\/:*?"<>|]', '%'
+    function FlagOf([string]$a) { Join-Path $R ("data\{0}-{1}" -f $sockName, $a) }
+    function Exists([string]$f) { if (Test-Path -LiteralPath $f) { '있음' } else { '없음' } }
+    Shell j1; $J1 = Addr j1
+    Claude j1 S-J1; $null = WaitFor 20 { LabelIs j1 session S-J1 }
+    Check 'j1 기록한 터미널에는 마커가 있습니다' 있음 (Exists (FlagOf $J1))
+    T kill j1 | Out-Null; T rm j1 | Out-Null
+    New-Item -ItemType Directory -Force (Join-Path $D 'w\jf') | Out-Null
+    T run --bg --name jf --cwd (Join-Path $D 'w\jf') pwsh.exe -NoProfile -Command 'exit 0' | Out-Null; $JF = Addr jf
+    Set-Content -LiteralPath (FlagOf $JF) -Value '0' -NoNewline
+    # Another core whose pipe name has the same length, and one whose name starts with this one's.
+    $other = Join-Path $R ("data\{0}q-{1}" -f $sockName.Substring(0, $sockName.Length - 1), $J1)
+    $longer = FlagOf "2%hrt.sock-$J1"
+    Set-Content -LiteralPath $other -Value '0' -NoNewline; Set-Content -LiteralPath $longer -Value '0' -NoNewline
+    Check '  j2 닫은 탭의 마커는 다음 기록 전까지 남아 있습니다' 있음 (Exists (FlagOf $J1))
+    Shell j2
+    Claude j2 S-J2; $null = WaitFor 20 { LabelIs j2 session S-J2 }
+    Check '  j3 다음 에이전트를 기록할 때 닫은 탭의 마커가 지워집니다' 없음 (Exists (FlagOf $J1))
+    Check '  j4 있는 터미널의 마커는 남습니다' 있음 (Exists (FlagOf $A))
+    Check '  j5 끝난 터미널의 마커도 남습니다' 있음 (Exists (FlagOf $JF))
+    Check '  j6 다른 코어의 마커는 남습니다' 있음 (Exists $other)
+    Check '  j7 이 코어의 이름으로 시작하는 다른 코어의 마커도 남습니다' 있음 (Exists $longer)
+    Keys j2 ctrl+c; $null = WaitFor 20 { LabelIs j2 session '' }
+    Remove-Item -LiteralPath $other, $longer, (FlagOf $JF) -ErrorAction SilentlyContinue
+    T kill j2 | Out-Null; T rm j2 | Out-Null; T rm jf | Out-Null
+
     # --- first loss: the console closes -------------------------------------------
 
     $names = 'a', 'b', 'c', 'd1', 'd2', 'e', 'f', 'g', 'n', 'x', 'w', 'z1', 'z2', 'k', 'o'

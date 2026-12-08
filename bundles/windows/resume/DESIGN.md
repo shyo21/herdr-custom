@@ -94,6 +94,13 @@ in `data\` beside `herdr-resume.ps1` and holds the agent's identity. The
 profile checks only whether that file exists on every prompt, so a terminal
 with no record never calls the script and the prompt stays fast.
 
+Closing a tab while its agent runs ends its shell too, so nothing in that
+terminal deletes its marker. Each time `herdr-resume.exe mark` records an
+agent, it also deletes the markers of this core whose terminal
+`hc ls --all` no longer lists. A finished terminal is still listed and keeps
+its marker; markers of other cores are left, since only their own core can
+say which of their terminals exist.
+
 ### Shell start: reopen
 
 `profile.ps1` (dot-sourced at the end of the PowerShell 7 profile) runs
@@ -276,6 +283,10 @@ again. It covers the scenarios listed by label in its code:
 - A nested shell does not reopen from a record its top shell did not make
   (p1), and running the profile again in a terminal that was not lost
   reopens nothing (p2).
+- A tab closed while its agent runs keeps its marker (j1, j2) until the next
+  agent is recorded in the same core, which deletes it (j3); markers of
+  terminals that still exist, finished ones included, and of other cores
+  stay (j4-j7).
 - A closed console does not clear the record (r0).
 - After a loss, the core starts again only once every killed process is gone
   (l1, l2), and:
@@ -310,9 +321,6 @@ scenario for `start`'s "not lost" guard was added; so did five decisions of
 
 ## Known limits
 
-- Closing a tab ends its shell too, so the clean-up step never runs and the
-  marker file stays. A closed terminal never reopens, so it does no harm;
-  only a few bytes pile up.
 - A shell opened before the feature was installed has no prompt hook, so an
   agent exited there keeps its record. Opening a new shell fixes it.
 - The keep-or-clear rule rests on how the agents exit: 0 when the person

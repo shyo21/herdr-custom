@@ -26,6 +26,9 @@ exited with code 0, which is how both harnesses end when the person quits them.
 A shutdown kills the agent while the interactive shell, which ignores SIGTERM,
 lives on to show a prompt. A kept record goes with the next command run in the
 terminal.
+
+Recording an agent also deletes the flags of terminals the core no longer lists:
+a tab closed while its agent ran leaves one, with no shell left to delete it.
 """
 import json
 import os
@@ -88,6 +91,7 @@ def record(t, agent, session, cwd, pid, top):
        f"{PREFIX}agent={agent}", f"{PREFIX}session={session}", f"{PREFIX}cwd={cwd}",
        f"{PREFIX}pid={pid}", f"{PREFIX}shell={boot()}:{top}", f"{PREFIX}at={int(time.time() * 1000)}")
     write_flag(t, pid)
+    prune()
     # A record kept in another terminal for this conversation would reopen it after a
     # reboot even once it is ended here. Records from an earlier boot are left to start().
     for item in json.loads(hc("ls", "--json", "--label", f"{PREFIX}session={session}"))["terminals"]:
@@ -100,6 +104,20 @@ def write_flag(t, pid):
     path = flag(t)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(f"{pid}\n")
+
+
+def prune():
+    """Deletes the markers of terminals this core no longer has.
+
+    A tab closed while its agent runs leaves its marker: no shell is left to delete it.
+    Markers of other cores are left, since only this core can be asked."""
+    prefix = env("HC_TERMINAL_SOCKET").replace("/", "%") + "-"
+    there = {item["address"] for item in json.loads(hc("ls", "--all", "--json"))["terminals"]}
+    for path in (Path(env("CLAUDE_PLUGIN_DATA")) / "herdr-resume").iterdir():
+        t = path.name[len(prefix):]
+        # A longer socket path can start with this one; its markers carry a "-" after it.
+        if path.name.startswith(prefix) and t.isalnum() and t not in there:
+            path.unlink(missing_ok=True)
 
 
 def clear(t):
