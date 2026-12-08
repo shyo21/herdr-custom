@@ -4,9 +4,14 @@
 Packages files purely from bundles/ (shared, macos, windows) into
 dist/<date>/herdr-app-handoff-<os>.zip, where <date> is the newest entry of
 that bundle's CHANGELOG.md. Fails if any file under bundles/ is left out.
+Each zip also gets install/known-files.json: the SHA-256 of every version of
+each file the installer places that this repository's history holds, so the
+installer can tell an earlier shipped copy from someone's edit.
 
     python3 build.py
 """
+import hashlib
+import json
 import re
 import subprocess
 import sys
@@ -24,12 +29,17 @@ def entries(base, *paths, mode=0o644):
 SHARED = entries(
     "bundles/shared",
     "FEEDBACK.md",
+    "LICENSE-APACHE",
     "skill/herdr/SKILL.md",
     "settings/settings-snippet.json",
     "settings/themes/vira-graphene.json",
     "tabbar/TABBAR.md",
-    "tabbar/reference/sheet-tabs-custom/main.js",
-    "tabbar/reference/sheet-tabs-custom/mod.json",
+    "tabbar/sheet-tabs-custom/main.js",
+    "tabbar/sheet-tabs-custom/mod.json",
+    "tabbar/sheet-tabs-custom/sidebar.js",
+    "tabbar/sheet-tabs-custom/foot-left.svg",
+    "tabbar/sheet-tabs-custom/foot-right.svg",
+    "tabbar/sheet-tabs-custom/preview.svg",
 )
 
 
@@ -39,9 +49,20 @@ BUNDLES = {
         "README.md",
         "CHANGELOG.md",
         "HANDOFF.md",
+        "install/main.py",
+        "install/common.py",
+        "install/app.py",
+        "install/skill.py",
+        "install/resume.py",
+        "install/notify.py",
+        "install/tabbar.py",
+        "install/cleanup.py",
+        "layout/Herdr-Custom.json",
         "resume/DESIGN.md",
         "resume/herdr-resume.py",
         "resume/herdr-resume.zsh",
+        "resume/herdr-resume.bash",
+        "resume/herdr-resume.fish",
         "resume/sessionstart-hook.json",
         "resume/opencode/herdr-resume/tui.js",
         "notify/DESIGN.md",
@@ -51,6 +72,7 @@ BUNDLES = {
         "notify/herdr-notifier/Info.plist",
     ) + entries(
         "bundles/macos",
+        "install.sh",
         "resume/herdr-resume.test.sh",
         "notify/fake-agent.sh",
         mode=0o755,
@@ -60,6 +82,18 @@ BUNDLES = {
         "README.md",
         "CHANGELOG.md",
         "HANDOFF.md",
+        "install.ps1",
+        "install/main.ps1",
+        "install/common.ps1",
+        "install/app.ps1",
+        "install/skill.ps1",
+        "install/resume.ps1",
+        "install/notify.ps1",
+        "install/paste.ps1",
+        "install/tabbar.ps1",
+        "install/cleanup.ps1",
+        "layout/Herdr-Custom.json",
+        "layout/Herdr-Custom.paste.json",
         "resume/DESIGN.md",
         # Windows code verified on a Windows 11 machine; keep executable lines
         # as verified on Windows.
@@ -81,6 +115,39 @@ BUNDLES = {
         "paste/paste-custom/mod.json",
     ),
 }
+
+
+# Earlier paths a shipped file had, so their versions count as shipped too.
+EARLIER = {
+    "bundles/shared/tabbar/sheet-tabs-custom/main.js": ["bundles/shared/tabbar/reference/sheet-tabs-custom/main.js"],
+    "bundles/shared/tabbar/sheet-tabs-custom/mod.json": ["bundles/shared/tabbar/reference/sheet-tabs-custom/mod.json"],
+}
+
+
+def git(*args):
+    r = subprocess.run(["git", *args], cwd=ROOT, capture_output=True)
+    if r.returncode != 0:
+        die(f"git {' '.join(args)} failed: {r.stderr.decode().strip()}")
+    return r.stdout
+
+
+def digest(data):
+    """SHA-256 with CRLF read as LF: a file Herdr cloned on Windows has CRLF line ends."""
+    return hashlib.sha256(data.replace(b"\r\n", b"\n")).hexdigest()
+
+
+def known_files(files):
+    """Zip path -> sorted digests of every version of its source in this branch's history."""
+    out = {}
+    for dest, src_rel, _mode in files:
+        digests = {digest((ROOT / src_rel).read_bytes())}
+        for path in [src_rel, *EARLIER.get(src_rel, [])]:
+            for commit in git("rev-list", "HEAD", "--", path).decode().split():
+                blob = subprocess.run(["git", "show", f"{commit}:{path}"], cwd=ROOT, capture_output=True)
+                if blob.returncode == 0:
+                    digests.add(digest(blob.stdout))
+        out[dest] = sorted(digests)
+    return out
 
 
 def die(msg) -> NoReturn:
@@ -113,6 +180,9 @@ def main():
                 f.parent.mkdir(parents=True, exist_ok=True)
                 f.write_bytes(src.read_bytes())
                 f.chmod(mode)
+            known = stage / "install" / "known-files.json"
+            known.write_text(json.dumps(known_files(files), indent=1, sort_keys=True) + "\n")
+            known.chmod(0o644)
             zip_path = out_dir / f"{top}.zip"
             zip_path.unlink(missing_ok=True)
             r = subprocess.run(["zip", "-rqX", str(zip_path), top], cwd=tmp)
@@ -121,7 +191,8 @@ def main():
         print(f"{zip_path.relative_to(ROOT)}  ({len(files)} files)")
 
     unused = sorted(str(p.relative_to(ROOT)) for p in (ROOT / "bundles").rglob("*")
-                    if p.is_file() and p.name != ".DS_Store" and str(p.relative_to(ROOT)) not in used)
+                    if p.is_file() and p.name != ".DS_Store" and "__pycache__" not in p.parts
+                    and str(p.relative_to(ROOT)) not in used)
     if unused:
         die("files under bundles/ that no bundle includes: " + ", ".join(unused))
 

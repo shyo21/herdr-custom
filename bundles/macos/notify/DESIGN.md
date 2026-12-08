@@ -1,6 +1,6 @@
 # Notifications in the macOS Notification Center
 
-Herdr (0.1.19 and 0.1.20 at the time of writing) shows its notices only as a toast inside its own window, so a
+Herdr (up to 0.1.21 at the time of writing) shows its notices only as a toast inside its own window, so a
 person working in another app hears a sound and sees nothing. Native
 Notification Center support is requested upstream (herdr-app issue #120) but
 not built. Since 0.1.15 a layout can name the mod that shows notifications
@@ -29,12 +29,13 @@ is actually looking. The in-window toast is gone in every case.
 |---|---|---|
 | Notifier app | `~/Applications/Herdr Notifier.app`, built at install from `herdr-notifier/` | Posts and removes the banners (they carry Herdr's icon) and handles their clicks |
 | `toast-custom` mod | `~/.config/herdr-app/mods/toast-custom/` (`main.js`, `mod.json` from this folder) | Receives every notice, posts or suppresses it, closes at once; tracks posted agent banners in shared state `toast-custom.posted` |
-| Layout copy | `~/.config/herdr-app/layouts/Herdr-Custom.json` | A clone of the shipped `main` layout that names the mod and hosts a zero-size watcher block. It is the home for every local change; the tab bar step uses it too |
+| Layout | `~/.config/herdr-app/layouts/Herdr-Custom.json`, from `layout/Herdr-Custom.json` | Herdr 0.1.21's `main` layout with the mod named in its `toast` field, a zero-size watcher block at the end of the `work` column, and the tab bar block pointed at `sheet-tabs-custom` |
 
 The same mod runs twice: as the toast overlay Herdr opens per notice, and as
 the watcher block (props `{"watch": true}`) that sees Herdr come to the front.
-Shipped layouts are restored on every start, which is why a clone is needed.
-The clone does not follow later changes to the shipped `main` layout.
+Shipped layouts are restored on every start, which is why the setup ships a
+layout of its own. It does not follow later changes to the shipped `main`
+layout; a new copy of this folder carries them.
 `herdr-app check` loads the mod once with no notice; the mod returns at once
 when `checking()` is true, so a check posts nothing.
 
@@ -70,39 +71,26 @@ mod shows in the window.
 
 ## Install
 
-1. Build the notifier app (from this bundle's folder):
+`install.sh` does it, in its notify and tabbar steps:
 
-   ```sh
-   app="$HOME/Applications/Herdr Notifier.app"
-   mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
-   swiftc -O -swift-version 5 -o "$app/Contents/MacOS/herdr-notifier" notify/herdr-notifier/herdr-notifier.swift
-   cp notify/herdr-notifier/Info.plist "$app/Contents/Info.plist"
-   cp /Applications/Herdr.app/Contents/Resources/Herdr.icns "$app/Contents/Resources/"
-   codesign --force --sign - "$app"
-   "$app/Contents/MacOS/herdr-notifier" post herdr-setup-test test test
-   ```
-
-   The first post asks for permission and waits up to two minutes. The prompt
-   can stay hidden (a Focus mode, say); then the post fails with "알림 허용
-   창에 답이 없습니다", the person turns notifications on in System Settings >
-   Notifications > Herdr, and the post is run again. Banner style
-   ("배너" / Banners) is the one that goes away by itself. Remove the test
-   banner with `"$app/Contents/MacOS/herdr-notifier" remove herdr-setup-test`.
-2. Copy `toast-custom/` to `~/.config/herdr-app/mods/toast-custom/` and run
-   `herdr-app check ~/.config/herdr-app/mods/toast-custom`. The app adds its
-   own `gpui-kit.d.ts` and `jsconfig.json` there; leave them.
-3. Clone the shipped layout on this machine (it switches to the clone):
-   `herdr-app do layout.clone '{"name":"main","as":"Herdr-Custom"}'`.
-   No spaces in the name: a layout file whose name has one is not read.
-   Clone rather than copying someone else's file: the shipped layout differs
-   between versions.
-4. Edit `~/.config/herdr-app/layouts/Herdr-Custom.json`:
-   - on the root object (`"id": "root"`), add `"toast": "toast-custom"`;
-   - in the children of the column with `"id": "work"`, append
-     `{"id": "notify-watch", "type": "block", "size": {"px": 0}, "content": {"mod": "toast-custom", "props": {"watch": true}}}`.
-
-   The app reloads it on save. `herdr-app status` must show
-   `"layout": "Herdr-Custom"` and no errors.
+1. Builds the notifier app into `~/Applications/Herdr Notifier.app` with
+   `swiftc` from `herdr-notifier/`, copies `Info.plist` and Herdr's own icon
+   (`/Applications/Herdr.app/Contents/Resources/Herdr.icns`) into it, signs it
+   ad hoc, and registers it with LaunchServices. It builds again only when the
+   source here changed.
+2. Posts a test banner and removes it. The first post asks for permission and
+   waits up to two minutes. The prompt can stay hidden (a Focus mode, say);
+   then the post fails with "알림 허용 창에 답이 없습니다", `install.sh` stops,
+   and the person turns notifications on in System Settings > Notifications
+   > Herdr. Banner style ("배너" / Banners) is the one that goes away by
+   itself.
+3. Copies `toast-custom/` to `~/.config/herdr-app/mods/toast-custom/` and runs
+   `herdr-app check` on it. The app adds its own `gpui-kit.d.ts` and
+   `jsconfig.json` there.
+4. Copies `layout/Herdr-Custom.json` to `~/.config/herdr-app/layouts/` (no
+   spaces in a layout's name: a file whose name has one is not read) and
+   switches to it; `herdr-app status` must show `"layout": "Herdr-Custom"`
+   and no errors.
 
 ## Verify
 

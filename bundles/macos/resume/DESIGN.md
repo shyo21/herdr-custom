@@ -3,8 +3,9 @@
 When a reboot or logout takes the Herdr terminals away and the person opens
 the app again, the Claude Code (and opencode) conversations that were running
 in their terminals reopen by themselves. The files in this folder are the
-macOS (zsh) build, already pointed at one install folder,
-`~/.claude/herdr-resume/`; its test suite passes in this layout.
+macOS build, with a shell side for zsh, bash and fish, already pointed at one
+install folder, `~/.claude/herdr-resume/`; its test suite passes in this
+layout on zsh, bash 3.2, bash 5 and fish 4. `install.sh` installs it.
 
 ## Herdr behaviour it relies on
 
@@ -163,76 +164,88 @@ the feature was installed.
 
 ## Install layout
 
-| File here | Install to | Note |
+`install.sh` puts the files in place and wires them up; this is what it does.
+
+| File here | Installed to | Note |
 |---|---|---|
 | `herdr-resume.py` | `~/.claude/herdr-resume/herdr-resume.py` | Python 3.9 or later |
-| (data folder) | `~/.claude/herdr-resume/data/` | create it; the script keeps its marker files in `data/herdr-resume/` |
-| `herdr-resume.zsh` | `~/.config/zsh/herdr-resume.zsh`, sourced at the end of `~/.zshrc` with `[ -f "$HOME/.config/zsh/herdr-resume.zsh" ] && source "$HOME/.config/zsh/herdr-resume.zsh"` (see "Shell start: reopen") | zsh only; for bash or fish see "Porting the shell side" |
+| (data folder) | `~/.claude/herdr-resume/data/` | the script keeps its marker files in `data/herdr-resume/` |
+| `herdr-resume.zsh` | `~/.config/zsh/herdr-resume.zsh`, sourced at the end of `~/.zshrc`, above a syntax highlighter if one is sourced there | for a zsh login shell; an earlier install's place is kept |
+| `herdr-resume.bash` | `~/.config/bash/herdr-resume.bash`, sourced at the end of `~/.bashrc`, and with the argument `login` at the end of the login file bash reads (`~/.bash_profile`, `~/.bash_login` or `~/.profile`, whichever exists first; `~/.bash_profile` when none does) | for a bash login shell |
+| `herdr-resume.fish` | `~/.config/fish/herdr-resume.fish`, sourced at the end of `config.fish` | for a fish login shell |
 | SessionStart hook | `hooks.SessionStart` in `~/.claude/settings.json` | command: `CLAUDE_PLUGIN_DATA="$HOME/.claude/herdr-resume/data" python3 "$HOME/.claude/herdr-resume/herdr-resume.py" mark claude`, timeout 10 |
-| `opencode/herdr-resume/tui.js` | `~/.config/opencode/herdr-resume/tui.js`, and `"./herdr-resume"` in `plugins` of `~/.config/opencode/cli.json` | only for opencode 2.x users |
+| `opencode/herdr-resume/tui.js` | `~/.config/opencode/herdr-resume/tui.js`, and `"./herdr-resume"` in `plugins` of `~/.config/opencode/cli.json` | only for opencode 2.x |
 
 `CLAUDE_PLUGIN_DATA` is the variable a Claude Code plugin hook receives; the
 script was written as a plugin hook, so a plain `settings.json` hook passes it
-by hand. Merge the hook into `settings.json`; never overwrite the file.
+by hand. Then `install.sh` runs this suite on the installed copies, and
+`herdr-resume.py backfill` once, which records the sessions already running.
 
-After installing:
+- Shells opened before the install have no prompt hook; agents exited in them
+  keep their record until a new shell is opened.
+- A Claude Code session started before the hook was added does not record
+  itself until it restarts.
 
-- Run `CLAUDE_PLUGIN_DATA="$HOME/.claude/herdr-resume/data" python3 ~/.claude/herdr-resume/herdr-resume.py backfill` once to record the sessions already running.
-- Shells opened before the install have no prompt hook; agents exited in them keep their record until a new shell is opened.
-- Upgrading from the version that cleared every ended agent at the prompt: shells opened before the upgrade still run the old hook, which calls `prompt` without an exit code. That call fails with the usage error and keeps the record, so an agent quit in such a shell reopens after the next reboot unless the tab is closed. Restart those shells (quit the agent, `exec zsh -l`, resume it) when convenient.
-- A Claude Code session started before the hook was added does not record itself until it restarts.
+### bash and fish
 
-### Porting the shell side
+The two builds keep the behaviour in "Shell start: reopen" and "After the
+agent ends: keep or clear"; `herdr-resume.py start <pid> bash|fish` prints
+code for that shell. Where they differ from zsh:
 
-`herdr-resume.zsh` and the code `herdr-resume.py start` prints are zsh. For a
-person on bash or fish, port both and the suite together; keep the behaviour
-in "Shell start: reopen" and "After the agent ends: keep or clear".
+- **Process groups.** Neither shell gives a command its own process group
+  while it reads its startup files, and fish gives none to a `-c` string
+  either, whatever job control otherwise says. An agent started there does
+  not lead the terminal's foreground group, so `mark` does not take it for
+  the terminal's agent and the record stays the reopen's placeholder. bash
+  turns `set -m` on before the reopen; fish sets `status job-control full`
+  around it, and for the whole of a shell started with `-c` (an agent tab,
+  which `exec` ends).
+- **bash hooks.** A login shell reads only its login file and a nested
+  `bash` only `~/.bashrc`, hence two source lines; the second source in one
+  shell adds nothing, and a login shell reopens from the login file's line
+  only. The prompt hook goes first in `PROMPT_COMMAND` and hands on the code
+  it got. bash has no pre-command hook: a `DEBUG` trap armed at the end of
+  `PROMPT_COMMAND` takes the first command the person runs, and an empty
+  Enter, which runs only `PROMPT_COMMAND`, does not count. With bash-preexec
+  loaded, its `precmd_functions` and `preexec_functions` are used instead.
+  Another `DEBUG` trap is left alone, with a warning at shell start: without
+  the pre-command hook, a record kept after a signal stays until the next
+  reboot reopens it. In an agent tab (`bash -lic '"$@"; exec "$0" -li'`) the
+  `DEBUG` trap hands the code on before `exec`, as zsh's does.
+- **fish hooks.** `fish_prompt` and `fish_preexec` events. In an agent tab
+  (`fish -lic 'command $argv[2..]; exec $argv[1] -li'`) fish runs no hook
+  between the agent and `exec`, but an `--on-process-exit 0` handler does
+  fire there, and the agent is the last process to exit before `exec`. The
+  handler, registered at the end of the file and only in a `-c` shell, puts
+  `<pid> <code>` in the exported `HERDR_RESUME_FISH_EXIT`; the shell `exec`
+  starts keeps the pid and takes the code, and a fish started under the agent
+  has another pid and drops it. A record found ended at a shell's first
+  prompt with no code kept (an agent tab whose shell predates the file) is
+  passed on as unknown (`prompt -`), which keeps it until the next command.
 
-- **The guard.** It runs only where stdin and stdout are a terminal and
-  `HC_TERMINAL_ID` and `HC_TERMINAL_SOCKET` are set, so an agent's tool shell
-  or a script that reads the rc file skips it.
-- **The prompt hook.** zsh uses `precmd`. bash: append a function to
-  `PROMPT_COMMAND` and keep what is already there. fish: a function with
-  `--on-event fish_prompt`. Read the exit code first thing in it (bash `$?`
-  at the start of the `PROMPT_COMMAND` function, fish `$status`), before
-  any other command changes it.
-- **The pre-command hook.** zsh uses `preexec`. bash has none built in: a
-  `DEBUG` trap runs before every simple command (also inside
-  `PROMPT_COMMAND`, so guard against that), or use the bash-preexec
-  library. fish: a function with `--on-event fish_preexec`. Check in the
-  ported suite that an empty Enter does not fire it.
-- **The exec shape.** Look at how Herdr starts an agent tab in that shell
-  (`ps -o command= -p $$` inside one). If it ends in `exec` like zsh's
-  `"$@"; exec "$0" -li`, carry the code across the same way: bash's `DEBUG`
-  trap sees the next command in `$BASH_COMMAND` and the last code in `$?`.
-- **Where the start step runs.** At the end of the rc file, for the reason in
-  "Shell start: reopen". bash: the end of `~/.bashrc`. A login bash reads
-  `~/.bash_profile` and not `~/.bashrc`, so check how Herdr starts the shell
-  here (`ps -o command= -p $$` in a Herdr terminal) and, for
-  a login shell, that `~/.bash_profile` sources `~/.bashrc`. fish: the end of
-  `config.fish`, inside `if status is-interactive`.
-- **What `start` prints.** It prints `print -r -- '…'` lines and
-  `cd -- <folder> && claude --resume <ID>` for the shell to `eval`.
-  `print -r --` is zsh only: change those lines in `herdr-resume.py` to
-  `printf '%s\n' '…'`, and check that the `cd` line runs in the target shell.
-- **The suite.** `herdr-resume.test.sh` is a bash script but tests the zsh
-  side. It writes a test rc into its own `ZDOTDIR` that sources
-  `herdr-resume.zsh`, starts each terminal's shell as `/bin/zsh -l`, types
-  `zsh` to open nested shells, and starts one session as
-  `zsh -lic '…; exec "$0" -li'`, the shape Herdr's + menu uses. Change those
-  to the target shell (for bash, a `.bash_profile` in the suite's own `HOME`
-  instead of `ZDOTDIR`) and run the ported suite until it passes. The agent
-  stubs are `#!/bin/zsh` scripts and can stay: macOS ships zsh.
+### Porting to another shell
+
+For a login shell other than zsh, bash and fish, port the shell side from
+the bash or fish build, with the same guard (stdin and stdout a terminal,
+`HC_TERMINAL_ID` and `HC_TERMINAL_SOCKET` set), a prompt hook that reads the
+exit code first, a pre-command hook that an empty Enter does not fire, the
+exit code carried across `exec` in an agent tab (`ps -o command= -p $$` in
+one shows its shape), the start step at the very end of the rc file with the
+reopened agent in its own process group, and a `start` output for that
+shell. Add the shell to the suite (`--shell`) and run it until it passes.
 
 ## Tests
 
-`herdr-resume.test.sh` is the bash suite: `bash herdr-resume.test.sh [path to herdr-resume.py [path to herdr-resume.zsh]]` (default: the files beside it). It starts its own
+`herdr-resume.test.sh` is the bash suite:
+`bash herdr-resume.test.sh [--shell zsh|bash|fish] [path to herdr-resume.py [path to the shell file]]`
+(default: zsh and the files beside it; `HRT_SHELL_BIN` picks the shell
+binary). It starts its own
 core with `HC_SESSION` so the person's core is never touched, and simulates a
 lost terminal by killing that core, waiting until its processes are gone,
 and starting it again. It ends with "전부 통과" when every scenario passes,
 and stops at once with a FATAL line and exit code 1 when the core cannot be
-restarted. It tests the zsh side; for another
-shell see "Porting the shell side". The scenarios:
+restarted. The same scenarios run for each shell, the test rc being that
+shell's; the agent stubs are zsh scripts, which macOS ships. The scenarios:
 
 - Outside Herdr it does nothing.
 - A Claude session is recorded on its terminal; so is an `hc run` child.

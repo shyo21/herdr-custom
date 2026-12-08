@@ -96,7 +96,7 @@ pastes text with Ctrl+V in both.
 
 ## Ask the person
 
-After the tab bar step, tell the person, in their language:
+Before running `install.ps1`, tell the person, in their language:
 
 - what happens now: in Claude Code inside Herdr, Ctrl+V does not paste an
   image on Windows, Alt+V does (Claude Code's own key on Windows);
@@ -107,26 +107,28 @@ After the tab bar step, tell the person, in their language:
 - how to turn it off later ("Turning it off").
 
 Then ask whether to install it. It is their choice; do not recommend either
-way. Install it only if they say yes.
+way. Their answer is `-Paste yes` or `-Paste no`.
 
 ## Install
 
-1. In `<app home>\keys.json`, back the file up first, then: delete
-   `"ctrl-v"` from the `terminal` section, add `"ctrl-v":
-   "terminal.paste_image"` to the `global` section, and add a section
-   `"layout:Herdr-Custom": {"ctrl-v": "paste-custom.paste"}`. Keep every other
-   key as it is. If `ctrl-v` is not `terminal.paste_image` in `terminal`, or
-   `global` already binds it, the person changed it: stop and ask.
-2. Copy `paste-custom/` to `<app home>\mods\paste-custom\` and run
-   `herdr-app check <app home>\mods\paste-custom` in the logged-in session.
-3. In `<app home>\layouts\Herdr-Custom.json`, append to the children of the
-   column with `"id": "work"`:
-   `{"id": "paste-watch", "type": "block", "size": {"px": 0}, "content": {"mod": "paste-custom"}}`.
-   The mod starts and records Herdr's default keys: `keys.json` is moved
-   aside and put back within seconds.
-4. `herdr-app status` must show `"layout": "Herdr-Custom"` and no errors;
-   `keys.json.paste-custom` must be gone and `keys.json` the same as after
-   step 1.
+`install.ps1 -Paste yes` does it, in its paste and tabbar steps:
+
+1. Backs up `<app home>\keys.json`, then deletes `"ctrl-v"` from the
+   `terminal` section, adds `"ctrl-v": "terminal.paste_image"` to the
+   `global` section, and adds a section
+   `"layout:Herdr-Custom": {"ctrl-v": "paste-custom.paste"}`, keeping every
+   other key. If `ctrl-v` is not `terminal.paste_image` in `terminal`, or
+   `global` already binds it, the person changed it: it stops for you to ask.
+2. Copies `paste-custom/` to `<app home>\mods\paste-custom\` and runs
+   `herdr-app check` on it.
+3. Installs the layout with the `paste-watch` block
+   (`layout/Herdr-Custom.paste.json`) and switches to it. The mod starts and
+   records Herdr's default keys: `keys.json` is moved aside and put back
+   within seconds, which `install.ps1` waits for.
+
+`install.ps1 -Paste no` after an install that had the mod removes it with the
+person's agreement (`-Yes remove-paste`): the three changes are undone and the
+mod folder deleted, as "Turning it off" describes.
 
 ## Verify
 
@@ -141,12 +143,15 @@ With the person, in a Claude Code tab and a PowerShell tab:
 
 ## Turning it off
 
-Remove the `paste-watch` block from `Herdr-Custom.json` and delete
+`install.ps1 -Paste no -Yes remove-paste` does all of this, with backups,
+switching the layout before it deletes the mod (checked on the desktop,
+2026-12-09): remove the `paste-watch` block from `Herdr-Custom.json` and delete
 `<app home>\mods\paste-custom\`. In `keys.json`, delete the
 `layout:Herdr-Custom` section and the `global` Ctrl+V line, and put
 `"ctrl-v": "terminal.paste_image"` back in `terminal`. If the person changed
-no other key, the file is then Herdr's default again and Herdr updates it
-itself; otherwise updates leave it alone from then on, as Herdr does for any
+no other key, `install.ps1` writes the default text the mod recorded for this
+Herdr version (`paste-custom.keys` in `shared.json`), so the file is Herdr's
+default again and Herdr updates it itself; otherwise updates leave it alone from then on, as Herdr does for any
 edited file. The `paste-custom.keys` entries left in `shared.json` do
 nothing.
 
@@ -184,5 +189,9 @@ Keeping `keys.json` current, on Herdr 0.1.20:
 `herdr-app check` passes. It needs a window, so run it in the logged-in
 session, not over ssh ("cannot open windows while headless").
 
-Not verified on Windows yet: a real Herdr update (reproduced as above), and
-opencode, which takes the same path as the PowerShell tab.
+A real Herdr update, from 0.1.20 to 0.1.21 (2026-12-09): on its first start
+after the update the mod rebuilt `keys.json`, kept the Ctrl+V lines, recorded
+0.1.21's default, and showed the notice "키 설정을 새 Herdr 에 맞췄습니다" once.
+
+Not verified on Windows yet: opencode, which takes the same path as the
+PowerShell tab.

@@ -6,6 +6,36 @@ earlier copy, the entries newer than their copy say what changed and why.
 Tell them, then follow the "Updating an earlier install" section of
 `HANDOFF.md`.
 
+## 2026-12-09
+
+- **`install.ps1` does the whole setup (new).** It installs or updates
+  everything this folder holds: PowerShell 7 (with winget, when the person
+  agrees), the app and font, the settings, the skill, auto-resume with its
+  suite and backfill, the notification program, registry values and mod, the
+  Ctrl+V mod when chosen, the tab bar and the layout. Your part is asking the
+  two choices, running it, and handling what it stops on (`HANDOFF.md`). It
+  recognizes the files earlier copies installed and replaces them; it stops
+  on a file someone edited, on the registry writes and on every deletion,
+  until the person agrees. Nothing is cloned or edited by hand any more.
+- **Herdr 0.1.21 or newer.** The tab bar is now 0.1.21's `sheet-tabs` with
+  this setup's three changes, shipped finished in `tabbar/sheet-tabs-custom/`
+  (it was a clone of 0.1.19's that the agent edited). With more tabs than
+  fit, the bar shows how many are hidden on each side instead of a
+  scrollbar; clicking a count lists them, by number like the bar. The
+  `Herdr-Custom` layout ships finished too, with and without the Ctrl+V
+  block (`layout/`). `install.ps1` updates Herdr first, with the person's
+  agreement.
+- **Installed scripts run under the default execution policy.** A folder
+  that came through a browser marks every file as downloaded, and
+  PowerShell's default `RemoteSigned` policy refuses such scripts; the mark
+  survives a copy. `install.ps1` clears it on each file it installs, so the
+  earlier step of checking and unblocking files by hand is gone.
+- **The notification icon comes from the installed app.** `install.ps1`
+  saves Herdr's own icon as `herdr.png` beside the notification program; the
+  bundle carried no icon before.
+- **Herdr's license.** Files taken from Herdr and changed (the tab bar, the
+  layout) are under the Apache License 2.0 in `LICENSE-APACHE`.
+
 ## 2026-12-08
 
 - **Leftover marker files are deleted (fixed).** Closing a tab while its agent

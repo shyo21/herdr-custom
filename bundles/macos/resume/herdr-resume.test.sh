@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
-# Tests for herdr-resume.py and the shell side, herdr-resume.zsh.
+# Tests for herdr-resume.py and the shell side, herdr-resume.zsh, .bash or .fish.
 # Exits 0 on pass, nonzero on failure.
 #
-#   bash herdr-resume.test.sh [script path [shell file path]]
+#   bash herdr-resume.test.sh [--shell zsh|bash|fish] [script path [shell file path]]
 #
-# Both default to the files beside this suite. After installing, pass the installed
-# copies to test what was installed.
+# The shell defaults to zsh, the paths to the files beside this suite. After
+# installing, pass the installed copies to test what was installed. HRT_SHELL_BIN
+# picks the shell binary (default /bin/zsh, /bin/bash, or fish on PATH).
 #
 # Runs a private herdr-core (its own HC_SESSION, state, HOME and ZDOTDIR) and
 # simulates a reboot by SIGKILLing that core, its holders and every program
@@ -16,12 +17,22 @@ set -uo pipefail
 # SIGPIPE under load.
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+KIND=zsh
+if [[ ${1-} == --shell ]]; then KIND=${2-}; shift 2; fi
+case $KIND in
+    zsh) SH=${HRT_SHELL_BIN:-/bin/zsh} ;;
+    bash) SH=${HRT_SHELL_BIN:-/bin/bash} ;;
+    fish) SH=${HRT_SHELL_BIN:-$(command -v fish)} ;;
+    *) echo "FATAL: 모르는 셸입니다: $KIND" >&2; exit 1 ;;
+esac
+[[ -x $SH ]] || { echo "FATAL: $KIND 실행 파일이 없습니다: $SH" >&2; exit 1; }
 SCRIPT=${1:-$HERE/herdr-resume.py}
 SCRIPT=$(cd "$(dirname "$SCRIPT")" && pwd)/$(basename "$SCRIPT")
 [[ -r $SCRIPT ]] || { echo "FATAL: 스크립트를 읽을 수 없습니다: $SCRIPT" >&2; exit 1; }
 # No other copy is tried: a run that names the installed file must test that file.
-ZSHFILE=${2:-$HERE/herdr-resume.zsh}
-[[ -r $ZSHFILE ]] || { echo "FATAL: 셸 쪽 파일을 찾지 못했습니다: $ZSHFILE" >&2; exit 1; }
+SHFILE=${2:-$HERE/herdr-resume.$KIND}
+[[ -r $SHFILE ]] || { echo "FATAL: 셸 쪽 파일을 찾지 못했습니다: $SHFILE" >&2; exit 1; }
+echo "셸: $KIND ($("$SH" --version 2>&1 | head -1))"
 HC=$(command -v hc) || { echo "FATAL: hc 가 없습니다" >&2; exit 1; }
 
 D=$(mktemp -d)
@@ -33,8 +44,9 @@ mkdir -p "$D/state" "$D/run" "$D/zdot" "$D/stubs" "$D/w" "$H/.claude/herdr-resum
 ln -s "$SCRIPT" "$H/.claude/herdr-resume/herdr-resume.py"
 
 T() {
-    env -u HC_TERMINAL_ID -u HC_TERMINAL_SOCKET -u HC_SCOPE HC_SESSION=hrt \
+    env -u HC_TERMINAL_ID -u HC_TERMINAL_SOCKET -u HC_SCOPE -u BASH_ENV -u ENV HC_SESSION=hrt \
         XDG_STATE_HOME="$D/state" XDG_RUNTIME_DIR="$D/run" HOME="$H" ZDOTDIR="$D/zdot" \
+        XDG_CONFIG_HOME="$H/.config" SHELL="$SH" \
         PATH="$D/stubs:$PATH" HR_SCRIPT="$SCRIPT" LOG="$LOG" HC_HOLDER_GRACE_MS=1000 "$HC" "$@"
 }
 SOCK="$D/run/herdr-core/hrt.sock"
@@ -115,7 +127,7 @@ cat > "$D/stubs/claude" << 'EOF'
 sid=$STUB_SID
 [[ $1 == --resume ]] && sid=$2
 print -r -- "claude $* | $PWD" >> $LOG
-print -r -- "claude-env $sid ${HERDR_RESUME_EXIT-unset}" >> $LOG
+print -r -- "claude-env $sid ${HERDR_RESUME_EXIT-unset} ${HERDR_RESUME_FISH_EXIT-unset}" >> $LOG
 # Claude exits with code 0 on its own exit keys; a stub killed by SIGINT would also
 # end the `zsh -lic '...; exec "$0" -li'` list before its exec.
 trap 'exit 0' INT
@@ -131,7 +143,12 @@ if [[ -z $STUB_NOMARK ]]; then
 fi
 [[ -n $STUB_INNER ]] && { ${0:h}/inner &! }
 print -r -- "running $sid $$" >> $LOG
-sleep 100000
+# A stub ended by a signal takes its sleep along: an orphaned sleep outlives the suite.
+sleep 100000 &
+trap "kill $!; exit 0" INT
+trap "kill $!; trap - TERM; kill -TERM $$" TERM
+trap "kill $!; trap - HUP; kill -HUP $$" HUP
+wait
 EOF
 # A headless claude started from the agent's own shell: not the terminal's foreground.
 cat > "$D/stubs/inner" << 'EOF'
@@ -150,25 +167,67 @@ trap 'exit 0' INT
 CLAUDE_PLUGIN_DATA=$HOME/.claude/herdr-resume/data python3 $HR_SCRIPT mark opencode $sid $PWD $$ ||
   print -r -- "mark-failed $sid" >> $LOG
 print -r -- "running $sid $$" >> $LOG
-sleep 100000
+# A stub ended by a signal takes its sleep along: an orphaned sleep outlives the suite.
+sleep 100000 &
+trap "kill $!; exit 0" INT
+trap "kill $!; trap - TERM; kill -TERM $$" TERM
+trap "kill $!; trap - HUP; kill -HUP $$" HUP
+wait
 EOF
 chmod +x "$D/stubs/claude" "$D/stubs/inner" "$D/stubs/opencode"
-# /etc/zprofile's path_helper moves inherited entries behind the system ones; put the stubs back in front.
-cat > "$D/zdot/.zshrc" << EOF
+# The test rc puts the stubs in front of PATH (the system's login files move inherited entries
+# behind their own), sources the shell file, logs each prompt's code after the resume hook has
+# run, and logs rc-done once start has run.
+case $KIND in
+zsh)
+    cat > "$D/zdot/.zshrc" << EOF
 path=("$D/stubs" \$path)
-source "$ZSHFILE"
+source "$SHFILE"
 _t_prompt() { print -r -- "prompt \$HC_TERMINAL_ID \$?" >> "$LOG" }
 autoload -Uz add-zsh-hook; add-zsh-hook precmd _t_prompt
 print -r -- "rc-done \$HC_TERMINAL_ID \$\$" >> "$LOG"
 EOF
-: > "$D/zdot/.zshenv"
+    : > "$D/zdot/.zshenv" ;;
+bash)
+    # A login shell reads only .bash_profile; a nested bash reads only .bashrc.
+    for f in .bash_profile .bashrc; do
+        arg=; [[ $f == .bash_profile ]] && arg=login
+        cat > "$H/$f" << EOF
+PATH="$D/stubs:\$PATH"
+_t_prompt() { printf '%s\n' "prompt \$HC_TERMINAL_ID \$?" >> "$LOG"; }
+PROMPT_COMMAND=_t_prompt
+source "$SHFILE" $arg
+printf '%s\n' "rc-done \$HC_TERMINAL_ID \$\$" >> "$LOG"
+EOF
+    done ;;
+fish)
+    mkdir -p "$H/.config/fish"
+    cat > "$H/.config/fish/config.fish" << EOF
+set -gx PATH "$D/stubs" \$PATH
+set -g fish_greeting
+source "$SHFILE"
+function _t_prompt --on-event fish_prompt
+    echo "prompt \$HC_TERMINAL_ID \$status" >> "$LOG"
+end
+echo "rc-done \$HC_TERMINAL_ID \$fish_pid" >> "$LOG"
+EOF
+    ;;
+esac
+# How Herdr starts an agent tab with a program in each shell.
+agent_tab() {  # agent_tab <name> <sid>: an agent tab running the claude stub
+    mkdir -p "$D/w/$1"
+    case $KIND in
+        zsh|bash) T run --bg --keep --name "$1" --cwd "$D/w/$1" "$SH" -lic "STUB_SID=$2 \"\$@\"; exec \"\$0\" -li" "$SH" claude ;;
+        fish) T run --bg --keep --name "$1" --cwd "$D/w/$1" "$SH" -lic "STUB_SID=$2 command \$argv[2..]; exec \$argv[1] -li" "$SH" claude ;;
+    esac > /dev/null
+}
 
 T server start > /dev/null || { echo "FATAL: 테스트용 코어를 띄우지 못했습니다" >&2; exit 1; }
 
 shell() {  # shell <name> [hc run options]: a kept interactive shell in its own folder
     local name=$1; shift
     mkdir -p "$D/w/$name"
-    T run --bg --keep --name "$name" --cwd "$D/w/$name" "$@" /bin/zsh -l > /dev/null
+    T run --bg --keep --name "$name" --cwd "$D/w/$name" "$@" "$SH" -l > /dev/null
     local pid; pid=$(top "$name")
     wait_for 15 rc_done "$(T get "$name" --json | python3 -c 'import json,sys; print(json.load(sys.stdin)["address"])')" "$pid" ||
         echo "FATAL: $name 셸이 뜨지 않았습니다" >&2
@@ -263,18 +322,16 @@ check "d1 에이전트가 살아 있는 기록은 같은 대화가 기록돼도 
 shell e
 send e "STUB_SID=gone-E claude"; wait_for 15 label_is e session gone-E
 
-mkdir -p "$D/w/f"
-T run --bg --keep --name f --cwd "$D/w/f" /bin/zsh -lic 'STUB_SID=S-F "$@"; exec "$0" -li' zsh claude > /dev/null
-check "f1 앱 + 메뉴 모양(zsh -lic ... exec)으로 띄운 세션이 기록됩니다" ok "$(wait_for 15 label_is f session S-F && echo ok)"
+agent_tab f S-F
+check "f1 앱 + 메뉴 모양(셸 -lic ... exec)으로 띄운 세션이 기록됩니다" ok "$(wait_for 15 label_is f session S-F && echo ok)"
 F=$(addr f); FPID=$(top f)
 T keys f ctrl+c > /dev/null
 check "  f2 0 으로 끝나고 exec 된 셸이 기록을 지웁니다" ok "$(wait_for 15 label_is f session '' && echo ok)"
-mkdir -p "$D/w/fz"
-T run --bg --keep --name fz --cwd "$D/w/fz" /bin/zsh -lic 'STUB_SID=S-Z "$@"; exec "$0" -li' zsh claude > /dev/null
+agent_tab fz S-Z
 wait_for 15 label_is fz session S-Z; FZ=$(addr fz)
 kill -TERM "$(stub_pid S-Z)"; wait_for 15 more_prompts "$FZ" 0
 check "  f3 신호로 끝나고 exec 된 셸에서는 기록이 남습니다" S-Z "$(label fz session)"
-check "  f4 exec 직전의 코드를 넘기는 변수는 에이전트에 새지 않습니다" unset "$(awk '$1 == "claude-env" && $2 == "S-Z" { v = $3 } END { print v }' "$LOG")"
+check "  f4 exec 직전의 코드를 넘기는 변수는 에이전트에 새지 않습니다" "unset unset" "$(awk '$1 == "claude-env" && $2 == "S-Z" { v = $3 " " $4 } END { print v }' "$LOG")"
 
 shell g
 send g "STUB_SID=S-G STUB_INNER=1 claude"
@@ -283,7 +340,7 @@ check "g1 에이전트 안에서 띄운 claude 는 기록을 덮지 않습니다
 check "  g2 그 실행도 0 으로 끝납니다" 1 "$(count "inner-done 0")"
 
 shell n
-send n "zsh"
+send n "$SH"
 wait_for 15 rc_again "$(addr n)" "$(top n)"
 send n "STUB_SID=S-N claude"
 wait_for 15 label_is n session S-N
@@ -295,7 +352,7 @@ send m "STUB_SID=S-M claude"
 wait_for 15 label_is m session S-M
 T keys m ctrl+z > /dev/null
 wait_for 10 stopped "$(stub_pid S-M)"
-send m "zsh"
+send m "$SH"
 wait_for 15 rc_again "$(addr m)" "$(top m)"
 check "m1 기록이 있는 터미널에서 중첩 셸을 열어도 다시 열지 않습니다" 0 "$(count "claude --resume S-M")"
 check "  m2 멈춘 에이전트의 기록은 명령을 실행해도 남습니다" S-M "$(label m session)"
@@ -323,7 +380,7 @@ PFLAG="$DATA/herdr-resume/${SOCK//\//%}-$P"
 T label p resume.agent=claude resume.session=S-P "resume.cwd=$D/w/p" resume.pid=0 \
     "resume.shell=$(sysctl -n kern.bootsessionuuid):1" resume.at=1 > /dev/null
 mkdir -p "$DATA/herdr-resume"; echo 0 > "$PFLAG"
-send p "zsh"
+send p "$SH"
 wait_for 15 rc_again "$P" "$(top p)"
 check "p1 중첩 셸은 맨 위 셸이 만든 것이 아닌 기록으로 대화를 열지 않습니다" 0 "$(count "--resume S-P")"
 T label p resume.agent= resume.session= resume.cwd= resume.pid= resume.shell= resume.at= > /dev/null

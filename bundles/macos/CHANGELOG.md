@@ -6,6 +6,32 @@ earlier copy, the entries newer than their copy say what changed and why.
 Tell them, then follow the "Updating an earlier install" section of
 `HANDOFF.md`.
 
+## 2026-12-09
+
+- **`install.sh` does the whole setup (new).** It installs or updates
+  everything this folder holds: the app and font, the settings, the skill,
+  auto-resume with its suite and backfill, the notifier and its mod, the tab
+  bar and the layout. Your part is asking the theme, running it, and handling
+  what it stops on (`HANDOFF.md`). It recognizes the files earlier copies
+  installed and replaces them; it stops on a file someone edited, and on every
+  deletion, until the person agrees. Nothing is cloned or edited by hand any
+  more.
+- **Herdr 0.1.21 or newer.** The tab bar is now 0.1.21's `sheet-tabs` with
+  this setup's three changes, shipped finished in `tabbar/sheet-tabs-custom/`
+  (it was a clone of 0.1.19's that the agent edited). With more tabs than
+  fit, the bar shows how many are hidden on each side instead of a
+  scrollbar; clicking a count lists them, by number like the bar. The
+  `Herdr-Custom` layout ships finished too (`layout/Herdr-Custom.json`).
+  `install.sh` updates Herdr first, with the person's agreement.
+- **Auto-resume for bash and fish (new).** `resume/herdr-resume.bash` and
+  `resume/herdr-resume.fish`, tested on bash 3.2, bash 5 and fish 4 with the
+  same suite (`--shell`). They behave as the zsh build does, agent tabs
+  the app opens included.
+- **Herdr's license.** Files taken from Herdr and changed (the tab bar, the
+  layout) are under the Apache License 2.0 in `LICENSE-APACHE`.
+- **The auto-resume suite leaves no processes behind.** Its stub agents left
+  a `sleep` running each time one was ended by a signal.
+
 ## 2026-12-08
 
 - **Leftover marker files are deleted (fixed).** Closing a tab while its agent

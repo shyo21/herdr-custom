@@ -7,10 +7,12 @@ shell's prompt hook can skip hc while the agent is still running.
 
   mark claude                                SessionStart hook; the hook JSON on stdin
   mark opencode <session> <dir> <pid>        opencode TUI plugin
-  start <shell pid>                          the terminal's top shell at startup: prints
-                                             the shell code that reopens the session, or nothing
-  prompt <exit code>                         a prompt in any shell of the terminal after the
-                                             agent ended: drops the record on code 0
+  start <shell pid> [zsh|bash|fish]          the terminal's top shell at startup: prints
+                                             code for that shell (zsh when omitted) that
+                                             reopens the session, or nothing
+  prompt <exit code|->                       a prompt in any shell of the terminal after the
+                                             agent ended: drops the record on code 0; -
+                                             (a code fish lost to exec) keeps it
   command                                    a command about to run in any shell of the
                                              terminal: drops the record once its agent is gone
   backfill                                   records the agents already running (once, at install)
@@ -221,7 +223,20 @@ def winner(session):
     return max(ranked)[1]
 
 
-def start(shell):
+def fish_quote(s):
+    return "'" + s.replace("\\", "\\\\").replace("'", "\\'") + "'"
+
+
+# The shell code start() prints: a line on screen, then the reopen, keeping its exit code.
+SHELLS = {
+    "zsh": (shlex.quote, "print -r -- {}", "cd -- {} && {}", "_herdr_resume_exit=$?"),
+    "bash": (shlex.quote, "printf '%s\\n' {}", "cd -- {} && {}", "_herdr_resume_exit=$?"),
+    "fish": (fish_quote, "printf '%s\\n' {}", "cd {}; and {}", "set -g _herdr_resume_exit $status"),
+}
+
+
+def start(shell, kind):
+    quote, say, run, keep = SHELLS[kind]
     t = env("HC_TERMINAL_ID")
     info = get(t)
     rec = labels(info)
@@ -243,18 +258,18 @@ def start(shell):
     if best != t:
         clear(t)
         note = "[재개 안 함] 같은 대화를 %s 에서 엽니다: %s" % (best, rec["session"])
-        print("print -r -- " + shlex.quote(note))
+        print(say.format(quote(note)))
         return
     cmd = [*COMMANDS[rec["agent"]], rec["session"]]
     # Adopt the record into this shell with no live agent, so the first prompt after
     # the attempt drops it whether or not the agent started (the agent re-marks itself).
     hc("label", t, f"{PREFIX}pid=0", f"{PREFIX}shell={boot()}:{shell}")
     write_flag(t, 0)
-    line = " ".join(shlex.quote(c) for c in cmd)
-    print("print -r -- " + shlex.quote("[재개] " + line))
-    print(f"cd -- {shlex.quote(rec['cwd'])} && {line}")
-    # The rest of the rc runs before the first prompt and would overwrite $?.
-    print("_herdr_resume_exit=$?")
+    line = " ".join(quote(c) for c in cmd)
+    print(say.format(quote("[재개] " + " ".join(shlex.quote(c) for c in cmd))))
+    print(run.format(quote(rec["cwd"]), line))
+    # The rest of the rc runs before the first prompt and would overwrite the exit code.
+    print(keep)
 
 
 def own_record(t):
@@ -278,7 +293,7 @@ def prompt(code):
     pid = int(rec["pid"])
     if pid == 0:
         clear(t)  # a reopen whose agent never recorded itself; the next boot does not retry it
-    elif not alive(pid) and code == 0:
+    elif not alive(pid) and code == 0:  # None, a code fish lost, keeps it
         clear(t)
 
 
@@ -313,12 +328,18 @@ def main(argv):
         mark_claude()
     elif len(argv) == 5 and argv[:2] == ["mark", "opencode"]:
         mark_opencode(*argv[2:])
-    elif len(argv) == 2 and argv[0] == "start":
-        start(int(argv[1]))
+    elif len(argv) in (2, 3) and argv[0] == "start":
+        kind = argv[2] if len(argv) == 3 else "zsh"
+        if kind not in SHELLS:
+            raise Fail(f"모르는 셸입니다: {kind}")
+        start(int(argv[1]), kind)
     elif len(argv) == 2 and argv[0] == "prompt":
-        if not argv[1].isdigit():
+        if argv[1] == "-":
+            prompt(None)
+        elif argv[1].isdigit():
+            prompt(int(argv[1]))
+        else:
             raise Fail(f"종료 코드가 숫자가 아닙니다: {argv[1]}")
-        prompt(int(argv[1]))
     elif argv == ["command"]:
         command()
     elif argv == ["backfill"]:
