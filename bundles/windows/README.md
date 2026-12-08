@@ -9,10 +9,10 @@ example theme and the agent skill, auto-resume of conversations after a
 reboot, notifications that use Windows notifications instead of the in-window
 toast, and a change to the tab bar. One part is the person's choice: a mod
 that makes Ctrl+V paste images into Claude Code inside Herdr.
-The setup was built on macOS. The Windows code for auto-resume and
-notifications, and the tab bar edits, ran on one Windows machine and came
-back from there; `HANDOFF.md` has you install that code and check with the
-person what has not been verified on Windows yet.
+The setup was built on macOS. The Windows code for auto-resume,
+notifications and the Ctrl+V mod, and the tab bar edits, ran on Windows 11
+machines; `HANDOFF.md` has you install that code and check with the person
+what has not been verified on Windows yet.
 
 - First install: follow `HANDOFF.md` from the top.
 - The person installed an earlier copy: read the entries of `CHANGELOG.md`

@@ -8,19 +8,6 @@ Tell them, then follow the "Updating an earlier install" section of
 
 ## 2026-12-08
 
-- **Step 5 shows the theme value**: a preset's name or a theme file's name
-  without `.json` (`"theme": "vira-graphene"` for the example). Nothing to
-  change in an existing install.
-
-## 2026-12-07
-
-- **Start menu shortcut renamed (changed).** The shortcut that carries the
-  notifications' app id is now `Herdr Notifier.lnk` (was `Herdr 알림.lnk`),
-  the name the macOS notifier app has. Banners and Settings > Notifications
-  still show Herdr, from the app id's `DisplayName`. To update an earlier
-  install, copy `notify/toast-custom/install-shortcut.ps1` over the
-  installed one and run it: it makes the new shortcut and deletes the old
-  one. The notification settings stay, since they belong to the app id.
 - **Ctrl+V image paste in Claude Code (new, optional).** Claude Code on
   Windows pastes a clipboard image with Alt+V; Herdr hands it Ctrl+V, which
   it ignores. `paste/paste-custom/`, a Herdr mod bound to Ctrl+V in the
@@ -32,6 +19,37 @@ Tell them, then follow the "Updating an earlier install" section of
   is the person's choice: explain it and ask, as `HANDOFF.md` step 10 and
   `paste/DESIGN.md` say, then install it only if they want it. Checked with
   real key presses on a Windows 11 machine, the update reproduced there.
+  An earlier install is offered it as "Updating an earlier install" item 8
+  says. The 2026-12-07 zips were replaced that day with ones that already
+  carried this mod; a copy whose `CHANGELOG.md` lists it under 2026-12-07
+  is one of those.
+- **The auto-resume test leaves nothing in `%TEMP%`.** It removed its folder
+  half a second after ending its test core, while shells under it were still
+  ending, and left their empty folders behind, one set per run. It now waits
+  for them, and a folder it cannot remove fails the run. Replace the
+  installed `herdr-resume.test.ps1`; the `hrt-*` folders earlier runs left in
+  `%TEMP%` can be deleted.
+- **Smaller fixes to the instructions.** Step 6 shows the theme value (a
+  preset's name or a theme file's name without `.json`: `"theme":
+  "vira-graphene"` for the example); the ground rules name the backup folder;
+  steps 2 and 3 cover opencode; the notification step no longer points at a
+  list that does not exist; step 7 says to use `CLAUDE_CONFIG_DIR`'s folder
+  in its commands and hook when that variable is set; update items say
+  "update item N" where they mean the update list; the auto-resume design
+  lists the Windows suite's own scenarios. An earlier install by a person
+  who used opencode in the TUI: if the `herdr` program is still there, run
+  `herdr integration status` and remove its `opencode` integration as step
+  3 says. Nothing else to change in an existing install.
+
+## 2026-12-07
+
+- **Start menu shortcut renamed (changed).** The shortcut that carries the
+  notifications' app id is now `Herdr Notifier.lnk` (was `Herdr 알림.lnk`),
+  the name the macOS notifier app has. Banners and Settings > Notifications
+  still show Herdr, from the app id's `DisplayName`. To update an earlier
+  install, copy `notify/toast-custom/install-shortcut.ps1` over the
+  installed one and run it: it makes the new shortcut and deletes the old
+  one. The notification settings stay, since they belong to the app id.
 
 ## 2026-12-06
 

@@ -19,6 +19,9 @@ if (-not (Select-String -LiteralPath $realProfile -SimpleMatch 'herdr-resume\pro
     Write-Host "FATAL: $realProfile 에 herdr-resume 줄이 없습니다"; exit 99
 }
 
+if (-not (Test-Path -LiteralPath (Join-Path $Dir 'herdr-resume.exe'))) {
+    Write-Host "FATAL: $Dir 에 herdr-resume.exe 가 없습니다. herdr-resume.cs 를 먼저 컴파일하십시오"; exit 99
+}
 $D = Join-Path $Root "hrt-$Session-$([guid]::NewGuid().ToString('N').Substring(0, 6))"
 $H = Join-Path $D 'claude'
 $R = Join-Path $H 'herdr-resume'
@@ -27,9 +30,6 @@ New-Item -ItemType Directory -Force $R, (Join-Path $H 'sessions'), (Join-Path $D
 New-Item -ItemType File $LOG | Out-Null
 Copy-Item (Join-Path $Dir 'herdr-resume.ps1') $R
 $SCRIPT = Join-Path $R 'herdr-resume.ps1'
-if (-not (Test-Path -LiteralPath (Join-Path $Dir 'herdr-resume.exe'))) {
-    Write-Host "FATAL: $Dir 에 herdr-resume.exe 가 없습니다. herdr-resume.cs 를 먼저 컴파일하십시오"; exit 99
-}
 Copy-Item (Join-Path $Dir 'herdr-resume.exe') $R
 $MARK = Join-Path $R 'herdr-resume.exe'
 $DATALOG = Join-Path $R 'data\log.txt'
@@ -232,10 +232,15 @@ function Lose([switch]$Tree) {
 }
 function Cleanup {
     if ($Keep) { Write-Host "남겨 둠: $D (HC_SESSION=$Session)"; return }
+    $procs = TreeProcs
     foreach ($p in CoreTree) { taskkill /F /T /PID $p 2>&1 | Out-Null }
-    Start-Sleep -Milliseconds 500
-    Remove-Item -Recurse -Force $D -ErrorAction SilentlyContinue
-    Remove-Item -Recurse -Force (Join-Path $env:LOCALAPPDATA "herdr-core\$Session") -ErrorAction SilentlyContinue
+    # A shell still ending keeps its folder under w\ as its current directory, and that folder cannot be removed yet.
+    $null = WaitFor 20 { (StillAlive $procs).Count -eq 0 }
+    $state = Join-Path $env:LOCALAPPDATA "herdr-core\$Session"
+    foreach ($dir in $D, $state) {
+        Remove-Item -Recurse -Force $dir -ErrorAction SilentlyContinue
+        if (Test-Path -LiteralPath $dir) { Write-Host "FAIL 테스트 폴더를 지우지 못했습니다: $dir"; $script:fails++ }
+    }
 }
 
 try {
@@ -443,8 +448,8 @@ try {
     Check 's5 기록 중 실패(mark-failed)가 없습니다' 0 (Count 'mark-failed')
     Check 's6 다시 열 때 인자가 하나로 붙지 않습니다' 0 (Count 'bad-args')
 } finally {
+    Cleanup
     Write-Host ''
     if ($script:fails -eq 0) { Write-Host '전부 통과' } else { Write-Host "$($script:fails)건 실패" }
-    Cleanup
 }
 exit $script:fails

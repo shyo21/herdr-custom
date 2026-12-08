@@ -22,11 +22,11 @@ The agent asks you to pick your color theme and, on Windows, whether to add Ctrl
 
 | Feature | macOS | Windows |
 |---|---|---|
-| **Auto-resume after reboot** | Reopens Claude Code and OpenCode sessions by session ID after a reboot, logout, or core crash (Python + zsh hooks + OpenCode TUI plugin). Skips sessions you quit cleanly (`exit 0`). | Reopens Claude Code and OpenCode sessions by session ID (PowerShell 7 profile hooks; sessions are recorded by a C# program compiled at install, plus the OpenCode TUI plugin; Fast Startup aware). |
+| **Auto-resume after reboot** | Reopens the Claude Code and OpenCode sessions that were running in terminals you opened, by session ID, after a reboot, logout, or core crash (Python + zsh hooks + OpenCode TUI plugin). Skips sessions you quit cleanly (`exit 0`). | Reopens Claude Code and OpenCode sessions by session ID (PowerShell 7 profile hooks; sessions are recorded by a C# program compiled at install, plus the OpenCode TUI plugin; Fast Startup aware). |
 | **Native OS notifications** | Replaces Herdr's in-window toast with macOS Notification Center (`Herdr Notifier`, a small Swift app compiled at install). Silent while Herdr is frontmost (sound still plays), clears piled-up agent banners when you return to Herdr, clicks jump to the agent's tab. | Replaces the in-window toast with Windows notifications posted, removed and clicked through `herdr-toast.exe`, a C# program compiled at install. Same focus/clear behavior. |
 | **Sheet tab bar (`sheet-tabs-custom`)** | Cloned from Herdr 0.1.19's `sheet-tabs`: position numbers (`1`, `2`, …) instead of live session titles on unnamed tabs, no active-tab hover tooltip, and scroll-wheel tab switching disabled. Uses Herdr 0.1.19's built-in `+` menu (`new-menu`). | Same `sheet-tabs-custom` mod edit (uses Herdr's cross-platform mod API). |
 | **Ctrl+V image paste in Claude Code** | Works as is: Claude Code pastes clipboard images with Ctrl+V on macOS. | Optional, your choice at install: a small Herdr mod makes Ctrl+V paste a clipboard image into Claude Code inside Herdr (Claude Code's own key on Windows is Alt+V). Text paste, other programs, other Herdr layouts, and Claude Code outside Herdr are unchanged; the mod keeps Herdr's key settings current across Herdr updates. |
-| **Agent skill (`herdr`)** | One space per repository (named after the repo), new tabs opened unnamed without stealing focus (`--focus false`), and post-reboot recovery for `hc run` children. | Same skill (with PowerShell guidance for unwrapped `hc send`). |
+| **Agent skill (`herdr`)** | One space per repository (named after the repo), new tabs opened unnamed without stealing focus (`--focus false`), and post-reboot recovery for `hc run` children from their `resume.*` labels. | Same skill (with PowerShell guidance for unwrapped `hc send`). |
 | **Settings, font & example theme** | `telemetry: false`, `font_ligatures: true`, D2Coding Nerd Font, macOS font smoothing off (`AppleFontSmoothing 0`), and an example Vira Graphene theme. | Same settings snippet and example theme (font smoothing is macOS-only). |
 
 ## Requirements & Notes
@@ -35,7 +35,7 @@ The agent asks you to pick your color theme and, on Windows, whether to add Ctrl
 - **macOS**: Tested on Apple Silicon macOS with `zsh`, Homebrew (for the app and the font), and the Command Line Tools (`python3`, `swiftc`).
 - **Windows**:
   - Requires PowerShell 7 (`pwsh`) for the auto-resume shell hooks; the built-in .NET Framework `csc.exe` compiles the C# programs for the session record and notifications.
-  - Assumes **native Windows mode**, not Herdr 0.1.19's WSL local mode (`Settings > Machines`), where local terminals, `hc`, and local mod `exec()` commands run inside Linux WSL.
+  - Assumes **native Windows mode**, not Herdr 0.1.19's WSL local mode (`Settings > Machines`), where local terminals, `hc`, and local mod `exec()` commands run inside Linux WSL, so the PowerShell auto-resume and WinRT notifications do not work there.
   - The Windows auto-resume and notification code was installed and checked on a Windows 11 machine, the 0.1.19 `sheet-tabs-custom` edit included; what is still unverified is listed in the bundle's design documents.
 - **Feedback & Contributing (macOS & Windows)**: Both bundles include `FEEDBACK.md`. You can share feedback or bug reports freely on [GitHub Issues](https://github.com/shyo21/herdr-custom/issues) (and optionally open a linked PR for general-purpose fixes). Your agent can prepare the post—scrubbing personal info and asking your explicit permission before posting directly or guiding you to post manually.
 
@@ -44,8 +44,8 @@ The agent asks you to pick your color theme and, on Windows, whether to add Ctrl
 | Path | Description |
 |---|---|
 | `bundles/shared/` | Shared files included in both bundles: `FEEDBACK.md`, `herdr` agent skill, settings snippet, example theme, and `sheet-tabs-custom` tab bar guide & reference |
-| `bundles/macos/` | macOS-specific agent instructions, auto-resume hooks & test suite (`herdr-resume.py`, `zsh`, OpenCode TUI plugin), and `toast-custom` macOS Notification Center mod |
-| `bundles/windows/` | Windows-specific agent instructions, PowerShell auto-resume build, and WinRT notification build |
+| `bundles/macos/` | macOS-specific agent instructions, auto-resume hooks & test suite (`herdr-resume.py`, `zsh`, OpenCode TUI plugin), the `toast-custom` mod and the `Herdr Notifier` app it posts through (`notify/herdr-notifier/`) |
+| `bundles/windows/` | Windows-specific agent instructions, PowerShell auto-resume build, WinRT notification build, and the optional Ctrl+V image paste mod (`paste/`) |
 | `build.py` | Standalone packager: run `python3 build.py` to build both macOS and Windows zips into `dist/<date>/` (gitignored; published via GitHub Releases) |
 
 ## License

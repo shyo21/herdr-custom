@@ -44,8 +44,8 @@ macOS와 Windows용 [Herdr](https://herdr.dev) 데스크톱 앱 커스텀 설정
 | 위치 | 설명 |
 |---|---|
 | `bundles/shared/` | macOS·Windows 공통 파일: `FEEDBACK.md`, `herdr` 에이전트 스킬, 설정 조각, 예시 테마, `sheet-tabs-custom` 탭 막대 안내와 참고 코드 |
-| `bundles/macos/` | macOS 전용 에이전트 안내서, 재부팅 자동 재개 훅·테스트(`herdr-resume.py`, `zsh`, OpenCode TUI 플러그인), `toast-custom` macOS 알림 센터 모드 |
-| `bundles/windows/` | Windows 전용 에이전트 안내서, PowerShell 자동 재개 코드, WinRT 알림 코드 |
+| `bundles/macos/` | macOS 전용 에이전트 안내서, 재부팅 자동 재개 훅·테스트(`herdr-resume.py`, `zsh`, OpenCode TUI 플러그인), `toast-custom` 모드와 그 모드가 알림을 올리는 앱 `Herdr Notifier`(`notify/herdr-notifier/`) |
+| `bundles/windows/` | Windows 전용 에이전트 안내서, PowerShell 자동 재개 코드, WinRT 알림 코드, 선택 사항인 Ctrl+V 이미지 붙여넣기 모드(`paste/`) |
 | `build.py` | 외부 의존성 없는 독립 빌드 스크립트입니다. `python3 build.py`로 macOS·Windows 두 zip을 `dist/<날짜>/`(git 미추적, GitHub Releases에 첨부)에 빌드합니다. |
 
 ## 라이선스
