@@ -115,7 +115,9 @@ instead of the steps below. `CHANGELOG.md` lists what changed, by date.
      `mods\new-menu-custom\`.
 8. **From a copy older than 2026-12-08**, the optional Ctrl+V image paste
    mod is new: offer it as step 10 says, and install it only if the person
-   chooses it.
+   chooses it. Skip this when the app home already has `mods\paste-custom\`:
+   the 2026-12-07 zips were replaced that day with ones that carried the mod,
+   and the person may have installed it from there.
 9. Shells started before the update run the old code until they restart. Ask
    the person to reopen those tabs or reboot once.
 10. Report what you changed and how you verified it, then do step 12, as at

@@ -20,7 +20,9 @@ Tell them, then follow the "Updating an earlier install" section of
   `paste/DESIGN.md` say, then install it only if they want it. Checked with
   real key presses on a Windows 11 machine, the update reproduced there.
   An earlier install is offered it as "Updating an earlier install" item 8
-  says.
+  says. The 2026-12-07 zips were replaced that day with ones that already
+  carried this mod; a copy whose `CHANGELOG.md` lists it under 2026-12-07
+  is one of those.
 - **Smaller fixes to the instructions.** Step 6 shows the theme value (a
   preset's name or a theme file's name without `.json`: `"theme":
   "vira-graphene"` for the example); the ground rules name the backup folder;
