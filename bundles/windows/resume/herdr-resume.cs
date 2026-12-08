@@ -292,6 +292,43 @@ static class HerdrResume
         Log(t, "mark " + agent + " " + session + " agent=" + agentId + " shell=" + topId);
     }
 
+    // Deletes the markers of terminals this core no longer has: a tab closed while its agent runs leaves one, with no shell left
+    // to delete it. Markers of other cores are left, since only this core can be asked.
+    static void Prune(string t)
+    {
+        string prefix = Path.GetFileName(FlagPath(""));
+        // The folder is read first: a terminal recorded after the list was taken would lose its marker.
+        string[] files = Directory.GetFiles(DataDir);
+        var there = new HashSet<string>();
+        var all = (Dictionary<string, object>)Json.Parse(Hc("ls", "--all", "--json"));
+        foreach (object o in (List<object>)all["terminals"]) there.Add(Json.Text(((Dictionary<string, object>)o)["address"]));
+        var failed = new List<string>();
+        foreach (string f in files)
+        {
+            string name = Path.GetFileName(f);
+            if (!name.StartsWith(prefix, StringComparison.Ordinal)) continue;
+            string addr = name.Substring(prefix.Length);
+            // A longer pipe name can start with this one; its markers carry a "-" after it.
+            if (!Alnum(addr) || there.Contains(addr)) continue;
+            try { File.Delete(f); }
+            catch (IOException e) { failed.Add(name + " (" + e.Message + ")"); }
+            catch (UnauthorizedAccessException e) { failed.Add(name + " (" + e.Message + ")"); }
+        }
+        if (failed.Count > 0)
+        {
+            string msg = "\ub0a8\uc740 \ub9c8\ucee4\ub97c \uc9c0\uc6b0\uc9c0 \ubabb\ud588\uc2b5\ub2c8\ub2e4: " + string.Join(", ", failed.ToArray());
+            Log(t, "prune: " + msg);
+            throw new Fail(msg);
+        }
+    }
+
+    static bool Alnum(string s)
+    {
+        if (s.Length == 0) return false;
+        foreach (char ch in s) if (!char.IsLetterOrDigit(ch)) return false;
+        return true;
+    }
+
     static void Clear(string t, string why)
     {
         var a = new List<string> { "label", t };
@@ -335,6 +372,7 @@ static class HerdrResume
         string session = Json.Text(hook["session_id"]);
         Record(t, "claude", session, Json.Text(hook["cwd"]), Ident(owner), Ident(top));
         ClearElsewhere(t, session);
+        Prune(t);
     }
 
     static void MarkOpencode(string session, string cwd, string pidText)
@@ -349,6 +387,7 @@ static class HerdrResume
         if (!DirectUnder(pid, top, chain)) return;
         Record(t, "opencode", session, cwd, Ident(pid), Ident(top));
         ClearElsewhere(t, session);
+        Prune(t);
     }
 }
 
