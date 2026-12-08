@@ -278,8 +278,7 @@ again. It covers the scenarios listed by label in its code:
   reopens nothing (p2).
 - A closed console does not clear the record (r0).
 - After a loss, the core starts again only once every killed process is gone
-  (l1, l2), the terminals come back as shells, not as finished records (l3),
-  and:
+  (l1, l2), and:
   - a running Claude reopens in its folder by session ID, printing one line
     first (r1, r2); opencode reopens with `opencode --session` (r19);
   - sessions the person quit, `hc run` children (whose record stays for the
@@ -295,9 +294,10 @@ again. It covers the scenarios listed by label in its code:
     (r9, r10);
   - the reopened agent records itself again (r18); force-ended it keeps its
     record past an empty Enter, quit it is cleared (y1, y2).
-- A second loss reopens running sessions and force-ended reopened ones but
-  not quit ones, does not retry a cleared record, records without a failure,
-  and passes the reopen arguments separately (s1-s6).
+- A second loss brings the terminals back as shells, not as finished records
+  (l3), reopens running sessions and force-ended reopened ones but not quit
+  ones, does not retry a cleared record, records without a failure, and
+  passes the reopen arguments separately (s1-s6).
 
 The macOS suite was checked against itself: each decision in `start`, `prompt` and
 `mark` was removed in turn, and the scenario covering it failed. The same was
@@ -316,13 +316,14 @@ scenario for `start`'s "not lost" guard was added; so did five decisions of
 - A shell opened before the feature was installed has no prompt hook, so an
   agent exited there keeps its record. Opening a new shell fixes it.
 - The keep-or-clear rule rests on how the agents exit: 0 when the person
-  quits them, not 0 when they are ended (a forced end leaves 1 on Windows).
-  Measure it again after a major update of either: in a terminal of an
-  isolated core, log `$LASTEXITCODE` from `prompt`, then quit the agent each
-  way (`/exit`, Ctrl+C, Ctrl+D, `Stop-Process -Id <pid>`, closing its
-  console), idle and while a tool runs. If a person's quit stops being 0,
-  quit conversations reopen after a reboot; if a forced end starts giving 0,
-  a shutdown clears every record again.
+  quits them, not 0 when they are ended (`taskkill /F` leaves 1, as in the
+  suite). Measure it again after a major update of either: in a terminal of
+  an isolated core, log `$LASTEXITCODE` from `prompt`, then end the agent
+  each way (`/exit`, Ctrl+C, Ctrl+D, `taskkill /F /PID <pid>`), idle and
+  while a tool runs. Closing the console ends the shell too, so no prompt
+  runs: check there that the record's labels stay (r0). If a person's quit
+  stops being 0, quit conversations reopen after a reboot; if a forced end
+  starts giving 0, a shutdown clears every record again.
 - In a command line that runs something after the agent (`claude; echo done`),
   the prompt sees the last command's code. Rare, and accepted.
 

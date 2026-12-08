@@ -113,9 +113,9 @@ instead of the steps below. `CHANGELOG.md` lists what changed, by date.
      confirm `herdr-app status` shows `"layout": "Herdr-Custom"` with no
      errors; only then delete old `mods\tabs-custom\` and
      `mods\new-menu-custom\`.
-8. **From a copy older than 2026-12-08** (no `paste-custom` mod folder in
-   the app home), the optional Ctrl+V image paste mod is new: offer it as
-   step 10 says, and install it only if the person chooses it.
+8. **From a copy older than 2026-12-08**, the optional Ctrl+V image paste
+   mod is new: offer it as step 10 says, and install it only if the person
+   chooses it.
 9. Shells started before the update run the old code until they restart. Ask
    the person to reopen those tabs or reboot once.
 10. Report what you changed and how you verified it, then do step 12, as at

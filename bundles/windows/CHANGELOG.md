@@ -25,8 +25,13 @@ Tell them, then follow the "Updating an earlier install" section of
   preset's name or a theme file's name without `.json`: `"theme":
   "vira-graphene"` for the example); the ground rules name the backup folder;
   steps 2 and 3 cover opencode; the notification step no longer points at a
-  list that does not exist; the auto-resume design lists the Windows suite's
-  own scenarios. Nothing to change in an existing install.
+  list that does not exist; step 7 says to use `CLAUDE_CONFIG_DIR`'s folder
+  in its commands and hook when that variable is set; update items say
+  "update item N" where they mean the update list; the auto-resume design
+  lists the Windows suite's own scenarios. An earlier install by a person
+  who used opencode in the TUI: if the `herdr` program is still there, run
+  `herdr integration status` and remove its `opencode` integration as step
+  3 says. Nothing else to change in an existing install.
 
 ## 2026-12-07
 

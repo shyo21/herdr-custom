@@ -109,8 +109,10 @@ instead of the steps below. `CHANGELOG.md` lists what changed, by date.
 
 1. **Install the app.** `brew install --cask herdr-app` (or the `.dmg` from
    https://herdr.dev/download/). Ask the person to open it; the app installs
-   herdr-core itself and links `hc` and `herdr-core` into `~/.local/bin`;
-   if that folder is not on your shell's PATH, call `~/.local/bin/hc`.
+   herdr-core itself and links `hc` and `herdr-core` into `~/.local/bin`.
+   If that folder is not on your shell's PATH, put it there
+   (`export PATH="$HOME/.local/bin:$PATH"`): the step 8 suite looks `hc` up
+   on PATH.
    Confirm with `herdr-app status` and `hc server status`. This setup
    needs Herdr 0.1.19 or newer; `herdr-app --version` shows it.
 
