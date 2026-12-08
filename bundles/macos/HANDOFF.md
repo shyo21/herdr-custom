@@ -71,7 +71,8 @@ instead of the steps below. `CHANGELOG.md` lists what changed, by date.
    sheet layout:
    - Make `sheet-tabs-custom` as step 10 (`tabbar/TABBAR.md`) says.
    - Replace `~/.config/herdr-app/layouts/Herdr-Custom.json` with a fresh
-     clone of 0.1.19's `main.json` (having backed up the old copy in step 2;
+     clone of 0.1.19's `main.json` (having backed up the old copy in update
+     item 2;
      add `"cloned_from": {"name": "main", "version": "0.1.19"}`), then apply
      `"toast": "toast-custom"` at the root, append the zero-size
      `notify-watch` block to `work`, and point block `"id": "tabs"` at
@@ -82,7 +83,7 @@ instead of the steps below. `CHANGELOG.md` lists what changed, by date.
      `mods/new-menu-custom/`.
 6. **From a copy older than 2026-12-07** (the installed mod's `main.js`
    runs `terminal-notifier`), move notifications to the Herdr Notifier app.
-   Do this before step 3 replaces `notify/toast-custom/main.js`, so banners
+   Do this before update item 3 replaces `notify/toast-custom/main.js`, so banners
    keep working in between:
    - Build the app and post the test banner as `notify/DESIGN.md` "Install"
      step 1 says; the person allows its notifications once (System Settings
@@ -94,7 +95,9 @@ instead of the steps below. `CHANGELOG.md` lists what changed, by date.
    - `terminal-notifier` is no longer needed for Herdr. Uninstall it
      (`brew uninstall terminal-notifier`) only if the person agrees and
      nothing else on the Mac calls it.
-7. Run the auto-resume suite before and after, as step 8 says.
+7. Run the auto-resume suite before and after, as step 8 says. After, pass
+   the shell file where this install put it: copies before 2026-12-08 gave
+   `~/.config/zsh/herdr-resume.zsh` only as an example.
 8. Shells started before the update keep the old shell code until they
    restart. Tell the person what `CHANGELOG.md` says happens in them, and
    that `exec zsh -l` in an idle tab, or one reboot, ends it.
@@ -106,7 +109,8 @@ instead of the steps below. `CHANGELOG.md` lists what changed, by date.
 
 1. **Install the app.** `brew install --cask herdr-app` (or the `.dmg` from
    https://herdr.dev/download/). Ask the person to open it; the app installs
-   herdr-core itself and links `hc` and `herdr-core` into `~/.local/bin`.
+   herdr-core itself and links `hc` and `herdr-core` into `~/.local/bin`;
+   if that folder is not on your shell's PATH, call `~/.local/bin/hc`.
    Confirm with `herdr-app status` and `hc server status`. This setup
    needs Herdr 0.1.19 or newer; `herdr-app --version` shows it.
 
@@ -240,7 +244,7 @@ instead of the steps below. `CHANGELOG.md` lists what changed, by date.
   has seen it.
 - The skill is in place, and a fresh Claude Code session asked to open a tab
   in some repository opens it, unnamed, in that repository's space without
-  moving the person's view (if the person kept the rule).
+  moving the person's view.
 - The auto-resume suite passes, the backfill recorded the running sessions,
   and one real reboot reopened them.
 - Notifications behave as `notify/DESIGN.md` describes, checked with the fake

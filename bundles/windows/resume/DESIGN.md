@@ -1,8 +1,8 @@
 # Auto-resume after a reboot: design
 
 When a reboot or logout takes the Herdr terminals away and the person opens
-the app again, the Claude Code conversations that were running in their
-terminals reopen by themselves. This describes the behaviour, the PowerShell
+the app again, the Claude Code and opencode conversations that were running
+in their terminals reopen by themselves. This describes the behaviour, the PowerShell
 build in this folder (`resume/`), which ran on a Windows 11 machine and is the
 one to install, and its wiring and test suite.
 
@@ -36,7 +36,7 @@ scenarios rest on the same behaviour and pass there.
 
 | Case | Result |
 |---|---|
-| Claude Code was running in a terminal the person opened | Reopened in its folder with `claude --resume <session id>`, waiting for input. One line `[재개] …` is printed first |
+| Claude Code or opencode was running in a terminal the person opened | Reopened in its folder with `claude --resume <session id>` or `opencode --session <session id>`, waiting for input. One line `[재개] …` is printed first |
 | The person had quit the agent (it exited with code 0) | Not reopened |
 | The agent ended another way (a signal, a crash) and nothing ran in that terminal afterwards | Reopened. A shutdown that kills the agent while its shell lives on lands here |
 | The same, but a command ran in that terminal afterwards, or the tab was closed | Not reopened |
@@ -55,7 +55,8 @@ Also decided:
 ## How it works
 
 `herdr-resume.ps1` makes every decision (following the same design as the
-macOS build in `bundles/macos/resume/` of the repository). The PowerShell
+macOS build, `bundles/macos/resume/` in
+https://github.com/shyo21/herdr-custom). The PowerShell
 profile (`profile.ps1`) and the Claude Code hook only call it.
 
 ### The record: terminal labels
@@ -254,39 +255,49 @@ own `CLAUDE_CONFIG_DIR` with stub `claude` and `opencode` so the person's
 core is never touched, and simulates a lost terminal by killing that core and starting it
 again. It covers the scenarios listed by label in its code:
 
-- Outside Herdr it does nothing.
-- A Claude session is recorded on its terminal; so is an `hc run` child.
-- If the Claude that ran the hook cannot be found, it fails with an error.
-- A claude started inside an agent does not overwrite the record, and the
-  reopen picks the main session.
-- After the person quits (code 0) the prompt clears the record, including
-  when the agent ran in a nested shell or in an app-opened tab.
-- An agent killed by a signal keeps its record through the prompt and an
-  empty Enter; the next command clears it. Killing the shell and the agent
-  together with SIGTERM keeps it too, and that session reopens after a loss.
-- In an app-opened tab killed by a signal the record stays, and the variable
-  carrying the code never reaches the agent.
-- A reopened agent killed by a signal keeps its record across an empty Enter;
-  one quit with code 0 is cleared and not reopened at the next loss.
+- Outside Herdr it does nothing (h1).
+- A Claude session is recorded on its terminal, with the agent kind and the
+  shell as `pid@start time` (a1-a3); so is an `hc run` child (c1) and a
+  session started in a nested shell (n0).
+- If the Claude that ran the hook cannot be found, it fails with an error that
+  says what was missing and leaves the record alone (i1-i3).
+- `prompt` called without an exit code fails and keeps the record (q1, q2).
+- After the person quits (code 0) the prompt clears the record (b1), also in a
+  nested shell (n1) and in an agent tab the app opened (f1, f2).
+- A force-ended agent keeps its record through the prompt and an empty Enter;
+  the next command clears it (x1-x3).
+- A claude started inside an agent does not overwrite the record (g1, g2).
 - When a conversation is recorded in a second terminal, the first one's
-  record is cleared if its agent is gone, kept if it is alive, and left alone
-  if it is from an earlier boot.
-- `prompt` without an exit code (an older shell) fails and keeps the record.
-- A suspended agent keeps its record when a command runs.
-- Opening a nested shell in a recorded terminal does not reopen anything.
-- After a loss, a running Claude reopens in its folder by session ID, and the
-  reopened agent records itself again.
-- Sessions exited earlier and `hc run` children are not reopened.
-- The same conversation in two terminals opens in one only.
-- A reopen that fails (conversation gone) leaves its error on screen, and the
-  cleared record is not retried.
-- A second loss reopens the running session again.
-- A backfilled session reopens too.
-- An opencode session is recorded and reopens with `opencode --session` in
-  its folder.
-- Running the profile again in a terminal that was not lost reopens nothing.
-- A loss starts the core again only once every killed process is gone, and
-  a loss that cannot start it stops the suite with a FATAL line.
+  record is cleared if its agent is gone (z1), kept if it is alive (z2), and
+  left alone in a lost terminal (z3).
+- An opencode session is recorded with its session ID (o1, o2).
+- The install's backfill records running claude sessions, names each
+  terminal it filled, and leaves recorded terminals alone (k1-k3).
+- A nested shell does not reopen from a record its top shell did not make
+  (p1), and running the profile again in a terminal that was not lost
+  reopens nothing (p2).
+- A closed console does not clear the record (r0).
+- After a loss, the core starts again only once every killed process is gone
+  (l1, l2), the terminals come back as shells, not as finished records (l3),
+  and:
+  - a running Claude reopens in its folder by session ID, printing one line
+    first (r1, r2); opencode reopens with `opencode --session` (r19);
+  - sessions the person quit, `hc run` children (whose record stays for the
+    parent), sessions quit in a nested shell or an app-opened tab, and
+    sessions after which a command ran are not reopened (r3-r5, r11, r13,
+    r14);
+  - a force-ended session with no command after it reopens (r15), and so does
+    a backfilled one (r17);
+  - the same conversation in two terminals opens in the later one only, with
+    a note in the other (r6-r8, r16), and the main session opens, not one
+    started inside an agent (r12, r12b);
+  - a reopen that fails leaves its error on screen and its record cleared
+    (r9, r10);
+  - the reopened agent records itself again (r18); force-ended it keeps its
+    record past an empty Enter, quit it is cleared (y1, y2).
+- A second loss reopens running sessions and force-ended reopened ones but
+  not quit ones, does not retry a cleared record, records without a failure,
+  and passes the reopen arguments separately (s1-s6).
 
 The macOS suite was checked against itself: each decision in `start`, `prompt` and
 `mark` was removed in turn, and the scenario covering it failed. The same was
@@ -305,12 +316,13 @@ scenario for `start`'s "not lost" guard was added; so did five decisions of
 - A shell opened before the feature was installed has no prompt hook, so an
   agent exited there keeps its record. Opening a new shell fixes it.
 - The keep-or-clear rule rests on how the agents exit: 0 when the person
-  quits them, 128 or more on a signal. Measure it again after a major update
-  of either: in a terminal of an isolated core, log `$?` from `precmd`, then
-  quit the agent each way (`/exit`, Ctrl+C, Ctrl+D, `kill -TERM`,
-  `kill -HUP`), idle and while a tool runs. If a person's quit stops being 0,
-  quit conversations reopen after a reboot; if a signal starts giving 0, a
-  shutdown clears every record again.
+  quits them, not 0 when they are ended (a forced end leaves 1 on Windows).
+  Measure it again after a major update of either: in a terminal of an
+  isolated core, log `$LASTEXITCODE` from `prompt`, then quit the agent each
+  way (`/exit`, Ctrl+C, Ctrl+D, `Stop-Process -Id <pid>`, closing its
+  console), idle and while a tool runs. If a person's quit stops being 0,
+  quit conversations reopen after a reboot; if a forced end starts giving 0,
+  a shutdown clears every record again.
 - In a command line that runs something after the agent (`claude; echo done`),
   the prompt sees the last command's code. Rare, and accepted.
 

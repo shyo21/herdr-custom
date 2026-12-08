@@ -1,13 +1,13 @@
 # Herdr app migration: agent brief
 
 You are setting up the Herdr desktop app on this Windows machine for the
-person you work with. They have been running Claude Code inside the herdr TUI
-and want to move to the app, with the setup in this folder. The folder comes
-from someone who made the same move on macOS. Its Windows code
-(`resume/`, `notify/toast-custom/`) and the tab bar ran on one
-Windows 11 machine and came back from there: install that code as it is,
-change only what this machine needs, and report what you changed. Each design
-lists what has not been verified on Windows yet; check those with the person.
+person you work with. They have been running coding agents (Claude Code,
+maybe opencode) inside the herdr TUI and want to move to the app, with the
+setup in this folder. The folder comes from someone who made the same move on
+macOS. Its Windows code (`resume/`, `notify/toast-custom/`, `paste/`) and the
+tab bar ran on Windows 11 machines: install that code as it is, change only
+what this machine needs, and report what you changed. Each design lists what
+has not been verified on Windows yet; check those with the person.
 The rest was built and tested on macOS: verify each step on this machine, and
 tell the person what you could not verify.
 
@@ -16,6 +16,11 @@ tell the person what you could not verify.
 - Ask the person before anything that is hard to undo: ending running TUI
   sessions, uninstalling the TUI or its integrations, deleting files or
   folders. Look at a target before deleting it.
+- Merge into existing files (`~/.claude/settings.json`, the PowerShell 7
+  profile, opencode's `cli.json`, the app's `settings.json` and `keys.json`);
+  never overwrite them. Keep a copy of each before the first edit, in one
+  dated folder outside `~/.claude/skills`, such as
+  `~/herdr-backup-<YYYY-MM-DD>/`.
 - Once the app is installed, read the manuals it prints, `hc --skill` and
   `herdr-app --skill`, and prefer them where this folder disagrees. The one
   exception is the skill's rule for spaces, tab names and the person's view
@@ -77,12 +82,13 @@ instead of the steps below. `CHANGELOG.md` lists what changed, by date.
      old build's own removal, while it is still installed; the new build
      does not know them, and Herdr owns `shared.json`, so leave the stale
      key there. Then install as steps 7 and 8 say, over the same places,
-     with step 2's backup kept. Ask the person which of the old builds'
+     with update item 2's backup kept. Ask the person which of the old builds'
      behaviours they changed by choice, re-apply only those, and report each
      as "changed by the user's choice". Run the suite and the notification
      checks as steps 7 and 8 say.
 6. **From a copy older than 2026-11-16**, finish the move to the new names
-   once step 5 has installed the notification build in `mods/toast-custom/`:
+   once update item 5 has installed the notification build in
+   `mods/toast-custom/`:
    - Write `layouts/Herdr-Custom.json` as a copy of the old layout file
      (`Herdr-Notification.json`) with both `system-toast` references changed
      to `toast-custom`. Switch with
@@ -98,7 +104,7 @@ instead of the steps below. `CHANGELOG.md` lists what changed, by date.
    sheet layout:
    - Make `sheet-tabs-custom` as step 9 (`tabbar/TABBAR.md`) says.
    - Replace `<app home>\layouts\Herdr-Custom.json` with a fresh clone of
-     0.1.19's `main.json` (having backed up the old copy in step 2; add
+     0.1.19's `main.json` (having backed up the old copy in update item 2; add
      `"cloned_from": {"name": "main", "version": "0.1.19"}`), then apply
      `"toast": "toast-custom"` at the root, append the zero-size
      `notify-watch` block to `work`, and point block `"id": "tabs"` at
@@ -107,9 +113,12 @@ instead of the steps below. `CHANGELOG.md` lists what changed, by date.
      confirm `herdr-app status` shows `"layout": "Herdr-Custom"` with no
      errors; only then delete old `mods\tabs-custom\` and
      `mods\new-menu-custom\`.
-8. Shells started before the update run the old code until they restart. Ask
+8. **From a copy older than 2026-12-08** (no `paste-custom` mod folder in
+   the app home), the optional Ctrl+V image paste mod is new: offer it as
+   step 10 says, and install it only if the person chooses it.
+9. Shells started before the update run the old code until they restart. Ask
    the person to reopen those tabs or reboot once.
-9. Report what you changed and how you verified it, then do step 12, as at
+10. Report what you changed and how you verified it, then do step 12, as at
    the end of a first install.
 
 ## Steps
@@ -130,15 +139,17 @@ instead of the steps below. `CHANGELOG.md` lists what changed, by date.
 2. **Move running work.** The app and the TUI do not share agents, and there
    is no session transfer. Conversations stay on disk: the person ends a TUI
    session, opens an app tab in the same folder, and runs
-   `claude --resume <session id>` (or picks it from `claude --resume`). Walk
+   `claude --resume <session id>` (or picks it from `claude --resume`;
+   `opencode --session <id>` for opencode). Walk
    them through it; do not end their sessions yourself. This conversation
    too: if it runs inside the TUI, ask the person to end it and resume it in
    an app tab, in this folder, before step 3 removes the TUI. Only in an app
    tab does auto-resume (step 7) bring it back after a reboot.
 
-3. **Clean up the TUI's Claude Code pieces.** Ask first.
-   - `herdr integration status`, then `herdr integration uninstall claude`.
-     Do this while the `herdr` binary still exists; afterwards the command is
+3. **Clean up the TUI.** Ask first.
+   - `herdr integration status`, then `herdr integration uninstall claude`
+     (and `opencode` if installed). Do this while the `herdr` binary still
+     exists; afterwards the command is
      gone. Check `~/.claude/settings.json` afterwards: no hook may point at a
      deleted script, or every session start reports a hook error.
    - If the TUI's `herdr` skill was installed with the skills CLI, remove
@@ -221,8 +232,10 @@ instead of the steps below. `CHANGELOG.md` lists what changed, by date.
    - Put `herdr-resume.cs`, `herdr-resume.ps1`, `profile.ps1` and
      `herdr-resume.test.ps1` from `resume/` in `~/.claude/herdr-resume/`, or
      under `$env:CLAUDE_CONFIG_DIR` instead of `~/.claude` when that variable
-     is set; the profile lines look there. Compile `herdr-resume.exe` there
-     with the `csc.exe` that ships with Windows, as "Install & wiring" shows.
+     is set; the profile lines look there. Then use that folder in place of
+     `~/.claude` in the commands below and in the hook. Compile
+     `herdr-resume.exe` there with the `csc.exe` that ships with Windows, as
+     "Install & wiring" shows.
    - If the person uses opencode 2.x, install `resume/opencode/herdr-resume/`
      as "Install & wiring" says.
    - Add the profile lines and `hooks.SessionStart` entry given in
@@ -257,11 +270,9 @@ instead of the steps below. `CHANGELOG.md` lists what changed, by date.
    in front, and clears what piled up when the person comes back. It writes
    the registry, so ask the person first. Its program is compiled with the
    `csc.exe` that ships with Windows; only the shortcut script needs
-   PowerShell 7, as step 7 does. Verify with `notify/fake-agent.ps1` while the person
-   watches the screen ("Verify" in that document); those cases have not been
-   watched on Windows since the build took its current name. Make the changes
-   that design lists under "Not in the Windows code yet", then work through
-   its "Not verified on Windows yet" list with the person.
+   PowerShell 7, as step 7 does. Verify with `notify/fake-agent.ps1` while the
+   person watches the screen ("Verify" in that document), then work through
+   its "Not verified on Windows yet" list with the person, if it names any.
 
 9. **Tab bar.** Follow `tabbar/TABBAR.md` to create `sheet-tabs-custom`
    with all three of its changes: numbers instead of session titles on
@@ -314,8 +325,8 @@ instead of the steps below. `CHANGELOG.md` lists what changed, by date.
   person.
 - The person was asked about the Ctrl+V image paste mod (step 10); if they
   chose it, its "Verify" checks passed with them.
-- The TUI's Claude Code integration is gone, and no hook in
-  `settings.json` points at a missing script.
+- The TUI's integrations are gone, and no hook in `settings.json` points
+  at a missing script.
 - The person was asked about sharing feedback via `FEEDBACK.md` (step 12); if
   they agreed, the sanitized issue was posted with their approval or handed
   over with manual posting instructions.

@@ -107,7 +107,7 @@ mod shows in the window.
 ## Verify
 
 Use a fake agent in a background tab of the current space, so the person's
-view does not change (`herdr-app status | jq -r .space` gives the space id):
+view does not change (`herdr-app status` gives the space id under `space`):
 
 ```sh
 hc run --bg --no-parent --no-notify --name notify-test --cwd "$PWD" \
@@ -115,8 +115,8 @@ hc run --bg --no-parent --no-notify --name notify-test --cwd "$PWD" \
 ```
 
 - With Herdr frontmost: when it finishes, Herdr's sound plays and nothing
-  appears (ask the person to watch). `jq '."toast-custom.posted"'
-  ~/.config/herdr-app/shared.json` stays empty.
+  appears (ask the person to watch). The `toast-custom.posted` value in
+  `~/.config/herdr-app/shared.json` stays empty.
 - With another app frontmost (ask the person to bring one forward; do not
   switch apps yourself): a banner appears and its group
   (`herdr-<terminal>`) shows up in that list and in

@@ -16,11 +16,7 @@ set -uo pipefail
 # SIGPIPE under load.
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-SCRIPT=${1:-}
-if [[ -z $SCRIPT ]]; then
-    SCRIPT="$HERE/herdr-resume.py"
-    [[ -f $SCRIPT ]] || SCRIPT="$HERE/executable_herdr-resume.py"
-fi
+SCRIPT=${1:-$HERE/herdr-resume.py}
 SCRIPT=$(cd "$(dirname "$SCRIPT")" && pwd)/$(basename "$SCRIPT")
 [[ -r $SCRIPT ]] || { echo "FATAL: 스크립트를 읽을 수 없습니다: $SCRIPT" >&2; exit 1; }
 # No other copy is tried: a run that names the installed file must test that file.

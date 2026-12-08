@@ -21,7 +21,12 @@ Tell them, then follow the "Updating an earlier install" section of
   example); the bundle notes Herdr 0.1.20, which it also runs on; the
   auto-resume design gives the shell file's place and its `.zshrc` line; the
   ground rules name the folder for backups; the notifier's `list` command,
-  which the checks use, is described.
+  which the checks use, is described; update items say "update item N"
+  where they mean the update list; the checks no longer need `jq`, which
+  macOS ships only from 15 on.
+- **The opencode plugin's id is now `herdr-custom.herdr-resume`**, as on
+  Windows (it was `my.herdr-resume`), and the shell file and plugin are
+  commented in English. Replacing `tui.js` is all an earlier install needs.
 
 ## 2026-12-07
 
