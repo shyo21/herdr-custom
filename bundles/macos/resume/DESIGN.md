@@ -93,7 +93,9 @@ terminal deletes its marker. Each time `mark` records an agent (and each time
 the backfill does), the script also deletes the markers of this core whose
 terminal `hc ls --all` no longer lists. A finished terminal is still listed
 and keeps its marker; markers of other cores are left, since only their own
-core can say which of their terminals exist.
+core can say which of their terminals exist. This runs after the rest of the
+record, so a marker that cannot be deleted does not stop it: `mark` then
+fails with a message naming the file.
 
 ### Shell start: reopen
 
@@ -254,7 +256,9 @@ shell see "Porting the shell side". The scenarios:
 - Opening a nested shell in a recorded terminal does not reopen anything.
 - A tab closed while its agent runs keeps its marker until the next agent is
   recorded in the same core, which deletes it; markers of terminals that
-  still exist (finished ones included) and of other cores stay.
+  still exist (finished ones included) and of other cores stay. A marker that
+  cannot be deleted leaves the record made and makes `mark` fail with a
+  message.
 - After a loss, a running Claude reopens in its folder by session ID, and the
   reopened agent records itself again.
 - Sessions exited earlier and `hc run` children are not reopened.
@@ -266,7 +270,9 @@ shell see "Porting the shell side". The scenarios:
 
 The suite was checked against itself: each decision in `start`, `prompt` and
 `mark` was removed in turn, and the scenario covering it failed. The same was
-done for each guard of the keep-or-clear rule. It was then
+done for each guard of the keep-or-clear rule, and for the marker clean-up:
+removing its call, moving it ahead of the rest of the record, dropping each
+of its three guards and hiding its failure each failed a scenario. It was then
 confirmed with real Claude Code sessions, and finally with one real reboot.
 
 ## Known limits

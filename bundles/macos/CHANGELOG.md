@@ -11,12 +11,12 @@ Tell them, then follow the "Updating an earlier install" section of
 - **Leftover marker files are deleted (fixed).** Closing a tab while its agent
   ran left that terminal's marker file in
   `~/.claude/herdr-resume/data/herdr-resume/`, one per such tab, since no
-  shell was left to delete it. Now each time an agent is recorded, the markers
-  of terminals Herdr no longer has are deleted, including those earlier copies
-  left. Replace the installed `herdr-resume.py`, and run the suite from this
-  folder as "Updating an earlier install" item 7 says. The 2026-12-08 zips
-  were replaced the same day with ones that carry this entry; a copy without
-  it is the earlier one.
+  shell was left to delete it. Now each time a Claude Code session starts or
+  opencode shows a conversation, the markers of terminals Herdr no longer has
+  are deleted, including those earlier copies left. Replace the installed
+  `herdr-resume.py`, and run the suite from this folder as "Updating an
+  earlier install" item 7 says. The 2026-12-08 zips were replaced the same day
+  with ones that carry this entry; a copy without it is the earlier one.
 - **The auto-resume suite tests what was installed.** It takes the shell file
   as an optional second argument, as it takes the script, and no longer
   falls back to another copy. Before installing, run it with no arguments on

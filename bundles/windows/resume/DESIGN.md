@@ -99,7 +99,9 @@ terminal deletes its marker. Each time `herdr-resume.exe mark` records an
 agent, it also deletes the markers of this core whose terminal
 `hc ls --all` no longer lists. A finished terminal is still listed and keeps
 its marker; markers of other cores are left, since only their own core can
-say which of their terminals exist.
+say which of their terminals exist. This runs after the rest of the record,
+so a marker that cannot be deleted does not stop it: `mark` then fails with
+a message naming the file, also written to `data\log.txt`.
 
 ### Shell start: reopen
 
@@ -286,7 +288,8 @@ again. It covers the scenarios listed by label in its code:
 - A tab closed while its agent runs keeps its marker (j1, j2) until the next
   agent is recorded in the same core, which deletes it (j3); markers of
   terminals that still exist, finished ones included, and of other cores
-  stay (j4-j7).
+  stay (j4-j7). A marker that cannot be deleted leaves the record made and
+  makes `mark` fail with a message (j8).
 - A closed console does not clear the record (r0).
 - After a loss, the core starts again only once every killed process is gone
   (l1, l2), and:
@@ -317,7 +320,10 @@ confirmed with real Claude Code sessions, and finally with one real reboot.
 The Windows suite was checked the same way on a Windows 11 Pro 26H2 machine:
 each of 16 guards was removed in turn and its scenario failed, once the
 scenario for `start`'s "not lost" guard was added; so did five decisions of
-`herdr-resume.cs` after `mark` moved there.
+`herdr-resume.cs` after `mark` moved there. The marker clean-up was checked
+the same way: removing its call, moving it ahead of the rest of the record,
+dropping each of its three guards and hiding its failure each failed a
+scenario.
 
 ## Known limits
 

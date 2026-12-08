@@ -10,12 +10,13 @@ Tell them, then follow the "Updating an earlier install" section of
 
 - **Leftover marker files are deleted (fixed).** Closing a tab while its agent
   ran left that terminal's marker file in `data\` beside `herdr-resume.ps1`,
-  one per such tab, since no shell was left to delete it. Now each time an
-  agent is recorded, the markers of terminals Herdr no longer has are deleted,
-  including those earlier copies left. Replace the installed `herdr-resume.cs`
-  and `herdr-resume.test.ps1` and compile `herdr-resume.exe` again as step 7
-  says. The 2026-12-08 zips were replaced the same day with ones that carry
-  this entry; a copy without it is the earlier one.
+  one per such tab, since no shell was left to delete it. Now each time a
+  Claude Code session starts or opencode shows a conversation, the markers of
+  terminals Herdr no longer has are deleted, including those earlier copies
+  left. Replace the installed `herdr-resume.cs` and `herdr-resume.test.ps1`
+  and compile `herdr-resume.exe` again as step 7 says. The 2026-12-08 zips
+  were replaced the same day with ones that carry this entry; a copy without
+  it is the earlier one.
 - **Ctrl+V image paste in Claude Code (new, optional).** Claude Code on
   Windows pastes a clipboard image with Alt+V; Herdr hands it Ctrl+V, which
   it ignores. `paste/paste-custom/`, a Herdr mod bound to Ctrl+V in the

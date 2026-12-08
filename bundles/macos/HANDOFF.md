@@ -263,8 +263,8 @@ instead of the steps below. `CHANGELOG.md` lists what changed, by date.
   Code cleans up and exits on the hangup, stopping its background tasks.
   Ctrl+C instead offers to keep background tasks running.
 - Closing a tab also skips the shell's clean-up step, so a few-byte marker
-  file stays in `~/.claude/herdr-resume/data/herdr-resume/`. A closed terminal
-  never reopens, so it does no harm.
+  file stays in `~/.claude/herdr-resume/data/herdr-resume/` until the next
+  agent starts in Herdr, which deletes it.
 - A macOS software-update restart logs out first and shuts down about a
   minute later. The shutdown kills the agents while their shells live on and
   show a prompt. The first version cleared every record then, and nothing

@@ -392,9 +392,11 @@ try {
     function FlagOf([string]$a) { Join-Path $R ("data\{0}-{1}" -f $sockName, $a) }
     function Exists([string]$f) { if (Test-Path -LiteralPath $f) { '있음' } else { '없음' } }
     Shell j1; $J1 = Addr j1
-    Claude j1 S-J1; $null = WaitFor 20 { LabelIs j1 session S-J1 }
+    # The stub logs its running line once mark has returned, so the marker and the clean-up are done by then.
+    Claude j1 S-J1; $null = WaitFor 20 { InLog 'running S-J1 ' }
     Check 'j1 기록한 터미널에는 마커가 있습니다' 있음 (Exists (FlagOf $J1))
-    T kill j1 | Out-Null; T rm j1 | Out-Null
+    T kill j1 | Out-Null
+    if (-not (WaitFor 10 { T rm j1 *> $null; $LASTEXITCODE -eq 0 })) { Write-Host 'FATAL: j1 을 지우지 못했습니다' }
     New-Item -ItemType Directory -Force (Join-Path $D 'w\jf') | Out-Null
     T run --bg --name jf --cwd (Join-Path $D 'w\jf') pwsh.exe -NoProfile -Command 'exit 0' | Out-Null; $JF = Addr jf
     Set-Content -LiteralPath (FlagOf $JF) -Value '0' -NoNewline
@@ -404,15 +406,29 @@ try {
     Set-Content -LiteralPath $other -Value '0' -NoNewline; Set-Content -LiteralPath $longer -Value '0' -NoNewline
     Check '  j2 닫은 탭의 마커는 다음 기록 전까지 남아 있습니다' 있음 (Exists (FlagOf $J1))
     Shell j2
-    Claude j2 S-J2; $null = WaitFor 20 { LabelIs j2 session S-J2 }
+    Claude j2 S-J2; $null = WaitFor 20 { InLog 'running S-J2 ' }
     Check '  j3 다음 에이전트를 기록할 때 닫은 탭의 마커가 지워집니다' 없음 (Exists (FlagOf $J1))
     Check '  j4 있는 터미널의 마커는 남습니다' 있음 (Exists (FlagOf $A))
     Check '  j5 끝난 터미널의 마커도 남습니다' 있음 (Exists (FlagOf $JF))
     Check '  j6 다른 코어의 마커는 남습니다' 있음 (Exists $other)
     Check '  j7 이 코어의 이름으로 시작하는 다른 코어의 마커도 남습니다' 있음 (Exists $longer)
+    # A marker that cannot be deleted: the record is still made, the same conversation's ended record in another terminal is
+    # still cleared, and the failure shows.
+    Shell jq
+    Claude jq S-J3; $null = WaitFor 20 { InLog 'running S-J3 ' }
+    KillStub S-J3
+    Start-Sleep -Seconds 2
+    $stuck = FlagOf 'zz9'; Set-Content -LiteralPath $stuck -Value '0' -NoNewline; (Get-Item -LiteralPath $stuck).IsReadOnly = $true
+    Shell j3
+    Claude j3 S-J3; $null = WaitFor 20 { InLog 'mark-failed S-J3' }
+    Check '  j8 지우지 못한 마커가 있으면 기록은 마치고 실패를 알립니다' 'S-J3::1:1' "$(Label j3 session):$(Label jq session):$(Count 'mark-failed S-J3'):$(DataCount '남은 마커를 지우지 못했습니다')"
+    (Get-Item -LiteralPath $stuck).IsReadOnly = $false; Remove-Item -LiteralPath $stuck
+    Keys j3 ctrl+c; $null = WaitFor 20 { LabelIs j3 session '' }
+    T kill j3 | Out-Null; $null = WaitFor 10 { T rm j3 *> $null; $LASTEXITCODE -eq 0 }
+    T kill jq | Out-Null; $null = WaitFor 10 { T rm jq *> $null; $LASTEXITCODE -eq 0 }
     Keys j2 ctrl+c; $null = WaitFor 20 { LabelIs j2 session '' }
     Remove-Item -LiteralPath $other, $longer, (FlagOf $JF) -ErrorAction SilentlyContinue
-    T kill j2 | Out-Null; T rm j2 | Out-Null; T rm jf | Out-Null
+    T kill j2 | Out-Null; $null = WaitFor 10 { T rm j2 *> $null; $LASTEXITCODE -eq 0 }; T rm jf | Out-Null
 
     # --- first loss: the console closes -------------------------------------------
 
@@ -473,7 +489,8 @@ try {
     Check 's2 실패해 지운 기록은 다시 시도하지 않습니다' 1 (Count '--resume gone-E')
     Check 's3 강제로 끝나 남은 다시 연 세션도 다시 엽니다' ok (OkIf (WaitFor 20 { (Count 'claude --resume S-W') -eq 2 }))
     Check 's4 사람이 끝낸 다시 연 세션은 다시 열지 않습니다' 1 (Count 'claude --resume S-K')
-    Check 's5 기록 중 실패(mark-failed)가 없습니다' 0 (Count 'mark-failed')
+    # j8 fails one mark on purpose.
+    Check 's5 기록 중 실패(mark-failed)가 없습니다' 0 ((Count 'mark-failed') - (Count 'mark-failed S-J3'))
     Check 's6 다시 열 때 인자가 하나로 붙지 않습니다' 0 (Count 'bad-args')
 } finally {
     Cleanup

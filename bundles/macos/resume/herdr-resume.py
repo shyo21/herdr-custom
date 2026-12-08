@@ -91,13 +91,13 @@ def record(t, agent, session, cwd, pid, top):
        f"{PREFIX}agent={agent}", f"{PREFIX}session={session}", f"{PREFIX}cwd={cwd}",
        f"{PREFIX}pid={pid}", f"{PREFIX}shell={boot()}:{top}", f"{PREFIX}at={int(time.time() * 1000)}")
     write_flag(t, pid)
-    prune()
     # A record kept in another terminal for this conversation would reopen it after a
     # reboot even once it is ended here. Records from an earlier boot are left to start().
     for item in json.loads(hc("ls", "--json", "--label", f"{PREFIX}session={session}"))["terminals"]:
         other = item["address"]
         if other != t and ended_this_boot(labels(get(other)), session):
             clear(other)
+    prune()
 
 
 def write_flag(t, pid):
@@ -111,13 +111,21 @@ def prune():
 
     A tab closed while its agent runs leaves its marker: no shell is left to delete it.
     Markers of other cores are left, since only this core can be asked."""
-    prefix = env("HC_TERMINAL_SOCKET").replace("/", "%") + "-"
+    prefix = flag("").name
+    # The folder is read first: a terminal recorded after the list was taken would lose its marker.
+    paths = list(flag("").parent.iterdir())
     there = {item["address"] for item in json.loads(hc("ls", "--all", "--json"))["terminals"]}
-    for path in (Path(env("CLAUDE_PLUGIN_DATA")) / "herdr-resume").iterdir():
+    failed = []
+    for path in paths:
         t = path.name[len(prefix):]
         # A longer socket path can start with this one; its markers carry a "-" after it.
         if path.name.startswith(prefix) and t.isalnum() and t not in there:
-            path.unlink(missing_ok=True)
+            try:
+                path.unlink(missing_ok=True)
+            except OSError as e:
+                failed.append(f"{path.name} ({e.strerror})")
+    if failed:
+        raise Fail("남은 마커를 지우지 못했습니다: " + ", ".join(failed))
 
 
 def clear(t):
