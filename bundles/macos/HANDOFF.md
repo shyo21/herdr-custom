@@ -16,7 +16,8 @@ person what you could not verify.
   deleting it.
 - Merge into existing files (`~/.claude/settings.json`, `~/.zshrc`,
   `~/.config/opencode/cli.json`, the app's `settings.json`); never overwrite
-  them. Keep a copy of each before the first edit.
+  them. Keep a copy of each before the first edit, in one dated folder
+  outside `~/.claude/skills`, such as `~/herdr-backup-<YYYY-MM-DD>/`.
 - Once the app is installed, read the manuals it prints, `hc --skill` and
   `herdr-app --skill`, and prefer them where this folder disagrees. The one
   exception is the skill's rule for spaces, tab names and the person's view

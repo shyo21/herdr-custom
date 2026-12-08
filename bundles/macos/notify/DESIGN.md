@@ -49,6 +49,8 @@ auto-resume, so nothing more is installed):
   silent banner; the same tag replaces the earlier one. The mod passes the
   notice's action as `<command> <args json>`.
 - `herdr-notifier remove <tag>...` removes those banners.
+- `herdr-notifier list` prints the ids of the banners still shown; the checks
+  below use it.
 - With no arguments, as macOS starts it for a click: it runs the banner's
   command as `Herdr do <command> <args json>` with the CLI inside Herdr's app
   bundle (found by its id, `dev.herdr.app`), then brings Herdr forward. Each

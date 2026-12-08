@@ -18,7 +18,10 @@ Tell them, then follow the "Updating an earlier install" section of
 - **Smaller fixes to the instructions.** The notification check asks the
   person to bring Herdr back to the front instead of running `open -a
   Herdr`; step 5 shows the theme value (`"theme": "vira-graphene"` for the
-  example); the bundle notes Herdr 0.1.20, which it also runs on.
+  example); the bundle notes Herdr 0.1.20, which it also runs on; the
+  auto-resume design gives the shell file's place and its `.zshrc` line; the
+  ground rules name the folder for backups; the notifier's `list` command,
+  which the checks use, is described.
 
 ## 2026-12-07
 
