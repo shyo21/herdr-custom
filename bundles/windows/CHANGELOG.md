@@ -8,6 +8,12 @@ Tell them, then follow the "Updating an earlier install" section of
 
 ## 2026-12-09
 
+- **Scrolling over the tab bar fixed; these zips replaced the first
+  2026-12-09 zips the same day.** Scrolling made the hidden-tab count at the
+  edge of the bar flicker, also with no tabs to scroll, and with more tabs
+  than fit the strip kept jumping back to the active tab. A copy whose
+  `CHANGELOG.md` lacks this line is the earlier one: run the installer from
+  this copy to replace it.
 - **`install.ps1` does the whole setup (new).** It installs or updates
   everything this folder holds: PowerShell 7 (with winget, when the person
   agrees), the app and font, the settings, the skill, auto-resume with its
