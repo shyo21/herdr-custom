@@ -69,13 +69,21 @@ export default class Tabs extends View {
 
   // Tabs at least partly scrolled out of view on each side, nearest first.
   hidden() {
-    const off = this.scroll.offset().x, view = this.scroll.viewport_size().width;
+    const view = this.scroll.viewport_size().width;
     const left = [], right = [];
     if (view <= 0) return { left, right };
-    let x = 0;
+    let total = 0;
     for (const { id } of this.shown) {
       const w = this.widths.get(id);
       if (w === undefined) return this.edges;
+      total += w;
+    }
+    // A scroll past either end springs back, also on a strip with nothing to scroll: count where
+    // it settles, or a count shows for a moment on every scroll.
+    const off = Math.min(Math.max(this.scroll.offset().x, 0), Math.max(total - view, 0));
+    let x = 0;
+    for (const { id } of this.shown) {
+      const w = this.widths.get(id);
       if (x < off - 1) left.unshift(id);
       else if (x + w > off + view + 1) right.push(id);
       x += w;
