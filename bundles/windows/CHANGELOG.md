@@ -6,7 +6,7 @@ earlier copy, the entries newer than their copy say what changed and why.
 Tell them, then follow the "Updating an earlier install" section of
 `HANDOFF.md`.
 
-## 2026-12-09
+## 2026-12-10
 
 - **Sub-sessions (new).** When you ask an agent for a session that belongs
   to the current one ("open it as a sub-session of this one", in any
@@ -23,8 +23,10 @@ Tell them, then follow the "Updating an earlier install" section of
   child with a tab (a `herdr.space` label) now reopens its own conversation
   like a tab you opened, also when its parent closed first; children
   without a tab stay their parent's, and the skill's reboot procedure covers
-  only those. A copy whose `CHANGELOG.md` lacks this line leaves every child
-  to its parent.
+  only those.
+
+## 2026-12-09
+
 - **Scrolling over the tab bar fixed; these zips replaced the first
   2026-12-09 zips the same day.** Scrolling made the hidden-tab count at the
   edge of the bar flicker, also with no tabs to scroll, and with more tabs
