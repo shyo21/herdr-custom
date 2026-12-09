@@ -85,7 +85,7 @@ def shell_kind(ctx):
     """The login shell, one this bundle has a build for: port() settles any other before a step runs."""
     name = shell_name(ctx)
     if name not in SHELLS:
-        raise Fail(f"no build for the login shell {name or 'unknown'}, and no port was settled for it")
+        raise Fail(f"no build for the login shell {name!r}, and no port was settled for it")
     return name
 
 
