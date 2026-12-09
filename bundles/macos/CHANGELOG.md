@@ -8,6 +8,23 @@ Tell them, then follow the "Updating an earlier install" section of
 
 ## 2026-12-09
 
+- **Sub-sessions (new).** When you ask an agent for a session that belongs
+  to the current one ("open it as a sub-session of this one", in any
+  language), the skill has it open an `hc run` child with its own tab,
+  placed after the parent's tab. It keeps running when the parent closes,
+  and the sidebar shows it under the parent while the parent runs. When
+  you ask for work in another session that split off from the current
+  work, the agent asks first; any other request still gets an independent
+  tab. The child is started the way the app starts agent tabs, so your
+  shell setup is loaded, and it sends nothing back to the parent unless you
+  ask for a report.
+- **Sub-sessions reopen after a reboot (changed).** Auto-resume left every
+  `hc run` child to its parent, so a child came back as an empty shell. A
+  child with a tab (a `herdr.space` label) now reopens its own conversation
+  like a tab you opened, also when its parent closed first; children
+  without a tab stay their parent's, and the skill's reboot procedure covers
+  only those. A copy whose `CHANGELOG.md` lacks this line leaves every child
+  to its parent.
 - **Scrolling over the tab bar fixed; these zips replaced the first
   2026-12-09 zips the same day.** Scrolling made the hidden-tab count at the
   edge of the bar flicker, also with no tabs to scroll, and with more tabs
