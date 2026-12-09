@@ -13,7 +13,7 @@ changes, and nothing else:
 |---|---|
 | Numbers | A tab shows its name: the one the person gave it, or its position ("1", "2", ...) when nobody named it. The list of hidden tabs shows the same |
 | No active-tab tooltip | Hovering the active tab does not show a redundant tooltip with its number or name |
-| No scroll switching | Scrolling over the tab bar does not switch tabs. A sideways swipe still moves the strip, and the hidden-tab counts follow it |
+| No scroll switching | Scrolling over the tab bar does not switch tabs. It moves the strip instead, which stays where it was scrolled, and the hidden-tab counts follow it |
 
 They are part of the setup, not choices. Everything else is Herdr 0.1.21's:
 when there are more tabs than fit, the bar shows how many are hidden on each
@@ -38,7 +38,9 @@ With the person, in a space with several tabs:
 - Unnamed tabs show numbers; a tab the person renamed shows that name.
 - Hovering the active tab shows no tooltip.
 - An agent opened from the `+` menu shows up as a numbered tab.
-- Scrolling over the tab bar leaves the tab where it is.
+- Scrolling over the tab bar, with more tabs than fit, moves the strip and
+  leaves the active tab as it is; the counts at the edges follow without
+  flickering.
 - With more tabs than fit, a count appears at the edge; clicking it lists
   the hidden tabs by number or name, and picking one shows it.
 

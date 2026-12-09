@@ -3,7 +3,7 @@
 // LICENSE-APACHE at the top of this bundle. Changes from it: unnamed tabs show
 // their position number, in the tab bar and in the hidden-tab list, instead of
 // an agent's session title; no tooltip on the active tab; scrolling over the tab
-// bar never switches tabs.
+// bar never switches tabs, and the strip stays where it was scrolled.
 import { View, div, svg, image, PathBuilder, Background } from "gpui-kit";
 import { Button, h_flex, v_flex, ScrollHandle } from "gpui-base";
 import { spaces, panes, checking, run, openOverlay, closeOverlay, props, theme, window, shared, setShared, layout, settings } from "herdr";
@@ -53,6 +53,7 @@ export default class Tabs extends View {
     this.shown = [];
     this.widths = new Map();
     this.edges = { left: [], right: [] };
+    this.counts = "0|0";
   }
 
   // The scroll position only settles after layout: look once things have moved.
@@ -327,7 +328,15 @@ export default class Tabs extends View {
       .when(hiddenLeft.length > 0, el => el.child(more("left", hiddenLeft)))
       .child(div().relative().flex_initial().min_w(0).h_full()
         .child(h_flex().id("tab-scroll").h_full().items_end().overflow_x_scroll().track_scroll(this.scroll)
-          .on_size_change((_size, cx) => { if (active >= 0) { this.scroll.scroll_to_item(active); cx.notify(); } this.measure(cx); })
+          .on_size_change((_size, cx) => {
+            // A hidden-tab count appearing, going or changing its number resizes the strip while the
+            // person scrolls it: jumping back to the active tab there changes the count again, and the
+            // two flicker.
+            const counts = `${hiddenLeft.length}|${hiddenRight.length}`;
+            if (counts === this.counts && active >= 0) { this.scroll.scroll_to_item(active); cx.notify(); }
+            this.counts = counts;
+            this.measure(cx);
+          })
           .children(shown.map(item)))
         .when(hiddenLeft.length > 0, el => el.child(fade("left")))
         .when(hiddenRight.length > 0, el => el.child(fade("right"))))
