@@ -175,8 +175,9 @@ function Invoke-Start([int]$Shell) {
     if (-not $rec.session) { Remove-Flag $t; return }
     if ([int]$info.pid -ne $Shell) { return }  # nested shell. Only the terminal's top shell reopens
     if (Test-Current $info $rec) { return }   # not lost. An ended agent is decided by the prompt and the next command
-    if ($info.parent) {
-        # An hc child is reopened by its parent from the labels. Keep the labels, drop only the marker so this shell's prompt stops asking.
+    if ($info.parent -and -not $info.labels.'herdr.space') {
+        # An hc child without a tab is reopened by its parent from the labels. Keep the labels, drop only the marker so this shell's prompt
+        # stops asking. A child with a tab (herdr.space) reopens itself, as its parent may be gone.
         Remove-Flag $t
         Write-Log $t "child of $($info.parent); left to its parent"
         return

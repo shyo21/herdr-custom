@@ -40,7 +40,8 @@ scenarios rest on the same behaviour and pass there.
 | The person had quit the agent (it exited with code 0) | Not reopened |
 | The agent ended another way (a signal, a crash) and nothing ran in that terminal afterwards | Reopened. A shutdown that kills the agent while its shell lives on lands here |
 | The same, but a command ran in that terminal afterwards, or the tab was closed | Not reopened |
-| A child started with `hc run` | Not reopened. Its labels stay, and its parent reopens it through the skill's procedure |
+| A child started with `hc run` without a tab (no `herdr.space` label) | Not reopened. Its labels stay, and its parent reopens it through the skill's procedure |
+| A child started with `hc run` with a tab (a `herdr.space` label, the skill's sub-session) | Reopened like a terminal the person opened, whether or not its parent is still open |
 | The same conversation is recorded in two terminals | Opened only in the terminal that recorded it last; the other prints one line saying where it opened. When a conversation is recorded, an ended agent's record of it in another terminal is cleared |
 | Reopening fails | The error stays on screen, the shell remains, and the record is cleared so it is not retried |
 | The app was quit and reopened with nothing lost | Nothing to do; the terminals kept running |
@@ -115,7 +116,9 @@ returned `{ Session, Cwd, Command }` object (`$argv = ...; & $cmd @argv`).
 3. The record belongs to this top program, so nothing was lost: leave it.
    Whether an agent that ended here is cleared is decided as in "After the
    agent ends: keep or clear".
-4. A child (the terminal has a `parent`): delete the marker and stop.
+4. A child without a tab (the terminal has a `parent` and no `herdr.space`
+   label): delete the marker and stop. A child with a tab goes on like any
+   terminal: its parent may be gone.
 5. Another terminal recorded the same session ID later (`resume.at`): clear
    this record and print one line saying where it opens.
 6. Before reopening, rewrite the record as this shell's (`resume.pid=0`,
@@ -272,7 +275,9 @@ again. It covers the scenarios listed by label in its code:
 - Outside Herdr it does nothing (h1).
 - A Claude session is recorded on its terminal, with the agent kind and the
   shell as `pid@start time` (a1-a3); so is an `hc run` child (c1) and a
-  session started in a nested shell (n0).
+  session started in a nested shell (n0). A child with a tab outlives a
+  parent that ends first (c2), and its record clears when the person quits
+  it (c3).
 - If the Claude that ran the hook cannot be found, it fails with an error that
   says what was missing and leaves the record alone (i1-i3).
 - `prompt` called without an exit code fails and keeps the record (q1, q2).
@@ -300,10 +305,12 @@ again. It covers the scenarios listed by label in its code:
   (l1, l2), and:
   - a running Claude reopens in its folder by session ID, printing one line
     first (r1, r2); opencode reopens with `opencode --session` (r19);
-  - sessions the person quit, `hc run` children (whose record stays for the
-    parent), sessions quit in a nested shell or an app-opened tab, and
-    sessions after which a command ran are not reopened (r3-r5, r11, r13,
-    r14);
+  - sessions the person quit, `hc run` children without a tab (whose record
+    stays for the parent), sessions quit in a nested shell or an app-opened
+    tab, and sessions after which a command ran are not reopened (r3-r5,
+    r11, r13, r14);
+  - a child with a tab reopens, also when its parent ended first, unless the
+    person had quit it (r4b-r4d);
   - a force-ended session with no command after it reopens (r15), and so does
     a backfilled one (r17);
   - the same conversation in two terminals opens in the later one only, with
