@@ -35,6 +35,8 @@ CONSENTS = {
     "old-pieces": "delete the mods and layout earlier copies left",
     "ported-shell": "the agent ported auto-resume's shell side to a login shell this bundle has no build for, "
                     "and the person agreed",
+    "no-resume": "install everything but auto-resume on a login shell this bundle has no build for, which "
+                 "cannot be ported",
 }
 
 
@@ -83,7 +85,7 @@ def main(argv):
             raise Stop(f"{record} holds a {type(kept).__name__}, not an object",
                        "show the person the file; it is this installer's own record and can be deleted")
         if "app" in only or "resume" in only:
-            ctx.port = app.port(ctx, kept)
+            app.other_shell(ctx, kept)
         cleanup.survey(ctx)
         for f in FEATURES:
             if f in only:
@@ -101,9 +103,15 @@ def main(argv):
         new.update(bundle=bundle_date(bundle), shell=ctx.env.get("SHELL"))
         if not ctx.port:
             new.pop("ported_shell", None)
+        if not ctx.no_resume:
+            new.pop("no_resume", None)
     if ctx.port and "ported-shell" in ctx.yes:
         new["ported_shell"] = {"name": ctx.port, **app.port_base(ctx)}
+        new.pop("no_resume", None)
         app.keep_port_base(ctx)
+    if ctx.no_resume and "no-resume" in ctx.yes:
+        new["no_resume"] = {"name": ctx.no_resume}
+        new.pop("ported_shell", None)
     if new != kept:
         STATE.mkdir(parents=True, exist_ok=True)
         record.write_text(json.dumps(new, indent=2) + "\n")

@@ -17,8 +17,9 @@ file packaged into the release zips lives directly under `bundles/`.
   stops on. Never write a doc step that has the agent edit, clone or write
   code, except where the recipient's machine leaves no other way: the one
   case is the shell side of auto-resume for a macOS login shell with no
-  build here (`resume/DESIGN.md` "Porting to another shell"). The installer is idempotent, stops with `STOP`/`NEXT` (exit 2) at
-  anything unexpected or hard to undo, takes the person's agreement as
+  build here (`resume/DESIGN.md` "Porting to another shell"). The
+  installer is idempotent, stops with `STOP`/`NEXT` (exit 2) at anything
+  unexpected or hard to undo, takes the person's agreement as
   `--yes`/`-Yes` keys, and backs up every file it replaces.
 - **Layout.**
   - `bundles/shared/`: files shared by both macOS and Windows bundles

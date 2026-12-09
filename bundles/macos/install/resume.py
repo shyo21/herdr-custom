@@ -33,6 +33,9 @@ def home_path(p):
 
 
 def resume(ctx):
+    if ctx.no_resume:
+        ctx.say(f"skipped: auto-resume, which the person agreed to go without on {ctx.no_resume}")
+        return
     script = RESUME / "herdr-resume.py"
     place(ctx, ctx.bundle / "resume" / "herdr-resume.py", script, "resume/herdr-resume.py", "resume-script")
     (RESUME / "data").mkdir(parents=True, exist_ok=True)

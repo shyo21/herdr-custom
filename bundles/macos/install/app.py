@@ -82,7 +82,8 @@ def shell_name(ctx):
 
 
 def shell_kind(ctx):
-    """The login shell, one this bundle has a build for: port() settles any other before a step runs."""
+    """The login shell, one this bundle has a build for: other_shell() settles any other before a step
+    runs."""
     name = shell_name(ctx)
     if name not in SHELLS:
         raise Fail(f"no build for the login shell {name!r}, and no port was settled for it")
@@ -107,23 +108,34 @@ def keep_port_base(ctx):
         copy_over(ctx.bundle / p, PORT_COPY / Path(p).name)
 
 
-def port(ctx, record):
-    """None for a login shell this bundle has a build for. For any other, the shell's name once its
-    port is in place and the person agreed to it (--yes ported-shell, kept in install.json);
-    otherwise a Stop, before any step changes anything. A kept agreement holds until the shell side
-    the port was made from changes."""
+def other_shell(ctx, record):
+    """Settles a login shell this bundle has no build for, before any step changes anything: sets
+    ctx.port once its port is in place and the person agreed to it (--yes ported-shell), or
+    ctx.no_resume once the person agreed to go without auto-resume (--yes no-resume); otherwise a
+    Stop. install.json keeps either agreement; a kept port holds until the shell side it was made
+    from changes."""
     name = shell_name(ctx)
     if not name:
         raise Stop("SHELL is not set", "run install.sh from a terminal of the person's login shell")
     if name in SHELLS:
-        return None
+        return
+    if {"ported-shell", "no-resume"} <= ctx.yes:
+        raise Stop("--yes ported-shell and --yes no-resume were both given",
+                   "run again with only the one the person agreed to")
+    if "no-resume" in ctx.yes or ("ported-shell" not in ctx.yes
+                                  and (record.get("no_resume") or {}).get("name") == name):
+        ctx.ok(f"the login shell {name} goes without auto-resume, as the person agreed")
+        ctx.no_resume = name
+        return
     kept = record.get("ported_shell") or {}
     if "ported-shell" not in ctx.yes:
         if kept.get("name") != name:
             raise Stop(f"the login shell is {name}, which this bundle has no build for",
-                       "tell the person; with their agreement, port the shell side of auto-resume as "
-                       "resume/DESIGN.md 'Porting to another shell' says, putting ~/.local/bin on "
-                       f"{name}'s PATH too, then run again with --yes ported-shell")
+                       "tell the person, then take one of two ways with their agreement, putting "
+                       f"~/.local/bin on {name}'s PATH in either: port the shell side of auto-resume as "
+                       "resume/DESIGN.md 'Porting to another shell' says and run again with "
+                       f"--yes ported-shell; or, where {name} cannot give the port the hooks that section "
+                       "needs, run again with --yes no-resume to install everything but auto-resume")
         now = port_base(ctx)
         if {"api": kept.get("api"), "files": kept.get("files")} != now:
             moved = [p for p in PORT_BASE if (kept.get("files") or {}).get(p) != now["files"][p]]
@@ -141,7 +153,7 @@ def port(ctx, record):
                    "finish the port as resume/DESIGN.md 'Porting to another shell' says, then run again "
                    "with --yes ported-shell")
     ctx.ok(f"the login shell {name} has a port ({module})")
-    return name
+    ctx.port = name
 
 
 def bash_login_file():
@@ -162,8 +174,9 @@ def rc_files(kind):
 
 def path(ctx):
     """hc on the PATH of a new Herdr terminal's shell, which reads the person's rc files."""
-    if ctx.port:
-        ctx.say(f"skipped: hc on {ctx.port}'s PATH is part of the port (not checked)")
+    if ctx.port or ctx.no_resume:
+        ctx.say(f"skipped: hc on {ctx.port or ctx.no_resume}'s PATH is the agent's, as the first stop said "
+                "(not checked)")
         return
     kind = shell_kind(ctx)
     sh = ctx.env.get("SHELL")

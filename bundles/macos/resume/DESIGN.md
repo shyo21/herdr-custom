@@ -227,8 +227,10 @@ code for that shell. Where they differ from zsh:
 ### Porting to another shell
 
 For a login shell other than zsh, bash and fish, `install.sh` stops before
-changing anything. With the person's agreement, port the shell side; nothing
-of it goes into a file `install.sh` installs, so updates leave it alone:
+changing anything. With the person's agreement, port the shell side, or go
+without auto-resume where the shell cannot carry it (the last paragraph of
+this section). Nothing of a port goes into a file `install.sh` installs, so
+updates leave it alone:
 
 1. **The shell file**, ported from the bash or fish build, kept where that
    shell keeps its configuration (for example
@@ -265,6 +267,15 @@ until one of those changes; then `install.sh` stops, and the port follows the
 change (compare `port-base/` with the new `resume/`) before the next
 `--yes ported-shell`. A change to `start`, `prompt` or `command` that a
 shell side has to follow bumps `SHELL_API`.
+
+Do not port a shell that cannot give the shell file every hook item 1 names.
+Without the pre-command hook, the record of an agent a signal ended is not
+cleared at the next command, so the next reboot reopens a conversation the
+person had moved on from. Tell the person auto-resume will not run in that
+shell, put `~/.local/bin` on its PATH as item 3 says, and with their
+agreement run `install.sh --yes no-resume`. It installs everything but
+auto-resume and keeps the choice in `install.json`, so later runs go on
+without asking.
 
 ## Tests
 

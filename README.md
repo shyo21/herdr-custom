@@ -32,7 +32,7 @@ The agent asks you to pick your color theme and, on Windows, whether to add Ctrl
 ## Requirements & Notes
 
 - **Herdr desktop app 0.1.21 or newer** (tested on 0.1.21 with `herdr-core` 0.1.23); the installer offers to update an older one.
-- **macOS**: Tested on Apple Silicon macOS with Homebrew (for the app and the font) and the Command Line Tools (`python3` 3.9 or later, `swiftc`). Auto-resume supports `zsh`, `bash` (3.2 and 5) and `fish` (4) as the login shell; for another login shell the installer stops, and with your agreement your agent ports the shell side of auto-resume to it while everything else installs as shipped. The installer was also run in an empty home folder.
+- **macOS**: Tested on Apple Silicon macOS with Homebrew (for the app and the font) and the Command Line Tools (`python3` 3.9 or later, `swiftc`). Auto-resume supports `zsh`, `bash` (3.2 and 5) and `fish` (4) as the login shell; for another login shell the installer stops, and with your agreement your agent ports the shell side of auto-resume to it while everything else installs as shipped. A shell that cannot carry auto-resume gets everything but auto-resume, again with your agreement. The installer was also run in an empty home folder.
 - **Windows**:
   - The installer starts on the built-in Windows PowerShell 5.1 and installs PowerShell 7 (`pwsh`, needed for the auto-resume shell hooks) with `winget` if you agree; the built-in .NET Framework `csc.exe` compiles the C# programs for the session record and notifications.
   - Assumes **native Windows mode**, not Herdr 0.1.19's WSL local mode (`Settings > Machines`), where local terminals, `hc`, and local mod `exec()` commands run inside Linux WSL, so the PowerShell auto-resume and WinRT notifications do not work there.
