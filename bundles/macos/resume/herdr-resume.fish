@@ -14,7 +14,6 @@ set -g _herdr_resume $HOME/.claude/herdr-resume/herdr-resume.py
 set -g _herdr_resume_data $HOME/.claude/herdr-resume/data
 # Must follow the same path rule as flag() in herdr-resume.py.
 set -g _herdr_resume_flag $_herdr_resume_data/herdr-resume/(string replace -a / % -- $HC_TERMINAL_SOCKET)-$HC_TERMINAL_ID
-set -g _herdr_resume_first 1
 # An agent tab's code, carried across exec by the handler at the end of this file. exec keeps the
 # pid; a fish started under the agent has another one and drops it.
 if set -q HERDR_RESUME_FISH_EXIT
@@ -36,9 +35,7 @@ end
 
 # Whether an ended agent's record is cleared depends on its exit code: 0 when the person quits it,
 # 128 or more when a signal kills it during a shutdown. An agent the start step reopened, or an agent
-# tab's agent, leaves its code in _herdr_resume_exit until the next command. A record found ended at
-# a shell's first prompt with no code kept (an agent tab whose shell predates this file) is passed
-# on as unknown (-), which keeps it until the next command.
+# tab's agent, leaves its code in _herdr_resume_exit until the next command.
 function _herdr_resume_ended
     test -e $_herdr_resume_flag; or return 1
     set -l pid (cat $_herdr_resume_flag)
@@ -48,14 +45,8 @@ function _herdr_resume_ended
 end
 function _herdr_resume_prompt --on-event fish_prompt
     set -l code $status
-    set -l first $_herdr_resume_first
-    set -e _herdr_resume_first
     _herdr_resume_ended; or return 0
-    if set -q _herdr_resume_exit
-        set code $_herdr_resume_exit
-    else if test -n "$first"
-        set code -
-    end
+    set -q _herdr_resume_exit; and set code $_herdr_resume_exit
     env CLAUDE_PLUGIN_DATA=$_herdr_resume_data python3 $_herdr_resume prompt $code
 end
 function _herdr_resume_command --on-event fish_preexec
