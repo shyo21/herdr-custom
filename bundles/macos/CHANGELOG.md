@@ -24,6 +24,20 @@ Tell them, then follow the "Updating an earlier install" section of
   like a tab you opened, also when its parent closed first; children
   without a tab stay their parent's, and the skill's reboot procedure covers
   only those.
+- **A login shell other than zsh, bash or fish (fixed).** `install.sh`
+  stopped at the app step, and stopped there again when run the way its
+  `NEXT:` said; that run also left out auto-resume's script, Claude Code
+  hook and opencode plugin. It now stops once, before changing anything,
+  and offers two ways, each with the person's agreement. The agent ports
+  the shell side of auto-resume (`resume/DESIGN.md` "Porting to another
+  shell") and runs again with `--yes ported-shell`, which installs
+  everything else, the shell-independent part of auto-resume included. For
+  a shell that cannot carry auto-resume, `--yes no-resume` installs
+  everything but auto-resume. In both, the agent puts `~/.local/bin` on
+  that shell's PATH. The choice is kept in
+  `~/.local/state/herdr-custom/install.json`; a port is asked about again
+  only when what it was made from changes (the bash or fish build, or
+  `SHELL_API` in `herdr-resume.py`).
 
 ## 2026-12-09
 
