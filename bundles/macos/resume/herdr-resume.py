@@ -10,9 +10,8 @@ shell's prompt hook can skip hc while the agent is still running.
   start <shell pid> [zsh|bash|fish]          the terminal's top shell at startup: prints
                                              code for that shell (zsh when omitted) that
                                              reopens the session, or nothing
-  prompt <exit code|->                       a prompt in any shell of the terminal after the
-                                             agent ended: drops the record on code 0; -
-                                             (a code fish lost to exec) keeps it
+  prompt <exit code>                         a prompt in any shell of the terminal after the
+                                             agent ended: drops the record on code 0
   command                                    a command about to run in any shell of the
                                              terminal: drops the record once its agent is gone
   backfill                                   records the agents already running (once, at install)
@@ -293,7 +292,7 @@ def prompt(code):
     pid = int(rec["pid"])
     if pid == 0:
         clear(t)  # a reopen whose agent never recorded itself; the next boot does not retry it
-    elif not alive(pid) and code == 0:  # None, a code fish lost, keeps it
+    elif not alive(pid) and code == 0:
         clear(t)
 
 
@@ -334,12 +333,9 @@ def main(argv):
             raise Fail(f"모르는 셸입니다: {kind}")
         start(int(argv[1]), kind)
     elif len(argv) == 2 and argv[0] == "prompt":
-        if argv[1] == "-":
-            prompt(None)
-        elif argv[1].isdigit():
-            prompt(int(argv[1]))
-        else:
+        if not argv[1].isdigit():
             raise Fail(f"종료 코드가 숫자가 아닙니다: {argv[1]}")
+        prompt(int(argv[1]))
     elif argv == ["command"]:
         command()
     elif argv == ["backfill"]:

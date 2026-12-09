@@ -219,9 +219,7 @@ code for that shell. Where they differ from zsh:
   handler, registered at the end of the file and only in a `-c` shell, puts
   `<pid> <code>` in the exported `HERDR_RESUME_FISH_EXIT`; the shell `exec`
   starts keeps the pid and takes the code, and a fish started under the agent
-  has another pid and drops it. A record found ended at a shell's first
-  prompt with no code kept (an agent tab whose shell predates the file) is
-  passed on as unknown (`prompt -`), which keeps it until the next command.
+  has another pid and drops it.
 
 ### Porting to another shell
 
