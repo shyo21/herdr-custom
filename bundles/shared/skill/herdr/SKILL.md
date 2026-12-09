@@ -70,54 +70,69 @@ belongs to this one, in any wording or language ("open it as a
 sub-session", "make it a child of this session"). When they ask for the
 work in another session without saying so, and that work split off from
 what this session is doing, ask once whether it should be a sub-session and
-do what they answer. Anything else, and a no, gets an independent tab as in "Which
-space a tab goes in". Never make one unasked. Helpers you start for your own
-work (`hc run --bg` reviewers and the like) are not sub-sessions.
+do what they answer. Anything else, and a no, gets an independent tab as in
+"Which space a tab goes in". Never make one unasked. Helpers you start for
+your own work (`hc run --bg` reviewers and the like) are not sub-sessions.
 
 **Where.** The space of the repository the work starts in, found as in
 "Which space a tab goes in". With no such space, make it with
 `space.new --name <repo> --focus false --folder <folder>` and no program;
 once the sub-session's tab is there, close that space's first tab, the
-plain shell `space.new` opened, with `tab.close --id <its tab id>`. Your
-own space is the `herdr.space` label of your terminal
-(`hc get $HC_TERMINAL_ID --json`). Without that label you are not in a tab
-of the window: stop and tell the person.
+plain shell `space.new` opened, with `tab.close --id <its tab id>`.
 
-**Open it** with hc, in the shape the app gives its agent tabs, so the
-person's shell setup (accounts, tool paths) is loaded and the tab stays as a
-shell when the agent quits. No `--name`. `--no-notify` keeps its stops and
-exit out of your input.
+**Open it** with the block below, run whole, with `<space id>`, `<folder>`
+and the task filled in. It first checks that you are in a tab of the window
+(your terminal carries a `herdr.space` label) and stops otherwise: then tell
+the person, and open nothing. The task goes in through a quoted here-document
+or here-string, written as is, so no quote, `$` or backtick in it is read by
+your shell. The child starts in the shape the app gives its agent tabs, so
+the person's shell setup (accounts, tool paths) is loaded and the tab stays
+as a shell when the agent quits. No `--name`; `--no-notify` keeps its stops
+and exit out of your input.
 
 ```sh
-# zsh or bash ($SHELL is the person's login shell)
-hc run --bg --keep --outlive-parent --no-notify --label herdr.space=<space id> --cwd <folder> \
-  -- "$SHELL" -lic '"$@"; exec "$0" -li' "$SHELL" claude "<task>"
-# fish
-hc run --bg --keep --outlive-parent --no-notify --label herdr.space=<space id> --cwd <folder> \
-  -- "$SHELL" -lic 'command $argv[2..]; exec $argv[1] -li' "$SHELL" claude "<task>"
+[ -n "${HC_TERMINAL_ID:-}" ] && hc get "$HC_TERMINAL_ID" --json | jq -e '.labels["herdr.space"]' > /dev/null \
+  || { echo "STOP: this session is not in a Herdr tab"; exit 1; }
+IFS= read -r -d '' task << 'TASK_END' || true
+<task>
+TASK_END
+task=${task%$'\n'}
+case $(basename "$SHELL") in
+  fish) shape='command $argv[2..]; exec $argv[1] -li' ;;
+  *) shape='"$@"; exec "$0" -li' ;;
+esac
+hc run --bg --keep --outlive-parent --no-notify --parent "$HC_TERMINAL_ID" \
+  --label herdr.space=<space id> --cwd <folder> -- "$SHELL" -lic "$shape" "$SHELL" claude "$task"
 ```
 
 ```powershell
-# Windows: the task goes in as an encoded command, so command-line quoting cannot break it
-$cmd = "& 'claude' '" + $task.Replace("'", "''") + "'"
-$enc = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($cmd))
-hc run --bg --keep --outlive-parent --no-notify --label herdr.space=<space id> --cwd <folder> -- pwsh.exe -NoExit -EncodedCommand $enc
+if (-not $env:HC_TERMINAL_ID -or -not (hc get $env:HC_TERMINAL_ID --json | ConvertFrom-Json).labels.'herdr.space') {
+    throw 'STOP: this session is not in a Herdr tab'
+}
+$task = @'
+<task>
+'@
+$quoted = [Management.Automation.Language.CodeGeneration]::EscapeSingleQuotedStringContent($task)
+$enc = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes("& 'claude' '$quoted'"))
+hc run --bg --keep --outlive-parent --no-notify --parent $env:HC_TERMINAL_ID `
+    --label herdr.space=<space id> --cwd <folder> -- pwsh.exe -NoExit -EncodedCommand $enc
 ```
 
-`claude "<task>"` starts Claude Code with the task as its first message.
+`claude "$task"` starts Claude Code with the task as its first message.
 Another agent takes the same place with its own way of taking a first
 message (its `--help` says how).
 
 **Place its tab.** Herdr gives the terminal a tab a moment after `hc run`
 returns: read `herdr-app ls` until the address `hc run` printed shows in a
 tab, for up to 10 seconds, and stop and tell the person if it does not. In
-your own space, move it behind you and your earlier sub-sessions:
+your own space (your terminal's `herdr.space` label), move it behind you and
+your earlier sub-sessions:
 `herdr-app do tab.move --id <its tab id> --index <n>`, where `n` is one more
 than the highest position (counting from 1 in `herdr-app ls` order) among
 your own tab and the tabs in that space holding your other children (the
 entries of `hc ls --json`'s `terminals` list whose `parent` is your
-address). In another space it stays last. Then tell the person the space and the tab's number, read from
-`herdr-app ls` after the move.
+address). In another space it stays last. Then tell the person the space
+and the tab's number, read from `herdr-app ls` after the move.
 
 **Reports.** It sends you nothing. Only when the person asked for its result
 to come back to you, end the task with "Report with
@@ -131,19 +146,21 @@ to an independent tab.
 When the person opens the app after a reboot, the terminals they started reopen
 their own Claude Code and opencode sessions, idle, and so do children with a
 tab (a `herdr.space` label, such as sub-sessions), whether or not their
-parent is still open: leave those alone. Other children started with
-`hc run` do not reopen. A child without keep comes back as a finished record. A
-child with keep comes back as a plain shell. Each session leaves `resume.agent`,
+parent is still open. A finished one is a tab the person closed. Leave every
+child with a tab alone. Other children started with `hc run` do not reopen.
+A child without keep comes back as a finished record. A child with keep
+comes back as a plain shell. Each session leaves `resume.agent`,
 `resume.session` and `resume.cwd` labels on its terminal, and they stay on a
 finished record.
 
 When asked to pick your children back up:
 
-1. `hc ls --all --json`, keeping the terminals whose `parent` is
-   `$HC_TERMINAL_ID`, except live ones with a `herdr.space` label: those
-   reopened themselves.
-2. `hc get <t> --json` for each. A child with no `resume.session` never recorded
-   a session: say so, and do not pick one out of transcripts by guesswork.
+1. `hc ls --all --json`, keeping the entries of its `terminals` list whose
+   `parent` is `$HC_TERMINAL_ID`.
+2. `hc get <t> --json` for each. Drop every one with a `herdr.space` label:
+   it reopened itself, or the person closed it. A child with no
+   `resume.session` never recorded a session: say so, and do not pick one
+   out of transcripts by guesswork.
 3. Reopen each one with the command its `resume.agent` names, run in
    `resume.cwd`:
 
@@ -155,8 +172,7 @@ When asked to pick your children back up:
    A finished child: `hc run --bg --name <its name> --cwd <resume.cwd> …` with
    that command. Carry over what it was started with: the flags in its `argv`
    (a `--model`, say), `--keep` when its `keep` was true, `--outlive-parent`
-   when its `die_with_parent` was false, and its `herdr.space` label so it
-   shows where it was. A child that came back as a shell: type the `cd` and
+   when its `die_with_parent` was false. A child that came back as a shell: type the `cd` and
    the command into it with `env -u HC_TERMINAL_ID hc send <t> "…"` (or in
    PowerShell, `& { $k = $env:HC_TERMINAL_ID; $env:HC_TERMINAL_ID = $null; try { hc send <t> "…" } finally { $env:HC_TERMINAL_ID = $k } }`),
    then read its screen. Sent from your own terminal, `hc send` can wrap the
