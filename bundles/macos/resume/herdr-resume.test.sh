@@ -312,6 +312,19 @@ T label w1 resume.agent= resume.session= resume.cwd= resume.pid= resume.shell= r
 shell c --parent a
 send c "STUB_SID=S-C claude"
 check "c1 hc 자식 세션도 기록됩니다" ok "$(wait_for 15 label_is c session S-C && echo ok)"
+# Children with a tab (a herdr.space label): one beside its live parent, one whose parent
+# ended first, and one whose agent the person quit.
+shell ct --parent a --label herdr.space=SPX
+send ct "STUB_SID=S-H1 claude"; wait_for 15 label_is ct session S-H1
+shell po
+shell co --parent po --outlive-parent --label herdr.space=SPX
+send co "STUB_SID=S-H2 claude"; wait_for 15 label_is co session S-H2
+T kill po > /dev/null; wait_for 10 removed po || echo "FATAL: po 를 지우지 못했습니다" >&2
+check "c2 부모가 먼저 끝나도 탭 자식은 남습니다" live "$(T get co --json | python3 -c 'import json,sys; print(json.load(sys.stdin)["state"])')"
+shell cq --parent a --label herdr.space=SPX
+send cq "STUB_SID=S-H3 claude"; wait_for 15 label_is cq session S-H3
+T keys cq ctrl+c > /dev/null
+check "c3 사람이 끝낸 탭 자식의 기록은 지워집니다" ok "$(wait_for 15 label_is cq session '' && echo ok)"
 
 shell d1; shell d2
 send d1 "STUB_SID=S-D claude"; wait_for 15 label_is d1 session S-D
@@ -431,7 +444,7 @@ T kill j2 > /dev/null; wait_for 10 removed j2; removed jf
 
 # A terminal that reopens an agent writes rc-done only after that agent ends, so
 # each check waits on its own signal: the stub's log line, or a fresh rc-done.
-for t in a b c d1 d2 e f g n m o k x y q1 q2 w2 fz; do eval "OLD_$t=\$(top $t)"; done
+for t in a b c ct co cq d1 d2 e f g n m o k x y q1 q2 w2 fz; do eval "OLD_$t=\$(top $t)"; done
 old() { eval "echo \$OLD_$1"; }
 lose
 fresh() { wait_for 20 rc_again "$(addr "$1")" "$(old "$1")"; }
@@ -442,6 +455,10 @@ check "  r2 다시 열기 직전에 한 줄을 찍습니다" 나옴 "$(has "$(sc
 check "r3 정상 종료했던 세션은 다시 열지 않습니다" 0 "$(count "--resume S-B")"
 check "r4 hc 자식은 다시 열지 않습니다" 0 "$(count "--resume S-C")"
 check "  r5 자식의 기록은 남아 부모가 읽을 수 있습니다" S-C "$(label c session)"
+check "r4b 탭이 있는 hc 자식은 스스로 다시 엽니다" ok "$(wait_for 15 in_log "claude --resume S-H1 | $D/w/ct" && echo ok)"
+check "r4c 부모가 먼저 끝난 탭 자식도 다시 엽니다" ok "$(wait_for 15 in_log "claude --resume S-H2 | $D/w/co" && echo ok)"
+fresh cq
+check "r4d 사람이 끝낸 탭 자식은 다시 열지 않습니다" 0 "$(count "--resume S-H3")"
 check "r6 같은 대화가 두 곳에 있으면 한 곳에서만 엽니다" 1 "$(count "--resume S-D")"
 check "  r7 나중에 기록된 터미널에서 엽니다" 1 "$(count "claude --resume S-D | $D/w/d2")"
 check "  r8 다른 쪽에는 안내 한 줄을 찍습니다" 나옴 "$(has "$(screen d1)" "[재개 안 함] 같은 대화를 $D2 에서 엽니다")"
