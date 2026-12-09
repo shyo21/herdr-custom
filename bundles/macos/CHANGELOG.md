@@ -14,6 +14,14 @@ Tell them, then follow the "Updating an earlier install" section of
   than fit the strip kept jumping back to the active tab. A copy whose
   `CHANGELOG.md` lacks this line is the earlier one: run the installer from
   this copy to replace it.
+- **A link where a file goes is replaced (fixed the same day).** Where a file
+  this bundle installs was a link to another file, the installer stopped to
+  ask, and stopped again on every run after the person agreed. With
+  `--yes <key>` it now replaces the link with the file, keeping a copy in the
+  backup, and leaves the file the link pointed to alone. A layout link was
+  left in place when the layout matched, and written through when only its
+  formatting differed; it now stops and is replaced the same way. A copy
+  whose `CHANGELOG.md` lacks this line has the fault.
 - **`install.sh` does the whole setup (new).** It installs or updates
   everything this folder holds: the app and font, the settings, the skill,
   auto-resume with its suite and backfill, the notifier and its mod, the tab

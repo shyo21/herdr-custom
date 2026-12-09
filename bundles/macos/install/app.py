@@ -4,7 +4,7 @@ import shutil
 import time
 from pathlib import Path
 
-from common import (APP_HOME, HOME, MIN_HERDR, Fail, Stop, append_block, consent_stop, herdr_app,
+from common import (APP_HOME, HOME, MIN_HERDR, Fail, Stop, append_block, consent_stop, copy_over, herdr_app,
                     read_json, version_tuple, write_json)
 
 PRESETS = {"graphite", "ink", "moss", "paper"}
@@ -181,6 +181,5 @@ def copy_theme(ctx, src, themes):
     if dest.exists() and dest.read_bytes() == src.read_bytes():
         return
     ctx.save(dest)
-    themes.mkdir(parents=True, exist_ok=True)
-    shutil.copyfile(src, dest)
+    copy_over(src, dest)
     ctx.changed(f"installed theme {dest}")

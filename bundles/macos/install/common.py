@@ -134,6 +134,16 @@ def known(ctx):
     return ctx._known
 
 
+def copy_over(src, dest):
+    """Copies src to dest. A link at dest is replaced by the file: copying onto it would write
+    into the file it points to and leave the link."""
+    dest = Path(dest)
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    if dest.is_symlink():
+        dest.unlink()
+    shutil.copyfile(src, dest)
+
+
 def place(ctx, src, dest, key, consent):
     """Installs a shipped file. An installed copy that is an earlier shipped version of the same file
     (known-files.json, under key) is replaced; any other content is someone's edit, and is replaced
@@ -146,15 +156,14 @@ def place(ctx, src, dest, key, consent):
         ctx.ok(f"{dest} is current")
         return False
     if dest.exists() or dest.is_symlink():
-        if dest.is_symlink():
+        if dest.is_symlink() and consent not in ctx.yes:
             consent_stop(consent, f"{dest} is a link to {os.readlink(dest)}, not this bundle's file")
         if sha256(dest) not in known(ctx).get(key, []) and not same_clone(src, dest) and consent not in ctx.yes:
             consent_stop(consent,
                          f"{dest} differs from every version this bundle shipped: someone edited it. "
                          f"Compare it with {src} and carry the edit over if it is still wanted")
         ctx.save(dest)
-    dest.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copyfile(src, dest)
+    copy_over(src, dest)
     ctx.changed(f"installed {dest}")
     return True
 
