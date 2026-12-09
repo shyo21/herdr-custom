@@ -115,8 +115,8 @@ your own space, move it behind you and your earlier sub-sessions:
 `herdr-app do tab.move --id <its tab id> --index <n>`, where `n` is one more
 than the highest position (counting from 1 in `herdr-app ls` order) among
 your own tab and the tabs in that space holding your other children (the
-addresses whose `parent` is yours in `hc ls --json`). In another space it
-stays last. Then tell the person the space and the tab's number, read from
+entries of `hc ls --json`'s `terminals` list whose `parent` is your
+address). In another space it stays last. Then tell the person the space and the tab's number, read from
 `herdr-app ls` after the move.
 
 **Reports.** It sends you nothing. Only when the person asked for its result
