@@ -25,7 +25,9 @@ def same_layout(a, b):
 
 def layout(ctx, src):
     dest = APP_HOME / "layouts" / "Herdr-Custom.json"
-    if dest.exists():
+    # A link goes through place(), which replaces it only with consent: comparing what it points to
+    # would leave the link, or write the shipped layout into the file it points to.
+    if dest.exists() and not dest.is_symlink():
         if same_layout(read_json(dest), read_json(src)):
             if dest.read_bytes() != src.read_bytes():
                 ctx.save(dest)
