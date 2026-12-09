@@ -132,9 +132,8 @@ function Resolve-Theme([string]$Choice) {
 
 function Copy-Theme([string]$Src, [string]$Themes) {
     $dest = Join-Path $Themes (Split-Path $Src -Leaf)
-    if ((Test-Path -LiteralPath $dest) -and (Get-Sha256 $dest) -eq (Get-Sha256 $Src)) { return }
+    if ((Test-Path -LiteralPath $dest) -and -not (Test-Link $dest) -and (Get-Sha256 $dest) -eq (Get-Sha256 $Src)) { return }
     Save-Backup $dest
-    New-Item -ItemType Directory -Force -Path $Themes | Out-Null
-    Copy-Item -LiteralPath $Src -Destination $dest -Force
+    Copy-Over $Src $dest
     Changed "installed theme $dest"
 }

@@ -76,11 +76,27 @@ function Get-Known {
     return $script:Known
 }
 
+function Test-Link([string]$Path) {
+    $item = Get-Item -LiteralPath $Path -Force -ErrorAction SilentlyContinue
+    return [bool]($item -and ($item.Attributes -band [IO.FileAttributes]::ReparsePoint))
+}
+
+# Copies $Src to $Dest. A link at $Dest is replaced by the file: copying onto it would write into the
+# file it points to and leave the link.
+function Copy-Over([string]$Src, [string]$Dest) {
+    New-Item -ItemType Directory -Force -Path (Split-Path $Dest) | Out-Null
+    if (Test-Link $Dest) { Remove-Item -LiteralPath $Dest -Force }
+    Copy-Item -LiteralPath $Src -Destination $Dest -Force
+}
+
 # Installs a shipped file. An installed copy that is an earlier shipped version of the same file
 # (known-files.json, under $Key) is replaced; any other content is someone's edit, and is replaced
-# only with consent, after a backup. Returns whether it wrote the file.
+# only with consent, after a backup, as is a link. Returns whether it wrote the file.
 function Install-File([string]$Src, [string]$Dest, [string]$Key, [string]$Consent) {
-    if (Test-Path -LiteralPath $Dest) {
+    if (Test-Link $Dest) {
+        if (-not (Has-Consent $Consent)) { Stop-ForConsent $Consent "$Dest is a link to $((Get-Item -LiteralPath $Dest -Force).Target), not this bundle's file" }
+        Save-Backup $Dest
+    } elseif (Test-Path -LiteralPath $Dest) {
         if ([IO.File]::ReadAllBytes($Src).Length -eq (Get-Item -LiteralPath $Dest).Length -and (Get-FileHash -LiteralPath $Src).Hash -eq (Get-FileHash -LiteralPath $Dest).Hash) { Ok "$Dest is current"; return $false }
         $known = (Get-Known)[$Key]
         if (@($known) -notcontains (Get-Sha256 $Dest) -and -not (Test-SameClone $Src $Dest) -and -not (Has-Consent $Consent)) {
@@ -88,8 +104,7 @@ function Install-File([string]$Src, [string]$Dest, [string]$Key, [string]$Consen
         }
         Save-Backup $Dest
     }
-    New-Item -ItemType Directory -Force -Path (Split-Path $Dest) | Out-Null
-    Copy-Item -LiteralPath $Src -Destination $Dest -Force
+    Copy-Over $Src $Dest
     # A folder that came through a browser carries the Mark of the Web, which the person's
     # RemoteSigned policy refuses for scripts; these are the bundle's own files.
     Unblock-File -LiteralPath $Dest

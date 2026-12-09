@@ -18,21 +18,24 @@ function Install-Layout([bool]$WithPaste) {
     $src = Join-Path $script:Bundle "layout\$($names[[int]$WithPaste])"
     $other = Join-Path $script:Bundle "layout\$($names[1 - [int]$WithPaste])"
     $dest = Join-Path $script:AppHome 'layouts\Herdr-Custom.json'
-    if (Test-Path -LiteralPath $dest) {
+    # A link goes through Install-File, which replaces it only with consent: comparing what it points
+    # to would leave the link, or write the shipped layout into the file it points to.
+    if (Test-Link $dest) {
+        Install-File $src $dest 'layout/Herdr-Custom.json' 'layout' | Out-Null
+    } elseif (Test-Path -LiteralPath $dest) {
         $installed = Read-Json $dest
         if (Test-SameJson $installed (Read-Json $src)) {
-            if ((Get-Sha256 $dest) -ne (Get-Sha256 $src)) { Save-Backup $dest; Copy-Item -LiteralPath $src -Destination $dest -Force; Changed "rewrote $dest as shipped (same layout)" }
+            if ((Get-Sha256 $dest) -ne (Get-Sha256 $src)) { Save-Backup $dest; Copy-Over $src $dest; Changed "rewrote $dest as shipped (same layout)" }
             else { Ok "$dest is current" }
         } elseif (Test-SameJson $installed (Read-Json $other)) {
-            Save-Backup $dest; Copy-Item -LiteralPath $src -Destination $dest -Force
+            Save-Backup $dest; Copy-Over $src $dest
             Changed "installed $dest, the layout $(if ($WithPaste) { 'with' } else { 'without' }) the Ctrl+V block"
         } else {
             if (-not (Has-Consent 'layout')) { Stop-ForConsent 'layout' "$dest differs from the layout this bundle ships. It may be an earlier install's layout or hold someone's own blocks: compare it with $src, and carry over anything the person added after the run" }
-            Save-Backup $dest; Copy-Item -LiteralPath $src -Destination $dest -Force; Changed "installed $dest"
+            Save-Backup $dest; Copy-Over $src $dest; Changed "installed $dest"
         }
     } else {
-        New-Item -ItemType Directory -Force -Path (Split-Path $dest) | Out-Null
-        Copy-Item -LiteralPath $src -Destination $dest; Changed "installed $dest"
+        Copy-Over $src $dest; Changed "installed $dest"
     }
     Herdr @('do', 'layout.switch', '{"name":"Herdr-Custom"}') | Out-Null
     $status = (Herdr @('status')) | ConvertFrom-Json

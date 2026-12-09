@@ -14,6 +14,14 @@ Tell them, then follow the "Updating an earlier install" section of
   than fit the strip kept jumping back to the active tab. A copy whose
   `CHANGELOG.md` lacks this line is the earlier one: run the installer from
   this copy to replace it.
+- **A link where a file goes is replaced (fixed the same day).** Where a file
+  this bundle installs was a link to another file, the installer, once the
+  person agreed, wrote the bundle's content into that other file and left the
+  link; a link to a file holding a shipped version was written through
+  without asking. It now stops on any link, and with `-Yes <key>` replaces
+  the link with the file, keeping a copy in the backup, and leaves the file
+  the link pointed to alone. The layout and the theme go the same way. A
+  copy whose `CHANGELOG.md` lacks this line has the fault.
 - **`install.ps1` does the whole setup (new).** It installs or updates
   everything this folder holds: PowerShell 7 (with winget, when the person
   agrees), the app and font, the settings, the skill, auto-resume with its
