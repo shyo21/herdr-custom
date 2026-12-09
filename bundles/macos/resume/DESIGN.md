@@ -39,7 +39,8 @@ Measured on macOS against an isolated core.
 | The person had quit the agent (it exited with code 0) | Not reopened |
 | The agent ended another way (a signal, a crash) and nothing ran in that terminal afterwards | Reopened. A shutdown that kills the agent while its shell lives on lands here |
 | The same, but a command ran in that terminal afterwards, or the tab was closed | Not reopened |
-| A child started with `hc run` | Not reopened. Its labels stay, and its parent reopens it through the skill's procedure |
+| A child started with `hc run` without a tab (no `herdr.space` label) | Not reopened. Its labels stay, and its parent reopens it through the skill's procedure |
+| A child started with `hc run` with a tab (a `herdr.space` label, the skill's sub-session, started with keep) | Reopened like a terminal the person opened, whether or not its parent is still open. Closed by the person, it stays a finished record and nothing reopens it |
 | The same conversation is recorded in two terminals | Opened only in the terminal that recorded it last; the other prints one line saying where it opened. When a conversation is recorded, an ended agent's record of it in another terminal is cleared |
 | Reopening fails | The error stays on screen, the shell remains, and the record is cleared so it is not retried |
 | The app was quit and reopened with nothing lost | Nothing to do; the terminals kept running |
@@ -109,7 +110,9 @@ evaluates the shell code it prints. `start` decides in this order:
 3. The record belongs to this boot and this program, so nothing was lost:
    leave it. Whether an agent that ended here is cleared is decided as in
    "After the agent ends: keep or clear".
-4. A child (the terminal has a `parent`): delete the marker and stop.
+4. A child without a tab (the terminal has a `parent` and no `herdr.space`
+   label): delete the marker and stop. A child with a tab goes on like any
+   terminal: its parent may be gone.
 5. Another terminal recorded the same session ID later (`resume.at`): clear
    this record and print one line saying where it opens.
 6. Before reopening, rewrite the record as this shell's (`resume.pid=0`,
@@ -272,7 +275,9 @@ shell's; the agent stubs are zsh scripts, which macOS ships. The scenarios:
   message.
 - After a loss, a running Claude reopens in its folder by session ID, and the
   reopened agent records itself again.
-- Sessions exited earlier and `hc run` children are not reopened.
+- Sessions exited earlier and `hc run` children without a tab are not
+  reopened. A child with a tab reopens, also when its parent ended first,
+  unless the person had quit it.
 - The same conversation in two terminals opens in one only.
 - A reopen that fails (conversation gone) leaves its error on screen, and the
   cleared record is not retried.

@@ -139,8 +139,14 @@ tell the person, and that a new tab, or one reboot, ends it.
      message, asked to see the new tab right away. Tabs stay unnamed and show
      their number. The app manual says to name every space and tab; this
      rule overrides it.
-   - After a reboot, a parent reopens its `hc run` children from the
-     `resume.*` labels auto-resume writes.
+   - Sub-sessions. When the person asks for a session that belongs to the
+     current one, the agent opens it as an `hc run` child with its own tab,
+     placed after the parent's tab, that outlives the parent and reopens its
+     own conversation after a reboot. When the person asks for work in
+     another session that split off from the current work, the agent asks
+     first whether it should be a sub-session.
+   - After a reboot, a parent reopens its `hc run` children without a tab
+     from the `resume.*` labels auto-resume writes.
    - The skill lists both the POSIX (`env -u HC_TERMINAL_ID hc send …`) and
      PowerShell (`& { $k = $env:HC_TERMINAL_ID; … }`) forms for unwrapped
      `hc send`.

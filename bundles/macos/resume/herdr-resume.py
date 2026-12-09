@@ -246,9 +246,10 @@ def start(shell, kind):
         return  # a nested shell; only the terminal's own top shell reopens
     if current(info, rec):
         return  # `exec "$0" -li` kept the pid; the prompt decides on the agent's exit code
-    if info.get("parent"):
-        # An hc child: its parent reopens it from the labels, which stay. The flag
-        # goes, so this shell's prompts stop asking.
+    if info.get("parent") and not (info.get("labels") or {}).get("herdr.space"):
+        # An hc child without a tab: its parent reopens it from the labels, which
+        # stay. The flag goes, so this shell's prompts stop asking. A child with a
+        # tab (herdr.space) reopens itself, as its parent may be gone.
         flag(t).unlink(missing_ok=True)
         return
     if rec["agent"] not in COMMANDS:

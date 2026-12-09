@@ -103,7 +103,7 @@ person, and that a new tab, or one reboot, ends it.
      the window to that layout.
    - **cleanup**: what earlier copies left that is no longer used.
 
-5. **Tell the person about the skill's two extra rules.**
+5. **Tell the person about the skill's extra rules.**
    - One space per repository, named after it. An agent opens a tab in the
      space of the repository the tab starts in (a worktree counts as its
      repository), creating that space when it is missing. It opens the tab
@@ -112,8 +112,14 @@ person, and that a new tab, or one reboot, ends it.
      message, asked to see the new tab right away. Tabs stay unnamed and show
      their number. The app manual says to name every space and tab; this rule
      overrides it.
-   - After a reboot, a parent reopens its `hc run` children from the
-     `resume.*` labels auto-resume writes.
+   - Sub-sessions. When the person asks for a session that belongs to the
+     current one, the agent opens it as an `hc run` child with its own tab,
+     placed after the parent's tab, that outlives the parent and reopens its
+     own conversation after a reboot. When the person asks for work in
+     another session that split off from the current work, the agent asks
+     first whether it should be a sub-session.
+   - After a reboot, a parent reopens its `hc run` children without a tab
+     from the `resume.*` labels auto-resume writes.
 
 6. **Check with the person** what only they can see:
    - Notifications: run `notify/fake-agent.sh` as `notify/DESIGN.md`

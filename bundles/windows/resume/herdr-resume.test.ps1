@@ -276,6 +276,18 @@ try {
     Shell c @('--parent', 'a')
     Claude c S-C
     Check 'c1 hc 자식 세션도 기록됩니다' ok (OkIf (WaitFor 20 { LabelIs c session S-C }))
+    # Children with a tab (a herdr.space label): one beside its live parent, one whose parent ended first, and one the person quit.
+    Shell ct @('--parent', 'a', '--label', 'herdr.space=SPX')
+    Claude ct S-H1; $null = WaitFor 20 { LabelIs ct session S-H1 }
+    Shell po
+    Shell co @('--parent', 'po', '--outlive-parent', '--label', 'herdr.space=SPX')
+    Claude co S-H2; $null = WaitFor 20 { LabelIs co session S-H2 }
+    T kill po | Out-Null; $null = WaitFor 10 { T rm po *> $null; $LASTEXITCODE -eq 0 }
+    Check 'c2 부모가 먼저 끝나도 탭 자식은 남습니다' live ([string](Info co).state)
+    Shell cq @('--parent', 'a', '--label', 'herdr.space=SPX')
+    Claude cq S-H3; $null = WaitFor 20 { LabelIs cq session S-H3 }
+    Keys cq ctrl+c
+    Check 'c3 사람이 끝낸 탭 자식의 기록은 지워집니다' ok (OkIf (WaitFor 20 { LabelIs cq session '' }))
 
     Shell d1; Shell d2
     # mark labels the terminal, then tidies other terminals. The stub agent's running line is logged after mark ends.
@@ -432,7 +444,7 @@ try {
 
     # --- first loss: the console closes -------------------------------------------
 
-    $names = 'a', 'b', 'c', 'd1', 'd2', 'e', 'f', 'g', 'n', 'x', 'w', 'z1', 'z2', 'k', 'o'
+    $names = 'a', 'b', 'c', 'ct', 'co', 'cq', 'd1', 'd2', 'e', 'f', 'g', 'n', 'x', 'w', 'z1', 'z2', 'k', 'o'
     $old = @{}; foreach ($t in $names) { $old[$t] = Top $t }
     $clears0 = DataCount 'clear: agent exited 0'
     Lose
@@ -446,6 +458,10 @@ try {
     Check 'r3 사람이 끝낸 세션은 다시 열지 않습니다' 0 (Count '--resume S-B')
     Check 'r4 hc 자식은 다시 열지 않습니다' 0 (Count '--resume S-C')
     Check '  r5 자식의 기록은 남아 부모가 읽을 수 있습니다' S-C (Label c session)
+    Check 'r4b 탭이 있는 hc 자식은 스스로 다시 엽니다' ok (OkIf (WaitFor 20 { InLog "claude --resume S-H1 | $D\w\ct" }))
+    Check 'r4c 부모가 먼저 끝난 탭 자식도 다시 엽니다' ok (OkIf (WaitFor 20 { InLog "claude --resume S-H2 | $D\w\co" }))
+    Fresh cq
+    Check 'r4d 사람이 끝낸 탭 자식은 다시 열지 않습니다' 0 (Count '--resume S-H3')
     $null = WaitFor 20 { InLog 'claude --resume S-D' }
     Check 'r6 같은 대화가 두 곳에 있으면 한 곳에서만 엽니다' 1 (Count '--resume S-D')
     Check '  r7 나중에 기록된 터미널에서 엽니다' 1 (Count "claude --resume S-D | $D\w\d2")
