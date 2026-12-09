@@ -1,14 +1,21 @@
-"""The Herdr app and core, hc on the shell's PATH, the font, app settings and font smoothing."""
+"""The Herdr app and core, the login shell and its port, hc on the shell's PATH, the font, app
+settings and font smoothing."""
 import os
+import re
 import shutil
 import time
 from pathlib import Path
 
-from common import (APP_HOME, HOME, MIN_HERDR, Fail, Stop, append_block, consent_stop, copy_over, herdr_app,
-                    read_json, version_tuple, write_json)
+from common import (APP_HOME, HOME, MIN_HERDR, RESUME, STATE, Fail, Stop, append_block, consent_stop, copy_over,
+                    herdr_app, read_json, sha256, version_tuple, write_json)
 
 PRESETS = {"graphite", "ink", "moss", "paper"}
 FONT_CASK = "font-d2coding-nerd-font"
+SHELLS = ("zsh", "bash", "fish")
+# A port is made from these; when either changes, or SHELL_API in herdr-resume.py, the port has to
+# follow. PORT_COPY keeps the copies the port was made from, for the agent to compare.
+PORT_BASE = ("resume/herdr-resume.bash", "resume/herdr-resume.fish")
+PORT_COPY = STATE / "port-base"
 
 
 def brew(ctx):
@@ -70,13 +77,83 @@ def update(ctx, have):
     ctx.changed(f"updated Herdr from {'.'.join(map(str, have))} to {ctx.herdr('--version').stdout.strip()}")
 
 
+def shell_name(ctx):
+    return Path(ctx.env.get("SHELL", "")).name
+
+
 def shell_kind(ctx):
-    name = Path(ctx.env.get("SHELL", "")).name
-    if name not in ("zsh", "bash", "fish"):
-        raise Stop(f"the login shell is {name or 'unknown'}, which this bundle has no build for",
-                   "port the shell side as resume/DESIGN.md 'Porting the shell side' says, then run again "
-                   "with --only app,font,settings,skill,notify,tabbar,cleanup")
+    """The login shell, one this bundle has a build for: other_shell() settles any other before a step
+    runs."""
+    name = shell_name(ctx)
+    if name not in SHELLS:
+        raise Fail(f"no build for the login shell {name!r}, and no port was settled for it")
     return name
+
+
+def shell_api(bundle):
+    m = re.search(r"^SHELL_API = (\d+)$", (bundle / "resume" / "herdr-resume.py").read_text(), re.M)
+    if not m:
+        raise Fail("resume/herdr-resume.py names no SHELL_API")
+    return int(m.group(1))
+
+
+def port_base(ctx):
+    """What a port made now is made from, as install.json keeps it."""
+    return {"api": shell_api(ctx.bundle), "files": {p: sha256(ctx.bundle / p) for p in PORT_BASE}}
+
+
+def keep_port_base(ctx):
+    PORT_COPY.mkdir(parents=True, exist_ok=True)
+    for p in (*PORT_BASE, "resume/herdr-resume.py"):
+        copy_over(ctx.bundle / p, PORT_COPY / Path(p).name)
+
+
+def other_shell(ctx, record):
+    """Settles a login shell this bundle has no build for, before any step changes anything: sets
+    ctx.port once its port is in place and the person agreed to it (--yes ported-shell), or
+    ctx.no_resume once the person agreed to go without auto-resume (--yes no-resume); otherwise a
+    Stop. install.json keeps either agreement; a kept port holds until the shell side it was made
+    from changes."""
+    name = shell_name(ctx)
+    if not name:
+        raise Stop("SHELL is not set", "run install.sh from a terminal of the person's login shell")
+    if name in SHELLS:
+        return
+    if {"ported-shell", "no-resume"} <= ctx.yes:
+        raise Stop("--yes ported-shell and --yes no-resume were both given",
+                   "run again with only the one the person agreed to")
+    if "no-resume" in ctx.yes or ("ported-shell" not in ctx.yes
+                                  and (record.get("no_resume") or {}).get("name") == name):
+        ctx.ok(f"the login shell {name} goes without auto-resume, as the person agreed")
+        ctx.no_resume = name
+        return
+    kept = record.get("ported_shell") or {}
+    if "ported-shell" not in ctx.yes:
+        if kept.get("name") != name:
+            raise Stop(f"the login shell is {name}, which this bundle has no build for",
+                       "tell the person, then take one of two ways with their agreement, putting "
+                       f"~/.local/bin on {name}'s PATH in either: port the shell side of auto-resume as "
+                       "resume/DESIGN.md 'Porting to another shell' says and run again with "
+                       f"--yes ported-shell; or, where {name} cannot give the port the hooks that section "
+                       "needs, run again with --yes no-resume to install everything but auto-resume")
+        now = port_base(ctx)
+        if {"api": kept.get("api"), "files": kept.get("files")} != now:
+            moved = [p for p in PORT_BASE if (kept.get("files") or {}).get(p) != now["files"][p]]
+            if kept.get("api") != now["api"]:
+                moved.append(f"SHELL_API in resume/herdr-resume.py ({kept.get('api')} to {now['api']})")
+            raise Stop(f"the {name} port was made from a shell side that has changed since: {', '.join(moved)}",
+                       f"compare {PORT_COPY} (what the port was made from) with this folder's resume/, carry "
+                       f"the changes into the {name} port and pass its tests again, then run again with "
+                       "--yes ported-shell")
+    module = RESUME / "shells" / f"{name}.py"
+    m = re.search(r"^API = (\d+)$", module.read_text(), re.M) if module.is_file() else None
+    if not m or int(m.group(1)) != shell_api(ctx.bundle):
+        raise Stop(f"the {name} port is not in place: {module} "
+                   + ("is missing" if not module.is_file() else f"does not declare API = {shell_api(ctx.bundle)}"),
+                   "finish the port as resume/DESIGN.md 'Porting to another shell' says, then run again "
+                   "with --yes ported-shell")
+    ctx.ok(f"the login shell {name} has a port ({module})")
+    ctx.port = name
 
 
 def bash_login_file():
@@ -97,6 +174,10 @@ def rc_files(kind):
 
 def path(ctx):
     """hc on the PATH of a new Herdr terminal's shell, which reads the person's rc files."""
+    if ctx.port or ctx.no_resume:
+        ctx.say(f"skipped: hc on {ctx.port or ctx.no_resume}'s PATH is the agent's, as the first stop said "
+                "(not checked)")
+        return
     kind = shell_kind(ctx)
     sh = ctx.env.get("SHELL")
     env = {k: v for k, v in ctx.env.items() if not k.startswith("HC_")}

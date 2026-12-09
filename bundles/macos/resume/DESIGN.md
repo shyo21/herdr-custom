@@ -226,14 +226,56 @@ code for that shell. Where they differ from zsh:
 
 ### Porting to another shell
 
-For a login shell other than zsh, bash and fish, port the shell side from
-the bash or fish build, with the same guard (stdin and stdout a terminal,
-`HC_TERMINAL_ID` and `HC_TERMINAL_SOCKET` set), a prompt hook that reads the
-exit code first, a pre-command hook that an empty Enter does not fire, the
-exit code carried across `exec` in an agent tab (`ps -o command= -p $$` in
-one shows its shape), the start step at the very end of the rc file with the
-reopened agent in its own process group, and a `start` output for that
-shell. Add the shell to the suite (`--shell`) and run it until it passes.
+For a login shell other than zsh, bash and fish, `install.sh` stops before
+changing anything. With the person's agreement, port the shell side, or go
+without auto-resume where the shell cannot carry it (the last paragraph of
+this section). Nothing of a port goes into a file `install.sh` installs, so
+updates leave it alone:
+
+1. **The shell file**, ported from the bash or fish build, kept where that
+   shell keeps its configuration (for example
+   `~/.config/<shell>/herdr-resume.<shell>`) and sourced at the end of the
+   startup file a Herdr terminal's login shell reads. It keeps the same guard
+   (stdin and stdout a terminal, `HC_TERMINAL_ID` and `HC_TERMINAL_SOCKET`
+   set), a prompt hook that reads the exit code first, a pre-command hook
+   that an empty Enter does not fire, the exit code carried across `exec` in
+   an agent tab (`ps -o command= -p $$` in one shows its shape), and the
+   start step at the very end of the startup file, with the reopened agent in
+   its own process group. Its start step runs
+   `herdr-resume.py start <pid> <shell>`.
+2. **`~/.claude/herdr-resume/shells/<shell>.py`**, beside the installed
+   script, where `<shell>` is the login shell's name (the last part of
+   `$SHELL`). It sets `API = 1`, the `SHELL_API` of `herdr-resume.py`, and
+   `SHELL`, a tuple shaped like an entry of `SHELLS` in `herdr-resume.py`:
+   a function that quotes one word for that shell, then the code that prints
+   a line, the code that changes folder and runs the reopen, and the code
+   that keeps its exit code, with `{}` where the values go. `start` reads it
+   for a shell it has no entry for.
+3. **`~/.local/bin` on that shell's PATH**, in the startup file its login
+   shell reads, so `hc` and `herdr-app` resolve in a Herdr terminal.
+4. **The tests.** Add the shell to a copy of `herdr-resume.test.sh`
+   (`--shell`, the test startup file, how Herdr starts an agent tab in it)
+   and run it on the installed copies until it passes.
+
+Then run `install.sh --yes ported-shell`. It installs everything else,
+the shell-independent part of auto-resume included, says it skipped the
+shell side, PATH line and tests as the port's, and keeps in
+`~/.local/state/herdr-custom/install.json` that the port was made from this
+copy's bash and fish builds and `SHELL_API`, with copies of them in
+`~/.local/state/herdr-custom/port-base/`. Later runs go on without asking
+until one of those changes; then `install.sh` stops, and the port follows the
+change (compare `port-base/` with the new `resume/`) before the next
+`--yes ported-shell`. A change to `start`, `prompt` or `command` that a
+shell side has to follow bumps `SHELL_API`.
+
+Do not port a shell that cannot give the shell file every hook item 1 names.
+Without the pre-command hook, the record of an agent a signal ended is not
+cleared at the next command, so the next reboot reopens a conversation the
+person had moved on from. Tell the person auto-resume will not run in that
+shell, put `~/.local/bin` on its PATH as item 3 says, and with their
+agreement run `install.sh --yes no-resume`. It installs everything but
+auto-resume and keeps the choice in `install.json`, so later runs go on
+without asking.
 
 ## Tests
 

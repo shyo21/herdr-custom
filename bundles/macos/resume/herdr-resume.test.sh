@@ -240,6 +240,7 @@ send() { T send "$1" "$2" > /dev/null; }
 # down hangs about 10 s and fails, and the next hc command then starts a core
 # without this environment.
 gone() { ! ps -p "${1// /,}" > /dev/null 2>&1; }
+removed() { T rm "$1" > /dev/null 2>&1; }
 start_core() { START_OUT=$(T server start 2>&1); }
 lose() {  # a reboot, as far as this core can tell
     local pids; pids=$(core_tree)
@@ -404,7 +405,6 @@ rm -f "$PFLAG"
 flag_of() { printf '%s\n' "$DATA/herdr-resume/${SOCK//\//%}-$1"; }
 exists() { [[ -e $1 ]] && echo 있음 || echo 없음; }
 # The stub logs its running line once mark has returned, so the marker and the clean-up are done by then.
-removed() { T rm "$1" > /dev/null 2>&1; }
 shell j1; J1=$(addr j1)
 send j1 "STUB_SID=S-J1 claude"; wait_for 15 in_log "running S-J1 "
 check "j1 기록한 터미널에는 마커가 있습니다" 있음 "$(exists "$(flag_of "$J1")")"

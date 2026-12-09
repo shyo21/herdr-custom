@@ -94,6 +94,7 @@ person, and that a new tab, or one reboot, ends it.
      bash or fish: the script, the shell file and its rc lines, the Claude
      Code hook, the opencode plugin for opencode 2.x, then the test suite on
      the installed copies and the backfill of sessions already running.
+     Skipped whole under `--yes no-resume` (see "When install.sh stops").
    - **notify**: builds the Herdr Notifier app from `notify/herdr-notifier/`
      into `~/Applications`, posts a test banner (the first one asks the
      person to allow notifications), and installs the `toast-custom` mod
@@ -159,9 +160,19 @@ report it as a defect (`FEEDBACK.md`), do not work around it.
 - **Every replaced or deleted file is backed up** first in
   `~/herdr-backup-<date>/`, mirroring its place under the home folder. A
   file changed twice in one day keeps the copy from before the first change.
-- **A login shell other than zsh, bash or fish**: port the shell side as
-  `resume/DESIGN.md` "Porting to another shell" says, then run with
-  `--only app,font,settings,skill,notify,tabbar,cleanup`.
+- **A login shell other than zsh, bash or fish** (`--yes ported-shell`):
+  this bundle ships no build for it, so auto-resume needs one written on
+  this Mac. Tell the person, and with their agreement port the shell side as
+  `resume/DESIGN.md` "Porting to another shell" says, `~/.local/bin` on that
+  shell's PATH included, then run again with the key. On a later update it
+  stops again only when what the port was made from changed (the bash or
+  fish build, or `SHELL_API` in `herdr-resume.py`): carry the change into
+  the port as `NEXT:` says, pass its tests, and run with the key again.
+  Where that shell cannot give the port the hooks the section names
+  (`--yes no-resume`): tell the person auto-resume will not run there, put
+  `~/.local/bin` on its PATH, and with their agreement run with this key
+  instead. Everything but auto-resume installs, the choice is kept, and the
+  reboot checks below do not apply.
 
 ## Done when
 

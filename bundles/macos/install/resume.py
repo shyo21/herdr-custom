@@ -33,16 +33,23 @@ def home_path(p):
 
 
 def resume(ctx):
-    kind = shell_kind(ctx)
+    if ctx.no_resume:
+        ctx.say(f"skipped: auto-resume, which the person agreed to go without on {ctx.no_resume}")
+        return
     script = RESUME / "herdr-resume.py"
     place(ctx, ctx.bundle / "resume" / "herdr-resume.py", script, "resume/herdr-resume.py", "resume-script")
     (RESUME / "data").mkdir(parents=True, exist_ok=True)
-    sh = shell_file(kind)
-    place(ctx, ctx.bundle / "resume" / f"herdr-resume.{kind}", sh, f"resume/herdr-resume.{kind}", "resume-shell")
-    source_lines(ctx, kind, sh)
+    if ctx.port:
+        ctx.say(f"skipped: the {ctx.port} shell side, its rc lines and its tests are part of the port")
+    else:
+        kind = shell_kind(ctx)
+        sh = shell_file(kind)
+        place(ctx, ctx.bundle / "resume" / f"herdr-resume.{kind}", sh, f"resume/herdr-resume.{kind}", "resume-shell")
+        source_lines(ctx, kind, sh)
     hook(ctx)
     opencode(ctx)
-    suite(ctx, kind, script, sh)
+    if not ctx.port:
+        suite(ctx, kind, script, sh)
     r = ctx.run("python3", str(script), "backfill", env={**ctx.env, "CLAUDE_PLUGIN_DATA": str(RESUME / "data")})
     for line in r.stdout.splitlines():
         ctx.say(f"backfill: {line}")

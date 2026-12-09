@@ -18,7 +18,7 @@ import notify  # noqa: E402
 import resume  # noqa: E402
 import skill  # noqa: E402
 import tabbar  # noqa: E402
-from common import APP_HOME, RESUME, STATE, Ctx, Fail, Stop  # noqa: E402
+from common import APP_HOME, RESUME, STATE, Ctx, Fail, Stop, read_json  # noqa: E402
 
 FEATURES = ["app", "font", "settings", "skill", "resume", "notify", "tabbar", "cleanup"]
 CONSENTS = {
@@ -33,6 +33,10 @@ CONSENTS = {
     "layout": "replace a Herdr-Custom layout that differs from the shipped one",
     "skill": "replace an edited herdr skill",
     "old-pieces": "delete the mods and layout earlier copies left",
+    "ported-shell": "the agent ported auto-resume's shell side to a login shell this bundle has no build for, "
+                    "and the person agreed",
+    "no-resume": "install everything but auto-resume on a login shell this bundle has no build for, which "
+                 "cannot be ported",
 }
 
 
@@ -74,7 +78,14 @@ def main(argv):
         "tabbar": lambda: tabbar.tabbar(ctx),
         "cleanup": lambda: cleanup.cleanup(ctx),
     }
+    kept = {}
     try:
+        kept = read_json(record) if record.exists() else {}
+        if not isinstance(kept, dict):
+            raise Stop(f"{record} holds a {type(kept).__name__}, not an object",
+                       "show the person the file; it is this installer's own record and can be deleted")
+        if "app" in only or "resume" in only:
+            app.other_shell(ctx, kept)
         cleanup.survey(ctx)
         for f in FEATURES:
             if f in only:
@@ -87,9 +98,23 @@ def main(argv):
     except Fail as e:
         ctx.say(f"FAILED: {e}")
         return 1
+    new = dict(kept)
     if only == FEATURES:
+        new.update(bundle=bundle_date(bundle), shell=ctx.env.get("SHELL"))
+        if not ctx.port:
+            new.pop("ported_shell", None)
+        if not ctx.no_resume:
+            new.pop("no_resume", None)
+    if ctx.port and "ported-shell" in ctx.yes:
+        new["ported_shell"] = {"name": ctx.port, **app.port_base(ctx)}
+        new.pop("no_resume", None)
+        app.keep_port_base(ctx)
+    if ctx.no_resume and "no-resume" in ctx.yes:
+        new["no_resume"] = {"name": ctx.no_resume}
+        new.pop("ported_shell", None)
+    if new != kept:
         STATE.mkdir(parents=True, exist_ok=True)
-        record.write_text(json.dumps({"bundle": bundle_date(bundle), "shell": ctx.env.get("SHELL")}, indent=2) + "\n")
+        record.write_text(json.dumps(new, indent=2) + "\n")
     if ctx.backup.exists():
         ctx.say(f"backups of everything changed: {ctx.backup}")
     ctx.say("DONE")
