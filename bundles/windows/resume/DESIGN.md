@@ -155,8 +155,8 @@ the feature was installed.
 The PowerShell files in this folder (`resume/`) ran on a Windows 11 machine
 (Windows 11 Enterprise build 22631, Fast Startup on, PowerShell 7.6 running
 the profile, Herdr 0.1.16, hc 0.1.21, Claude Code 2.1.326) and came back in
-feedback. Install them as `HANDOFF.md` step 7 and "Install & wiring" below
-say; do not write your own from this design. Only comments were translated for
+feedback. `install.ps1` installs them as "Install & wiring" below says; do
+not write your own from this design. Only comments were translated for
 this folder; every other line is what ran there. This PowerShell build assumes
 native Windows mode (not Herdr 0.1.19's WSL local mode under Settings >
 Machines, where local terminals and `hc` run inside Linux WSL).
@@ -178,18 +178,21 @@ there against both.
 
 ## Install & wiring
 
-Put `herdr-resume.cs`, `herdr-resume.ps1`, `profile.ps1`, and
+`install.ps1` does what this section describes, then runs the suite on the
+installed copies and `herdr-resume.ps1 backfill` once.
+
+It puts `herdr-resume.cs`, `herdr-resume.ps1`, `profile.ps1`, and
 `herdr-resume.test.ps1` in `~/.claude/herdr-resume/` (or
 `<CLAUDE_CONFIG_DIR>/herdr-resume/` when `$env:CLAUDE_CONFIG_DIR` is set;
-marker data lives in `data\` beside them), and compile the program there:
+marker data lives in `data\` beside them), and compiles the program there:
 
 ```powershell
 & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /optimize /out:herdr-resume.exe herdr-resume.cs
 ```
 
-For a person who uses opencode 2.x, put `opencode/herdr-resume/tui.js` in a
-`herdr-resume` folder beside opencode's `cli.json` and add `"./herdr-resume"`
-to `plugins` in that `cli.json`; merge, never replace it.
+For a person who uses opencode 2.x it puts `opencode/herdr-resume/tui.js` in a
+`herdr-resume` folder beside opencode's `cli.json` and adds `"./herdr-resume"`
+to `plugins` in that `cli.json`, merging, never replacing it.
 
 ### Last lines of the PowerShell 7 profile (`$PROFILE.CurrentUserCurrentHost`)
 
@@ -201,10 +204,11 @@ Remove-Variable __herdrResumeProfile
 
 ### `hooks.SessionStart` entry in `~/.claude/settings.json`
 
-Write `<home>` with forward slashes (`C:/Users/<name>`). Claude Code runs the
-command through Git Bash when Git for Windows is installed and through
-PowerShell otherwise; an unquoted path works in both, so a home folder with a
-space needs quoting fitted to the shell that runs it:
+`<home>` is written with forward slashes (`C:/Users/<name>`). Claude Code runs
+the command through Git Bash when Git for Windows is installed and through
+PowerShell otherwise; an unquoted path works in both. For a home folder with a
+space, `install.ps1` quotes it for the shell that will run it: `"<path>"` when
+`bash` is on PATH, `& '<path>'` otherwise.
 
 ```json
 {
@@ -247,15 +251,16 @@ Three shells reopening at once lost a line of `log.txt`, since Windows
 refuses a second writer; both programs now retry the write for up to half a
 second and print to stderr if it still fails.
 
-Not verified on Windows yet, so check these with the person (`HANDOFF.md`
-step 7) and report what you saw:
-
-- The exit code an agent killed by a shutdown or an update restart leaves,
-  and whether its shell lives on to show a prompt.
+A Windows restart (`shutdown /r`, 2026-12-09) ended the shells together
+with their agents: a prompt logger in a tab running Claude Code wrote nothing
+after Claude Code started, so no prompt ran and no exit code reached the
+keep-or-clear rule. Both recorded conversations reopened once Herdr was
+opened. Each reopened in the home folder and stopped at Claude Code's folder
+trust question first, since Claude Code trusts a home folder for one session
+only. An update restart was not reproduced (unverified).
 
 Not in the Windows code yet: none. A later macOS change the Windows code
-needs too is listed here rather than made blindly from macOS; after
-installing, make each listed change, test it, and report it.
+needs too is made and checked on that Windows machine before a release.
 
 ## Tests
 

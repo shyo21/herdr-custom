@@ -13,8 +13,8 @@ not built. Since Herdr 0.1.15 a layout can name the mod that shows
 notifications (herdr-app PR #364): Herdr opens that mod as an overlay for
 every notice, with props `{title, body, level, icon, action, timeout,
 overlay}`, and the maintainer named "send them to the system" as an intended
-use. Shipped layouts are restored on every start, so the layout has to be a
-personal clone.
+use. Shipped layouts are restored on every start, so the setup ships a layout
+of its own (`layout/Herdr-Custom.json`).
 
 ## Behaviour decided
 
@@ -155,17 +155,15 @@ never spliced into a `-Command` string.
 
 ## Install
 
-Ask the person before step 3: it writes the registry, all under HKCU, with
-no elevation. `<app home>` is the folder `herdr-app --skill` gives
-(`~\.config\herdr-app` on the machine the build came from).
+`install.ps1` does it, in its notify and tabbar steps; `<app home>` is the
+folder `herdr-app --skill` gives (`~\.config\herdr-app`):
 
-1. Check that the app is at `%LOCALAPPDATA%\Programs\herdr-app\herdr-app.exe`,
-   as it was on the machine the build came from. If it is elsewhere, change that path in
-   `herdr-toast.cs` and `install-shortcut.ps1`, and note it in feedback.
-2. Copy `notify/toast-custom/` to `<app home>\mods\toast-custom\` (`main.js`,
-   `mod.json`, `herdr-toast.cs`, `install-shortcut.ps1`). Build the program
-   there with the .NET Framework compiler that ships with Windows, against
-   Windows' own WinRT metadata:
+1. Checks that the app is at `%LOCALAPPDATA%\Programs\herdr-app\herdr-app.exe`,
+   the path `herdr-toast.cs` and `install-shortcut.ps1` start it from.
+2. Copies `toast-custom/` to `<app home>\mods\toast-custom\` and builds
+   `herdr-toast.exe` there with the .NET Framework compiler that ships with
+   Windows, against Windows' own WinRT metadata (again only when the source
+   changed):
 
    ```powershell
    $fw = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319"; $md = "$env:WINDIR\System32\WinMetadata"
@@ -173,14 +171,10 @@ no elevation. `<app home>` is the folder `herdr-app --skill` gives
      "/r:$md\Windows.Foundation.winmd" "/r:$fw\System.Runtime.WindowsRuntime.dll" "/r:$fw\System.Runtime.dll" herdr-toast.cs
    ```
 
-   The build pointed `IconUri` at a `herdr.png` of the Herdr icon in this
-   folder. No icon PNG ships in this bundle, and what a missing image does is
-   not verified: use a PNG of the Herdr icon if you can get one, otherwise
-   leave `IconUri` out, and report what the notification looked like.
-3. Write these HKCU registry values (replacing `<app home>` with the real
-   path), then run `pwsh -NoProfile -File install-shortcut.ps1` (which
-   creates Start menu shortcut `Herdr Notifier.lnk` targeting `herdr-app.exe`
-   with `System.AppUserModel.ID = Herdr.Notify`):
+3. Saves Herdr's own icon from `herdr-app.exe` as `herdr.png` (256 px) in that
+   folder, the notifications' icon.
+4. With the person's agreement (`-Yes registry`), writes these HKCU values, no
+   elevation, after exporting the keys it changes to the backup folder:
 
    | Key (under `HKCU\`) | Value |
    |---|---|
@@ -188,25 +182,17 @@ no elevation. `<app home>` is the folder `herdr-app --skill` gives
    | `Software\Classes\herdr-toast` | default = `URL:Herdr notification`, `URL Protocol` = empty |
    | `Software\Classes\herdr-toast\shell\open\command` | default = `"<app home>\mods\toast-custom\herdr-toast.exe" "%1"` |
 
-4. Run `herdr-app check <app home>\mods\toast-custom`. Then, in that
-   folder, run the program the way the mod does. It has no console, so ask
-   PowerShell to wait for it:
-   `(Start-Process .\herdr-toast.exe -ArgumentList 'post','herdr-test','Herdr','test' -Wait -PassThru).ExitCode`,
-   and the same with `'remove','herdr-test'`. Both must print 0, and the
-   person sees the notification come and go.
-5. Clone the shipped layout on this machine (it switches to the clone):
-   `herdr-app do layout.clone '{"name":"main","as":"Herdr-Custom"}'`. Clone
-   rather than copying another machine's file: the shipped layout differs per
-   platform and version. No spaces in the name: a layout file whose name has
-   one is not read. This layout is the home for every local change; the
-   tab bar step uses it too.
-6. Edit `<app home>\layouts\Herdr-Custom.json`:
-   - on the root object (`"id": "root"`), add `"toast": "toast-custom"`;
-   - in the children of the column with `"id": "work"`, append
-     `{"id": "notify-watch", "type": "block", "size": {"px": 0}, "content": {"mod": "toast-custom", "props": {"watch": true}}}`.
-
-   The app reloads it on save. `herdr-app status` must show the layout and no
-   errors.
+   Then runs `install-shortcut.ps1`, which makes the Start menu shortcut
+   `Herdr Notifier.lnk` targeting `herdr-app.exe` with
+   `System.AppUserModel.ID = Herdr.Notify`.
+5. Runs `herdr-app check` on the mod, then the program the way the mod does:
+   `post` and `remove` of a test notification must both exit 0.
+6. Copies `layout/Herdr-Custom.json` (`Herdr-Custom.paste.json` with the
+   Ctrl+V mod) to `<app home>\layouts\Herdr-Custom.json` and switches to it;
+   `herdr-app status` must show the layout and no errors. The layout is Herdr
+   0.1.21's `main` with the mod named in its `toast` field, a zero-size watcher
+   block appended to the `work` column, and the tab bar pointed at
+   `sheet-tabs-custom`.
 
 ## Verify
 
@@ -239,4 +225,4 @@ the `notify-watch` block from `Herdr-Custom.json`, then delete the mod folder.
 If the layout holds nothing else of yours (no tab bar step),
 `herdr-app do layout.switch '{"name":"main"}'` and delete it instead. Then
 remove the shortcut (`install-shortcut.ps1 -Remove`) and the HKCU registry
-keys listed in "Install" step 3, with the person's agreement.
+keys listed in "Install" step 4, with the person's agreement.

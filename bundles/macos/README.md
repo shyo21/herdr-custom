@@ -7,12 +7,13 @@ It moves the person from the herdr TUI to the Herdr desktop app with this
 repository's setup (`https://github.com/shyo21/herdr-custom`): settings and
 font, an example theme, the agent skill, auto-resume of conversations after a
 reboot, notifications in the macOS Notification Center, and a change to the
-tab bar. It was built and tested on an Apple Silicon Mac with zsh.
+tab bar. Everything ships finished, and `install.sh` installs or updates it;
+it was built and tested on an Apple Silicon Mac, with auto-resume for zsh,
+bash and fish.
 
 - First install: follow `HANDOFF.md` from the top.
-- The person installed an earlier copy: read the entries of `CHANGELOG.md`
-  newer than their copy, then follow the "Updating an earlier install"
-  section of `HANDOFF.md`.
+- The person installed an earlier copy: follow the "Updating an earlier
+  install" section of `HANDOFF.md`.
 
 If an install or update fails, requires adapting steps for this Mac, or the
 person wants to share results, `FEEDBACK.md` guides opening a GitHub Issue

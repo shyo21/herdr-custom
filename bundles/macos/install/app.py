@@ -1,0 +1,186 @@
+"""The Herdr app and core, hc on the shell's PATH, the font, app settings and font smoothing."""
+import os
+import shutil
+import time
+from pathlib import Path
+
+from common import (APP_HOME, HOME, MIN_HERDR, Fail, Stop, append_block, consent_stop, herdr_app,
+                    read_json, version_tuple, write_json)
+
+PRESETS = {"graphite", "ink", "moss", "paper"}
+FONT_CASK = "font-d2coding-nerd-font"
+
+
+def brew(ctx):
+    for p in ("/opt/homebrew/bin/brew", "/usr/local/bin/brew"):
+        if Path(p).exists():
+            return p
+    found = shutil.which("brew", path=ctx.env["PATH"])
+    if found:
+        return found
+    raise Stop("Homebrew is not installed", "ask the person to install it (https://brew.sh), then run again")
+
+
+def app(ctx):
+    exe = herdr_app()
+    if exe is None:
+        ctx.run(brew(ctx), "install", "--cask", "herdr-app")
+        ctx.changed("installed the Herdr app (Homebrew cask herdr-app)")
+        raise Stop("the Herdr app was just installed",
+                   "ask the person to open Herdr once (it installs herdr-core and hc), then run again")
+    have = version_tuple(ctx.herdr("--version").stdout)
+    if have < MIN_HERDR:
+        if "herdr-update" not in ctx.yes:
+            consent_stop("herdr-update",
+                         f"Herdr {'.'.join(map(str, have))} is older than {'.'.join(map(str, MIN_HERDR))}, "
+                         "which this setup needs. Updating restarts the Herdr window; terminals keep running")
+        update(ctx, have)
+    else:
+        ctx.ok(f"Herdr {'.'.join(map(str, have))}")
+    r = ctx.run("hc", "--version", check=False)
+    if r.returncode != 0:
+        raise Stop("hc (herdr-core) is not installed",
+                   "ask the person to open Herdr once (it installs herdr-core and links hc), then run again")
+    ctx.ok(r.stdout.strip())
+
+
+def update(ctx, have):
+    """Herdr's own update: check, download, restart into it. Each step is refused until the one
+    before it has finished, so each is retried for a while."""
+    def until(seconds, *args):
+        deadline = time.time() + seconds
+        while True:
+            r = ctx.herdr("do", *args, check=False)
+            if r.returncode == 0:
+                return
+            # Before 0.1.21 there is no download command: those versions download by themselves.
+            if args[0] == "app.download_update" and "unknown command" in r.stdout + r.stderr:
+                return
+            if time.time() > deadline:
+                raise Fail(f"herdr-app do {' '.join(args)} kept failing: {(r.stderr or r.stdout).strip()}")
+            time.sleep(3)
+    until(60, "app.check_updates")
+    until(300, "app.download_update")
+    until(300, "app.update")
+    deadline = time.time() + 180
+    while version_tuple(ctx.herdr("--version").stdout) < MIN_HERDR or ctx.herdr("status", check=False).returncode != 0:
+        if time.time() > deadline:
+            raise Fail("Herdr did not come back on a new enough version within 3 minutes")
+        time.sleep(3)
+    ctx.changed(f"updated Herdr from {'.'.join(map(str, have))} to {ctx.herdr('--version').stdout.strip()}")
+
+
+def shell_kind(ctx):
+    name = Path(ctx.env.get("SHELL", "")).name
+    if name not in ("zsh", "bash", "fish"):
+        raise Stop(f"the login shell is {name or 'unknown'}, which this bundle has no build for",
+                   "port the shell side as resume/DESIGN.md 'Porting the shell side' says, then run again "
+                   "with --only app,font,settings,skill,notify,tabbar,cleanup")
+    return name
+
+
+def bash_login_file():
+    for f in (".bash_profile", ".bash_login", ".profile"):
+        if (HOME / f).exists():
+            return HOME / f
+    return HOME / ".bash_profile"
+
+
+def rc_files(kind):
+    """The files a Herdr terminal's shell reads last, in the order the source lines go in."""
+    if kind == "zsh":
+        return [Path(os.environ.get("ZDOTDIR", HOME)) / ".zshrc"]
+    if kind == "bash":
+        return [HOME / ".bashrc", bash_login_file()]
+    return [Path(os.environ.get("XDG_CONFIG_HOME", HOME / ".config")) / "fish" / "config.fish"]
+
+
+def path(ctx):
+    """hc on the PATH of a new Herdr terminal's shell, which reads the person's rc files."""
+    kind = shell_kind(ctx)
+    sh = ctx.env.get("SHELL")
+    env = {k: v for k, v in ctx.env.items() if not k.startswith("HC_")}
+    env["PATH"] = "/usr/bin:/bin:/usr/sbin:/sbin"
+    marker = "# herdr-custom: hc and herdr-core"
+    try:
+        r = ctx.run(sh, "-lic", "command -v hc", env=env, check=False, stdin=open(os.devnull), timeout=30)
+    except Exception as e:  # a rc that waits for input
+        raise Fail(f"could not run {sh} -lic to look for hc: {e}")
+    if r.returncode == 0 and r.stdout.strip().splitlines()[-1:] and r.stdout.strip().splitlines()[-1].endswith("/hc"):
+        ctx.ok("hc is on the login shell's PATH")
+        return
+    if kind == "fish":
+        lines = ['contains -- $HOME/.local/bin $PATH; or set -gx PATH $HOME/.local/bin $PATH']
+        append_block(ctx, rc_files(kind)[0], marker, lines)
+    else:
+        lines = ['case ":$PATH:" in *":$HOME/.local/bin:"*) ;; *) export PATH="$HOME/.local/bin:$PATH" ;; esac']
+        for f in rc_files(kind):
+            append_block(ctx, f, marker, lines)
+
+
+def font(ctx):
+    # Nerd Fonts names the patched D2Coding "D2Koding".
+    found = sorted((HOME / "Library" / "Fonts").glob("D2[CK]oding*Nerd*"))
+    if found:
+        ctx.ok("D2Coding Nerd Font is installed")
+        return
+    ctx.run(brew(ctx), "install", "--cask", FONT_CASK)
+    ctx.changed(f"installed the font ({FONT_CASK})")
+    ctx.tell_person("restart Herdr: it reads the font list only when it starts")
+
+
+def settings(ctx, first_install):
+    path = APP_HOME / "settings.json"
+    if not path.exists():
+        raise Stop(f"{path} does not exist", "ask the person to open Herdr once, then run again")
+    data = read_json(path)
+    snippet = read_json(ctx.bundle / "settings" / "settings-snippet.json")
+    before = dict(data)
+    for k, v in snippet.items():
+        if first_install or k not in data:
+            data[k] = v
+    if ctx.theme:
+        data["theme"] = theme(ctx, ctx.theme)
+    elif "theme" not in data:
+        raise Stop("no theme is set and none was chosen",
+                   "ask the person which theme they want (see HANDOFF.md 'Theme'), then run again with --theme <name or file>")
+    if data != before:
+        write_json(ctx, path, data)
+        ctx.changed(f"merged {', '.join(sorted(k for k in data if data.get(k) != before.get(k)))} into {path}")
+    else:
+        ctx.ok(f"{path} has the bundle's settings")
+    r = ctx.run("defaults", "read", "dev.herdr.app", "AppleFontSmoothing", check=False)
+    if r.stdout.strip() != "0":
+        ctx.run("defaults", "write", "dev.herdr.app", "AppleFontSmoothing", "-int", "0")
+        ctx.changed("turned macOS font smoothing off for Herdr")
+        ctx.tell_person("restart Herdr: font smoothing changes at its next start")
+    else:
+        ctx.ok("font smoothing is off for Herdr")
+
+
+def theme(ctx, choice):
+    """A preset name, the bundle's example (vira-graphene), a theme already in themes/, or a path to
+    a theme file the agent made from the person's terminal theme."""
+    themes = APP_HOME / "themes"
+    if choice == "vira-graphene":
+        copy_theme(ctx, ctx.bundle / "settings" / "themes" / "vira-graphene.json", themes)
+        return choice
+    if choice in PRESETS or (not Path(choice).suffix and (themes / f"{choice}.json").exists()):
+        return choice
+    src = Path(choice).expanduser()
+    if src.suffix == ".json" and src.is_file():
+        read_json(src)
+        copy_theme(ctx, src, themes)
+        return src.stem
+    raise Stop(f"--theme {choice} is neither a preset ({', '.join(sorted(PRESETS))}), vira-graphene, "
+               "a theme in themes/, nor a .json file", "run again with one of those")
+
+
+def copy_theme(ctx, src, themes):
+    dest = themes / src.name
+    if dest.exists() and dest.read_bytes() == src.read_bytes():
+        return
+    ctx.save(dest)
+    themes.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(src, dest)
+    ctx.changed(f"installed theme {dest}")
