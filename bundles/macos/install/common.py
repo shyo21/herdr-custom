@@ -43,6 +43,7 @@ class Ctx:
         self.out = out
         self.backup = HOME / f"herdr-backup-{datetime.date.today().isoformat()}"
         self.person = []  # what only the person can do, said at the end
+        self.port = None  # a login shell with no build here, ported by the agent (app.port)
         self.env = dict(os.environ)
         local_bin = str(HOME / ".local" / "bin")
         if local_bin not in self.env.get("PATH", "").split(":"):

@@ -32,7 +32,7 @@ macOS와 Windows용 [Herdr](https://herdr.dev) 데스크톱 앱 커스텀 설정
 ## 요구 사항과 참고
 
 - **Herdr 데스크톱 앱 0.1.21 이상**이 필요합니다(0.1.21과 `herdr-core` 0.1.23에서 확인했습니다). 더 낮은 버전이면 설치 스크립트가 업데이트를 제안합니다.
-- **macOS**: Apple Silicon macOS에서 Homebrew(앱과 글꼴 설치용), Command Line Tools(`python3` 3.9 이상, `swiftc`) 환경으로 확인했습니다. 자동 재개는 로그인 셸이 `zsh`, `bash`(3.2와 5), `fish`(4)일 때 동작하고, 설치 스크립트는 빈 홈 폴더에서도 돌려 확인했습니다.
+- **macOS**: Apple Silicon macOS에서 Homebrew(앱과 글꼴 설치용), Command Line Tools(`python3` 3.9 이상, `swiftc`) 환경으로 확인했습니다. 자동 재개는 로그인 셸이 `zsh`, `bash`(3.2와 5), `fish`(4)일 때 동작합니다. 다른 로그인 셸이면 설치 스크립트가 멈추고, 동의하시면 에이전트가 자동 재개의 셸 쪽을 그 셸에 맞게 옮겨 쓰며 나머지는 그대로 설치됩니다. 설치 스크립트는 빈 홈 폴더에서도 돌려 확인했습니다.
 - **Windows**:
   - 설치 스크립트는 Windows 기본 PowerShell 5.1에서 시작하고, 자동 재개의 셸 훅에 필요한 PowerShell 7(`pwsh`)이 없으면 동의를 받아 `winget`으로 설치합니다. 대화 기록과 알림을 맡는 C# 프로그램은 Windows 기본 .NET Framework `csc.exe`로 컴파일합니다.
   - **Windows 네이티브 모드**를 전제로 합니다. Herdr 0.1.19의 `Settings > Machines`에서 WSL 로컬 모드를 켜면 로컬 터미널, `hc`, 로컬 모드의 `exec()`가 Linux WSL 안에서 돌므로 PowerShell 자동 재개와 WinRT 알림은 동작하지 않습니다.

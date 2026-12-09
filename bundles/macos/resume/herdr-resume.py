@@ -7,9 +7,11 @@ shell's prompt hook can skip hc while the agent is still running.
 
   mark claude                                SessionStart hook; the hook JSON on stdin
   mark opencode <session> <dir> <pid>        opencode TUI plugin
-  start <shell pid> [zsh|bash|fish]          the terminal's top shell at startup: prints
+  start <shell pid> [zsh|bash|fish|<port>]   the terminal's top shell at startup: prints
                                              code for that shell (zsh when omitted) that
-                                             reopens the session, or nothing
+                                             reopens the session, or nothing. A shell with
+                                             no build here names its port, shells/<port>.py
+                                             beside this file
   prompt <exit code>                         a prompt in any shell of the terminal after the
                                              agent ended: drops the record on code 0
   command                                    a command about to run in any shell of the
@@ -31,8 +33,10 @@ terminal.
 Recording an agent also deletes the flags of terminals the core no longer lists:
 a tab closed while its agent ran leaves one, with no shell left to delete it.
 """
+import importlib.util
 import json
 import os
+import re
 import shlex
 import subprocess
 import sys
@@ -232,10 +236,37 @@ SHELLS = {
     "bash": (shlex.quote, "printf '%s\\n' {}", "cd -- {} && {}", "_herdr_resume_exit=$?"),
     "fish": (fish_quote, "printf '%s\\n' {}", "cd {}; and {}", "set -g _herdr_resume_exit $status"),
 }
+# What a shell side relies on: the subcommands, their arguments and outputs, and the tuple a port's
+# shells/<name>.py gives as SHELL. Bump it with any change a ported shell side has to follow:
+# install.sh then stops for every port until it is brought up to date (resume/DESIGN.md).
+SHELL_API = 1
+
+
+def shell_code(kind):
+    """The SHELLS entry for kind; for a shell with no build here, the one its port defines."""
+    if kind in SHELLS:
+        return SHELLS[kind]
+    if not re.fullmatch(r"[A-Za-z0-9_-]+", kind):
+        raise Fail(f"모르는 셸입니다: {kind}")
+    path = Path(__file__).resolve().parent / "shells" / f"{kind}.py"
+    if not path.is_file():
+        raise Fail(f"모르는 셸입니다: {kind} ({path} 가 없습니다)")
+    spec = importlib.util.spec_from_file_location(f"herdr_resume_shell_{kind}", path)
+    if spec is None or spec.loader is None:
+        raise Fail(f"{path} 를 모듈로 읽지 못했습니다")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    if getattr(mod, "API", None) != SHELL_API:
+        raise Fail(f"{path} 의 API 는 {getattr(mod, 'API', None)} 이고 이 스크립트는 {SHELL_API} 입니다")
+    code = getattr(mod, "SHELL", None)
+    if not (isinstance(code, tuple) and len(code) == 4 and callable(code[0])
+            and all(isinstance(s, str) for s in code[1:])):
+        raise Fail(f"{path} 의 SHELL 이 (따옴표 함수, 출력, 이동과 실행, 종료 코드 보관) 네 칸이 아닙니다")
+    return code
 
 
 def start(shell, kind):
-    quote, say, run, keep = SHELLS[kind]
+    quote, say, run, keep = shell_code(kind)
     t = env("HC_TERMINAL_ID")
     info = get(t)
     rec = labels(info)
@@ -329,10 +360,7 @@ def main(argv):
     elif len(argv) == 5 and argv[:2] == ["mark", "opencode"]:
         mark_opencode(*argv[2:])
     elif len(argv) in (2, 3) and argv[0] == "start":
-        kind = argv[2] if len(argv) == 3 else "zsh"
-        if kind not in SHELLS:
-            raise Fail(f"모르는 셸입니다: {kind}")
-        start(int(argv[1]), kind)
+        start(int(argv[1]), argv[2] if len(argv) == 3 else "zsh")
     elif len(argv) == 2 and argv[0] == "prompt":
         if not argv[1].isdigit():
             raise Fail(f"종료 코드가 숫자가 아닙니다: {argv[1]}")
