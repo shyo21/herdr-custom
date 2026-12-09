@@ -3,7 +3,8 @@
 // LICENSE-APACHE at the top of this bundle. Changes from it: unnamed tabs show
 // their position number, in the tab bar and in the hidden-tab list, instead of
 // an agent's session title; no tooltip on the active tab; scrolling over the tab
-// bar never switches tabs, and the strip stays where it was scrolled.
+// bar never switches tabs, and the strip stays where it was scrolled; the
+// hidden-tab counts are taken where the strip settles after a scroll past an end.
 import { View, div, svg, image, PathBuilder, Background } from "gpui-kit";
 import { Button, h_flex, v_flex, ScrollHandle } from "gpui-base";
 import { spaces, panes, checking, run, openOverlay, closeOverlay, props, theme, window, shared, setShared, layout, settings } from "herdr";
