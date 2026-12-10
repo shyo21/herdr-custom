@@ -506,7 +506,10 @@ check "  r5 자식의 기록은 남아 부모가 읽을 수 있습니다" S-C "$
 check "r4b 탭이 있는 hc 자식은 스스로 다시 엽니다" ok "$(wait_for 15 in_log "claude --resume S-H1 | $D/w/ct" && echo ok)"
 check "r4c 부모가 먼저 끝난 탭 자식도 다시 엽니다" ok "$(wait_for 15 in_log "claude --resume S-H2 | $D/w/co" && echo ok)"
 fresh cq
+# cq's record went at its prompt (c3), so start() never reads it: r4d holds whatever
+# start() does with a tab. r4, r4b and r4c hold that rule.
 check "r4d 사람이 끝낸 탭 자식은 다시 열지 않습니다" 0 "$(count "--resume S-H3")"
+wait_for 15 in_log "claude --resume S-D"
 check "r6 같은 대화가 두 곳에 있으면 한 곳에서만 엽니다" 1 "$(count "--resume S-D")"
 check "  r7 나중에 기록된 터미널에서 엽니다" 1 "$(count "claude --resume S-D | $D/w/d2")"
 check "  r8 다른 쪽에는 안내 한 줄을 찍습니다" 나옴 "$(has "$(screen d1)" "[재개 안 함] 같은 대화를 $D2 에서 엽니다")"

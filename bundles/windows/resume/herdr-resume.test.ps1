@@ -532,6 +532,8 @@ try {
     Check 'r4b 탭이 있는 hc 자식은 스스로 다시 엽니다' ok (OkIf (WaitFor 20 { InLog "claude --resume S-H1 | $D\w\ct" }))
     Check 'r4c 부모가 먼저 끝난 탭 자식도 다시 엽니다' ok (OkIf (WaitFor 20 { InLog "claude --resume S-H2 | $D\w\co" }))
     Fresh cq
+    # cq's record went at its prompt (c3), so Invoke-Start never reads it: r4d holds whatever Invoke-Start does with a tab.
+    # r4, r4b and r4c hold that rule.
     Check 'r4d 사람이 끝낸 탭 자식은 다시 열지 않습니다' 0 (Count '--resume S-H3')
     $null = WaitFor 20 { InLog 'claude --resume S-D' }
     Check 'r6 같은 대화가 두 곳에 있으면 한 곳에서만 엽니다' 1 (Count '--resume S-D')
