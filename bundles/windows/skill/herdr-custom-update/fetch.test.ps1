@@ -9,24 +9,25 @@ function Check([string]$Name, [bool]$Ok, [string]$Detail = '') {
     if ($Ok) { $script:passed++; Write-Output "ok   $Name" } else { $script:failed++; Write-Output "FAIL $Name $Detail" }
 }
 
-# Serves <dir>\release with the status in <dir>\status at /release, and <dir>\asset at /asset,
-# adding a line to <dir>\downloads for each asset download.
+# Serves $state.release with $state.status at /release and $state.asset at /asset, counting asset
+# downloads in $state.downloads. The answers stay in memory: a file the test has just written can
+# be held open by a virus scan when the server reads it.
 $root = Join-Path ([IO.Path]::GetTempPath()) "herdr-fetch-test-$([guid]::NewGuid().ToString('N'))"
-$srv = Join-Path $root 'server'
-New-Item -ItemType Directory -Force $srv | Out-Null
+New-Item -ItemType Directory -Force $root | Out-Null
+$state = [hashtable]::Synchronized(@{ status = 200; release = [byte[]]@(); asset = [byte[]]@(); downloads = 0 })
 $listener = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback, 0)
 $listener.Start()
 $base = "http://127.0.0.1:$($listener.LocalEndpoint.Port)"
-$job = Start-ThreadJob -ArgumentList $listener, $srv -ScriptBlock {
-    param($l, $dir)
+$job = Start-ThreadJob -ArgumentList $listener, $state -ScriptBlock {
+    param($l, $st)
     while ($true) {
         $c = $l.AcceptTcpClient()
         try {
             $s = $c.GetStream(); $r = [IO.StreamReader]::new($s)
             $path = ($r.ReadLine() -split ' ')[1]
             while ($r.ReadLine()) { }
-            if ($path -eq '/release') { $code = [int](Get-Content (Join-Path $dir 'status') -Raw); $body = [IO.File]::ReadAllBytes((Join-Path $dir 'release')) }
-            elseif ($path -eq '/asset') { Add-Content (Join-Path $dir 'downloads') 'x'; $code = 200; $body = [IO.File]::ReadAllBytes((Join-Path $dir 'asset')) }
+            if ($path -eq '/release') { $code = $st.status; $body = $st.release }
+            elseif ($path -eq '/asset') { $st.downloads++; $code = 200; $body = $st.asset }
             else { $code = 404; $body = [byte[]]@() }
             $head = [Text.Encoding]::ASCII.GetBytes("HTTP/1.1 $code X`r`nContent-Length: $($body.Length)`r`nConnection: close`r`n`r`n")
             $s.Write($head, 0, $head.Length); $s.Write($body, 0, $body.Length); $s.Flush()
@@ -55,13 +56,12 @@ function New-Zip([object]$Build = 'b-new', [string]$Folder = $Top, [string]$Stam
 }
 
 function Set-Release([int]$Status, [string]$Body) {
-    Set-Content -LiteralPath (Join-Path $srv 'status') "$Status" -NoNewline
-    [IO.File]::WriteAllText((Join-Path $srv 'release'), $Body)
+    $state.status = $Status; $state.release = [Text.Encoding]::UTF8.GetBytes($Body)
 }
 
 function Publish([string]$Tag = '2026-12-20', [byte[]]$Data = $null, [object]$Digest = $null, [string]$Name = "$Top.zip", [bool]$Url = $true) {
     if ($null -eq $Data) { $Data = New-Zip }
-    [IO.File]::WriteAllBytes((Join-Path $srv 'asset'), $Data)
+    $state.asset = $Data
     $hash = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($Data)).ToLowerInvariant()
     $asset = [ordered]@{ name = $Name; digest = $(if ($null -eq $Digest) { "sha256:$hash" } else { $Digest }) }
     if ($Url) { $asset['browser_download_url'] = "$base/asset" }
@@ -78,11 +78,11 @@ function Reset-Case {
     $script:local = Join-Path $root "local-$([guid]::NewGuid().ToString('N'))"
     $script:tmp = Join-Path $root "tmp-$([guid]::NewGuid().ToString('N'))"
     New-Item -ItemType Directory -Force $script:local, $script:tmp | Out-Null
-    Remove-Item -LiteralPath (Join-Path $srv 'downloads') -ErrorAction SilentlyContinue
+    $state.downloads = 0
     Set-Record '{"bundle": "2026-12-11", "build": "b-old", "paste": "no"}'
 }
 
-function Downloads { $f = Join-Path $srv 'downloads'; if (Test-Path $f) { @(Get-Content $f).Count } else { 0 } }
+function Downloads { $state.downloads }
 
 function Run-Fetch([string]$Api = "$base/release") {
     $saved = $env:LOCALAPPDATA, $env:TMP, $env:TEMP, $env:HERDR_CUSTOM_UPDATE_API
@@ -141,6 +141,14 @@ try {
     Check-Failed 'a tag that is not a date fails' (Run-Fetch) @("the latest release's tag 'v1.0' is not a date")
     Reset-Case; Set-Release 403 '{"message": "API rate limit exceeded"}'
     Check-Failed 'an error from GitHub fails with its code' (Run-Fetch) @('GitHub answered 403', 'API rate limit exceeded')
+    Reset-Case; Set-Release 200 '[1]'
+    Check-Failed 'an answer that is not an object fails' (Run-Fetch) @("the latest release's tag '' is not a date")
+    Reset-Case; Set-Release 200 '{"tag_name": 20261220, "assets": []}'
+    Check-Failed 'a tag that is not a string fails' (Run-Fetch) @("the latest release's tag '20261220' is not a date")
+    Reset-Case; Set-Release 200 '{"tag_name": "2026-12-20"}'
+    Check-Failed 'a release without assets fails' (Run-Fetch) @("release 2026-12-20 has no $Top.zip")
+    Reset-Case; Set-Release 200 '{"tag_name": "2026-12-20", "assets": null}'
+    Check-Failed 'a release whose assets are null fails' (Run-Fetch) @("release 2026-12-20 has no $Top.zip")
     Reset-Case; Set-Release 200 '<html>'
     Check-Failed 'an answer that is not JSON fails' (Run-Fetch) @('is not JSON')
     Reset-Case
@@ -164,6 +172,8 @@ try {
     Check 'a record without a build id downloads nothing' ((Downloads) -eq 0)
     Reset-Case; Set-Record '{"build": "b-old"}'
     Check-Failed 'a record without a date fails' (Run-Fetch) @('names no bundle date')
+    Reset-Case; Set-Record '{"bundle": "soon", "build": "b-old"}'
+    Check-Failed 'a record whose date is not a date fails' (Run-Fetch) @('names no bundle date')
     Reset-Case; Set-Record '[1]'
     Check-Failed 'a record that is not an object fails' (Run-Fetch) @('names no bundle date')
     Reset-Case; Set-Record '{'
