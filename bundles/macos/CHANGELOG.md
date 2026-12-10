@@ -8,22 +8,35 @@ Tell them, then follow the "Updating an earlier install" section of
 
 ## 2026-12-10
 
-- **Sub-sessions (new).** When you ask an agent for a session that belongs
-  to the current one ("open it as a sub-session of this one", in any
-  language), the skill has it open an `hc run` child with its own tab,
-  placed after the parent's tab. It keeps running when the parent closes,
-  and the sidebar shows it under the parent while the parent runs. When
-  you ask for work in another session that split off from the current
-  work, the agent asks first; any other request still gets an independent
-  tab. The child is started the way the app starts agent tabs, so your
-  shell setup is loaded, and it sends nothing back to the parent unless you
-  ask for a report.
-- **Sub-sessions reopen after a reboot (changed).** Auto-resume left every
-  `hc run` child to its parent, so a child came back as an empty shell. A
-  child with a tab (a `herdr.space` label) now reopens its own conversation
-  like a tab you opened, also when its parent closed first; children
-  without a tab stay their parent's, and the skill's reboot procedure covers
-  only those.
+- **Session groups in the sidebar (new).** The `Herdr-Custom` layout now
+  uses `sheet-side-custom`, Herdr 0.1.21's sidebar with one addition
+  (`sidebar/SIDEBAR.md`). In the agents list sorted "Grouped by space", a
+  space's groups come first, each under a foldable header with its own
+  color; the other sessions follow. Right-click a session to move it into a
+  group (Move to group, a panel that opens on hover), into a new one or
+  out; right-click a header to rename it, pick its color (six presets, or a
+  picker with a hex field) or delete it. Drag sessions into, out of and
+  within groups, and drag a header to move a whole group. A group stays,
+  even empty, until deleted. Nothing restarts. The tab bar follows the list:
+  a group's tabs sit together, groups first, so tab numbers change as
+  sessions join, leave or move, and a tab dragged out of its group's run in
+  the tab bar goes back. Agents do the same with
+  `herdr-group` (`herdr-group.py`, installed with the mod), which asks the sidebar:
+  the skill has an agent that opens a new session tab propose a group with
+  related sessions of that space, its own included, and group sessions when
+  asked, showing the list first unless the person named every member and
+  name; it groups nothing without the person's yes. The installer adds the
+  mod and the command in its tabbar step; `--yes sidebar` replaces an
+  edited copy. The layout's four sidebar blocks change, so an update stops
+  once at the layout: an earlier layout nobody edited differs from the
+  shipped one only in those four `"mod"` lines, and `--yes layout` is then
+  safe.
+- **Children with a tab reopen after a reboot (changed).** Auto-resume left
+  every `hc run` child to its parent, so a child came back as an empty
+  shell. A child with a tab (a `herdr.space` label) now reopens its own
+  conversation like a tab you opened, also when its parent closed first;
+  children without a tab stay their parent's, and the skill's reboot
+  procedure covers only those.
 - **A login shell other than zsh, bash or fish (fixed).** `install.sh`
   stopped at the app step, and stopped there again when run the way its
   `NEXT:` said; that run also left out auto-resume's script, Claude Code

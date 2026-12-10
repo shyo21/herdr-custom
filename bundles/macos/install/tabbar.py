@@ -1,9 +1,12 @@
-"""The sheet-tabs-custom tab bar mod and the Herdr-Custom layout that uses it and toast-custom."""
+"""The sheet-tabs-custom tab bar and sheet-side-custom sidebar mods, and the Herdr-Custom layout that uses them
+and toast-custom."""
 import json
 
 from common import APP_HOME, Fail, consent_stop, place, read_json
 
 TABBAR_FILES = ("main.js", "mod.json", "sidebar.js", "foot-left.svg", "foot-right.svg", "preview.svg")
+SIDEBAR_FILES = ("agents.js", "groupmenus.js", "groups.js", "live.js", "main.js", "menus.js", "mod.json", "sidebar.js",
+                 "spaces.js")
 
 
 def tabbar(ctx):
@@ -12,7 +15,21 @@ def tabbar(ctx):
         place(ctx, ctx.bundle / "tabbar" / "sheet-tabs-custom" / f, dest / f, f"tabbar/sheet-tabs-custom/{f}", "tabbar")
     ctx.herdr("check", str(dest))
     ctx.ok("herdr-app check passed for sheet-tabs-custom")
+    sidebar(ctx)
     layout(ctx, ctx.bundle / "layout" / "Herdr-Custom.json")
+
+
+def sidebar(ctx):
+    dest = APP_HOME / "mods" / "sheet-side-custom"
+    # The folders herdr-group's requests and the sidebar's answers pass through, there before the
+    # mod (re)loads and starts watching.
+    for d in ("requests", "results"):
+        (APP_HOME / "groups" / d).mkdir(parents=True, exist_ok=True)
+    for f in SIDEBAR_FILES:
+        place(ctx, ctx.bundle / "sidebar" / "sheet-side-custom" / f, dest / f, f"sidebar/sheet-side-custom/{f}", "sidebar")
+    place(ctx, ctx.bundle / "sidebar" / "herdr-group.py", dest / "herdr-group.py", "sidebar/herdr-group.py", "sidebar")
+    ctx.herdr("check", str(dest))
+    ctx.ok("herdr-app check passed for sheet-side-custom")
 
 
 def same_layout(a, b):

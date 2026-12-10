@@ -1,6 +1,8 @@
-# The sheet-tabs-custom tab bar mod and the Herdr-Custom layout. Dot-sourced by main.ps1.
+# The sheet-tabs-custom tab bar and sheet-side-custom sidebar mods, and the Herdr-Custom layout.
+# Dot-sourced by main.ps1.
 
 $script:TabbarFiles = @('main.js', 'mod.json', 'sidebar.js', 'foot-left.svg', 'foot-right.svg', 'preview.svg')
+$script:SidebarFiles = @('agents.js', 'groupmenus.js', 'groups.js', 'live.js', 'main.js', 'menus.js', 'mod.json', 'sidebar.js', 'spaces.js')
 
 function Install-Tabbar([bool]$WithPaste) {
     $dir = Join-Path $script:AppHome 'mods\sheet-tabs-custom'
@@ -9,7 +11,21 @@ function Install-Tabbar([bool]$WithPaste) {
     }
     Herdr @('check', $dir) | Out-Null
     Ok 'herdr-app check passed for sheet-tabs-custom'
+    Install-Sidebar
     Install-Layout $WithPaste
+}
+
+function Install-Sidebar {
+    $dir = Join-Path $script:AppHome 'mods\sheet-side-custom'
+    # The folders herdr-group's requests and the sidebar's answers pass through, there before the
+    # mod (re)loads and starts watching.
+    New-Item -ItemType Directory -Force -Path (Join-Path $script:AppHome 'groups\requests'), (Join-Path $script:AppHome 'groups\results') | Out-Null
+    foreach ($f in $script:SidebarFiles) {
+        Install-File (Join-Path $script:Bundle "sidebar\sheet-side-custom\$f") (Join-Path $dir $f) "sidebar/sheet-side-custom/$f" 'sidebar' | Out-Null
+    }
+    Install-File (Join-Path $script:Bundle 'sidebar\herdr-group.ps1') (Join-Path $dir 'herdr-group.ps1') 'sidebar/herdr-group.ps1' 'sidebar' | Out-Null
+    Herdr @('check', $dir) | Out-Null
+    Ok 'herdr-app check passed for sheet-side-custom'
 }
 
 # The layout with or without the Ctrl+V mod's block; the other shipped one is replaced without asking.

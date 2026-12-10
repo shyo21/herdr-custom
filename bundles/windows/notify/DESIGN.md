@@ -191,8 +191,8 @@ folder `herdr-app --skill` gives (`~\.config\herdr-app`):
    Ctrl+V mod) to `<app home>\layouts\Herdr-Custom.json` and switches to it;
    `herdr-app status` must show the layout and no errors. The layout is Herdr
    0.1.21's `main` with the mod named in its `toast` field, a zero-size watcher
-   block appended to the `work` column, and the tab bar pointed at
-   `sheet-tabs-custom`.
+   block appended to the `work` column, the tab bar pointed at
+   `sheet-tabs-custom`, and the four sidebar blocks at `sheet-side-custom`.
 
 ## Verify
 

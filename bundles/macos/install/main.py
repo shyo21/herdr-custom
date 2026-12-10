@@ -30,6 +30,7 @@ CONSENTS = {
     "opencode-plugin": "replace an edited opencode plugin",
     "toast-mod": "replace an edited toast-custom mod",
     "tabbar": "replace an edited sheet-tabs-custom mod",
+    "sidebar": "replace an edited sheet-side-custom mod",
     "layout": "replace a Herdr-Custom layout that differs from the shipped one",
     "skill": "replace an edited herdr skill",
     "old-pieces": "delete the mods and layout earlier copies left",
