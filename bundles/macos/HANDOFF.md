@@ -41,6 +41,11 @@ install.sh stops"). Then do steps 6 to 8. Shells and Claude Code sessions
 started before the update keep the old code until they restart; tell the
 person, and that a new tab, or one reboot, ends it.
 
+An install from this folder also has the `herdr-custom-update` skill: asked
+to update herdr-custom, an agent downloads the latest release, checks it
+against what is installed, and follows this section from the new folder
+only when the release differs.
+
 ## Steps
 
 1. **Move running work.** The app and the TUI do not share agents, and there
@@ -89,7 +94,11 @@ person, and that a new tab, or one reboot, ends it.
    - **settings**: merges `settings/settings-snippet.json` and the theme into
      the app's `settings.json`, and turns macOS font smoothing off for the app
      (`defaults write dev.herdr.app AppleFontSmoothing -int 0`).
-   - **skill**: `skill/herdr/` to `~/.claude/skills/herdr/`.
+   - **skill**: `skill/herdr/` to `~/.claude/skills/herdr/`, and the update
+     skill `skill/herdr-custom-update/` to both
+     `~/.claude/skills/herdr-custom-update/` and
+     `~/.agents/skills/herdr-custom-update/`, the folder Codex and
+     Antigravity CLI read skills from.
    - **resume**: auto-resume after a reboot (`resume/DESIGN.md`) for zsh,
      bash or fish: the script, the shell file and its rc lines, the Claude
      Code hook, the opencode plugin for opencode 2.x, then the test suite on
@@ -123,6 +132,11 @@ person, and that a new tab, or one reboot, ends it.
      the tab bar follows the groups (`sidebar/SIDEBAR.md`).
    - After a reboot, a parent reopens its `hc run` children without a tab
      from the `resume.*` labels auto-resume writes.
+   - Updates. Asking an agent to update herdr-custom (Claude Code, OpenCode,
+     Codex or Antigravity CLI) runs `herdr-custom-update`: it installs the
+     latest release only when it differs from this install, and says so
+     when there is nothing new. From this install on, an update needs no
+     folder handed over by hand.
 
 6. **Check with the person** what only they can see:
    - Notifications: run `notify/fake-agent.sh` as `notify/DESIGN.md`

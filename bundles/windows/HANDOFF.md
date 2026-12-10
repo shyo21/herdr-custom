@@ -45,6 +45,11 @@ Ctrl+V mod: `install.ps1` stops to have you ask (step 4). Then do steps 7 to
 9. Shells started before the update run the old code until they restart;
 tell the person, and that a new tab, or one reboot, ends it.
 
+An install from this folder also has the `herdr-custom-update` skill: asked
+to update herdr-custom, an agent downloads the latest release, checks it
+against what is installed, and follows this section from the new folder
+only when the release differs.
+
 ## Steps
 
 1. **Move running work.** The app and the TUI do not share agents, and there
@@ -111,7 +116,11 @@ tell the person, and that a new tab, or one reboot, ends it.
      wide; Windows registers it as `D2KodingLigature Nerd Font Mono`.
    - **settings**: merges `settings/settings-snippet.json` and the theme into
      the app's `settings.json`.
-   - **skill**: `skill/herdr/` to `~/.claude/skills/herdr/`.
+   - **skill**: `skill/herdr/` to `~/.claude/skills/herdr/`, and the update
+     skill `skill/herdr-custom-update/` to both
+     `~/.claude/skills/herdr-custom-update/` and
+     `~/.agents/skills/herdr-custom-update/`, the folder Codex and
+     Antigravity CLI read skills from.
    - **resume**: auto-resume after a reboot (`resume/DESIGN.md`): the scripts
      and the compiled record program in `~/.claude/herdr-resume/`, the last
      lines of the PowerShell 7 profile, the Claude Code hook, the opencode
@@ -152,6 +161,11 @@ tell the person, and that a new tab, or one reboot, ends it.
    - The skill lists both the POSIX (`env -u HC_TERMINAL_ID hc send …`) and
      PowerShell (`& { $k = $env:HC_TERMINAL_ID; … }`) forms for unwrapped
      `hc send`.
+   - Updates. Asking an agent to update herdr-custom (Claude Code, OpenCode,
+     Codex or Antigravity CLI) runs `herdr-custom-update`: it installs the
+     latest release only when it differs from this install, and says so
+     when there is nothing new. From this install on, an update needs no
+     folder handed over by hand.
 
 7. **Check with the person** what only they can see:
    - Notifications: run `pwsh -ExecutionPolicy Bypass -File notify\fake-agent.ps1`

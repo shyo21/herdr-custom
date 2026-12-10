@@ -24,7 +24,7 @@ FEATURES = ["app", "font", "settings", "skill", "resume", "notify", "tabbar", "c
 CONSENTS = {
     "herdr-update": "update Herdr to 0.1.21 or newer (restarts the Herdr window)",
     "tui-skill": "remove the herdr TUI's skill and its skills-CLI lock entry",
-    "skill-folder": "remove files this bundle never shipped from the herdr skill folder",
+    "skill-folder": "remove files this bundle never shipped from a skill folder it installs",
     "resume-script": "replace an edited ~/.claude/herdr-resume/herdr-resume.py",
     "resume-shell": "replace an edited shell file of auto-resume",
     "opencode-plugin": "replace an edited opencode plugin",
@@ -32,7 +32,7 @@ CONSENTS = {
     "tabbar": "replace an edited sheet-tabs-custom mod",
     "sidebar": "replace an edited sheet-side-custom mod",
     "layout": "replace a Herdr-Custom layout that differs from the shipped one",
-    "skill": "replace an edited herdr skill",
+    "skill": "replace an edited file of a skill this bundle installs",
     "old-pieces": "delete the mods and layout earlier copies left",
     "ported-shell": "the agent ported auto-resume's shell side to a login shell this bundle has no build for, "
                     "and the person agreed",
@@ -44,6 +44,17 @@ CONSENTS = {
 def bundle_date(bundle):
     m = re.search(r"^## (\d{4}-\d{2}-\d{2})$", (bundle / "CHANGELOG.md").read_text(), re.M)
     return m.group(1) if m else None
+
+
+def build_id(bundle):
+    """The id build.py gave this bundle, or None when it runs from a repository checkout."""
+    stamp = bundle / "install" / "build.json"
+    if not stamp.exists():
+        return None
+    b = read_json(stamp)
+    if not (isinstance(b, dict) and isinstance(b.get("id"), str)):
+        raise Fail(f"{stamp} names no build id; this folder is damaged, unzip the release again")
+    return b["id"]
 
 
 def main(argv):
@@ -80,7 +91,9 @@ def main(argv):
         "cleanup": lambda: cleanup.cleanup(ctx),
     }
     kept = {}
+    build = None
     try:
+        build = build_id(bundle)
         kept = read_json(record) if record.exists() else {}
         if not isinstance(kept, dict):
             raise Stop(f"{record} holds a {type(kept).__name__}, not an object",
@@ -102,6 +115,11 @@ def main(argv):
     new = dict(kept)
     if only == FEATURES:
         new.update(bundle=bundle_date(bundle), shell=ctx.env.get("SHELL"))
+        # No id is recorded rather than an earlier zip's: herdr-custom-update then says it
+        # cannot compare, instead of comparing against what is no longer installed.
+        new.pop("build", None)
+        if build:
+            new["build"] = build
         if not ctx.port:
             new.pop("ported_shell", None)
         if not ctx.no_resume:
