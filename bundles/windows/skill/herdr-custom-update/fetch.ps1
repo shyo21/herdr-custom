@@ -12,6 +12,14 @@ $DateRx = '^\d{4}-\d{2}-\d{2}$'
 
 function Fail([string]$Why) { throw [Management.Automation.RuntimeException]::new("FAILED-REASON:$Why") }
 
+# The message of an exception and of each exception inside it: the outer one alone often says only
+# that sending the request failed.
+function Get-Reason([Exception]$E) {
+    $parts = @()
+    for ($x = $E; $null -ne $x; $x = $x.InnerException) { if ($parts -notcontains $x.Message) { $parts += $x.Message } }
+    return $parts -join ' / '
+}
+
 function Get-Bytes([string]$Url, [string]$Accept) {
     $h = @{ Accept = $Accept; 'User-Agent' = 'herdr-custom-update' }
     try {
@@ -21,7 +29,7 @@ function Get-Bytes([string]$Url, [string]$Accept) {
         if ($body.Length -gt 300) { $body = $body.Substring(0, 300) }
         Fail "GitHub answered $([int]$_.Exception.Response.StatusCode) for ${Url}: $body"
     } catch {
-        Fail "could not reach ${Url}: $($_.Exception.Message)"
+        Fail "could not reach ${Url}: $(Get-Reason $_.Exception)"
     }
     if ($r.Content -is [byte[]]) { return , $r.Content }
     return , [Text.Encoding]::UTF8.GetBytes($r.Content)
