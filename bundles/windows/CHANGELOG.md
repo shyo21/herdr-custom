@@ -8,6 +8,13 @@ Tell them, then follow the "Updating an earlier install" section of
 
 ## 2026-12-10
 
+- **New tabs open in the agent's own space (changed).** The skill had an
+  agent open each tab in a space named after the tab's repository, making
+  that space when it was missing, so tabs landed in spaces the person never
+  asked for. Now every tab an agent opens goes in the space of the agent's
+  own tab, with the folder the work needs; another space only when the
+  person names one, for that tab only, and a missing space is made only on
+  their yes. An agent outside a Herdr tab asks which space to use.
 - **Session groups in the sidebar (new).** The `Herdr-Custom` layout now
   uses `sheet-side-custom`, Herdr 0.1.21's sidebar with one addition
   (`sidebar/SIDEBAR.md`). In the agents list sorted "Grouped by space", a
