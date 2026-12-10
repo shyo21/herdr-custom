@@ -58,37 +58,44 @@ herdr-app do tab.new --space <space id> --focus false --folder /path/to/repo --a
 
 ## Groups
 
-Herdr's sidebar, sorted "Grouped by space", shows the sessions that carry the
-same group label under one foldable header inside their space. A group is
-nothing but that label on each member's terminal,
-`herdr-custom.group=<name>`: it changes at any time without restarting
-anything, it lives in one space (the same name in two spaces is two groups),
-and it is gone once its last member leaves. A terminal whose parent is still
-running stays under its parent's row and is never grouped.
-
-The sessions of a space in tab order, each with its terminal, group, parent
-and title:
+Herdr's sidebar, sorted "Grouped by space", shows a space's session groups
+first, each under a foldable header with its color, and the other sessions
+after them. The sidebar keeps the groups, their order, colors and members.
+Change them only with `herdr-group`, which asks the sidebar and prints the
+space as it now is (JSON), or exits 1 with the sidebar's reason:
 
 ```sh
-herdr-app ls | jq -r --arg s <space id> '.spaces[] | select(.id == $s) | .tabs | to_entries[] | "\(.key + 1)\t\(.value.terminals[0].terminal // "-")"' |
-  while IFS=$'\t' read -r n t; do
-    [ "$t" = "-" ] && continue
-    hc get "$t" --json | jq -r --arg n "$n" '[$n, .address, (.labels["herdr-custom.group"] // "-"), (.parent // "-"), (.title // "")] | @tsv'
-  done
+python3 ~/.config/herdr-app/mods/sheet-side-custom/herdr-group.py <command> ...   # macOS
+pwsh -NoProfile -File "$HOME\.config\herdr-app\mods\sheet-side-custom\herdr-group.ps1" <command> ...   # Windows
 ```
 
-Join or move with `hc label <t> 'herdr-custom.group=<name>'`, leave with
-`hc label <t> 'herdr-custom.group='`; it prints the terminal, so send its
-output to `/dev/null` (`| Out-Null` in PowerShell).
+| command | does |
+|---|---|
+| `list [--all]` | the space's groups with their sessions (terminal, tab number, title), then the sessions in none |
+| `new NAME [TERMINAL ...]` | a group below the space's other groups, with those sessions |
+| `move GROUP TERMINAL ...` | sessions into another group of their own space |
+| `remove TERMINAL ...` | sessions out of their group; the group stays |
+| `rename NAME NEW_NAME` | the group keeps its color and place |
+| `color NAME COLOR` | `ansi1` to `ansi6` (the space colors) or a hex value |
+| `ungroup NAME` | deletes the group; its sessions become ungrouped |
+
+`--space` takes a space's id or name; without it, the command uses the space
+of the terminals given, else your own. A group lives in one space, and a new
+one gets a color no other group there uses. A group stays, even empty, until
+it is ungrouped. A terminal whose parent is running stays under its parent
+and cannot be grouped. The sidebar answers only while Herdr is open with the
+Herdr-Custom layout; when the command says it got no answer, tell the
+person.
 
 **When you open a new session tab**, asked to or on your own: open it as an
 ordinary tab, as "Which space a tab goes in" says. Then, in the same reply,
-read the sessions of that space and judge which are about the same work as
-the new one, your own session included. If any are, tell the person which
-sessions (tab number and a few words each) would go into which group, an
-existing one or a new one with the name you suggest, and ask. If none are,
-say nothing about groups. Helpers you run for your own work (`hc run --bg`
-reviewers and the like) are not sessions here.
+read that space with `herdr-group list` and judge which sessions are about
+the same work as the new one, your own session included. If any are, tell
+the person which sessions (tab number and a few words each) would go into
+which group, an existing one (empty ones too) or a new one with the name you
+suggest, and ask. If none are, say nothing about groups. A session can join
+a group once its agent shows in the sidebar. Helpers you run for your own
+work (`hc run --bg` reviewers and the like) are not sessions here.
 
 **When the person asks you to group sessions**, and their words name every
 member and every group's name, group them and tell them the result: the
@@ -100,7 +107,8 @@ plan and names every member and name is done as said; one that leaves any
 of it open gets the revised list shown again first. A no, or no answer,
 changes nothing. Judge again at the next session you open, and when they
 gave a reason for turning an earlier proposal down in this conversation,
-shape the next one by it. Never change a group in any other way.
+shape the next one by it. When the person asks you to rename, recolor or
+ungroup a group, do as they say. Never change a group in any other way.
 
 ## After a reboot: reopening your children
 

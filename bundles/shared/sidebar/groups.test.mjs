@@ -1,67 +1,150 @@
-// node --test bundles/shared/sidebar/groups.test.mjs
+// node --test sidebar/groups.test.mjs
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  GROUP_LABEL, arrange, cleanName, colorIndex, groupName, groupable, labelArg, rowMenu,
+  PRESETS, apply, arrange, autoColor, cleanName, moveTargets, parseColor, readStore,
 } from "./sheet-side-custom/groups.js";
 
-const item = (address, group = null) => ({ address, group });
-const of = it => it.group;
-const addresses = list => list.map(it => it.address);
+// Terminals t1..t4 sit in space S, t9 in space T; t5 is a child whose parent runs; t6 is a shell.
+const env = {
+  spaceOf: t => ({ t1: "S", t2: "S", t3: "S", t4: "S", t5: "S", t6: "S", t9: "T" })[t] ?? null,
+  parentRunning: t => t === "t5",
+  isAgent: t => t !== "t6",
+};
+const run = (store, op) => apply(store, op, env);
+const names = (store, space) => (store[space] ?? []).map(g => g.name);
+const group = (store, space, name) => store[space].find(g => g.name === name);
 
-test("groups come first, in the order of their first member; members keep tab order", () => {
-  const items = [item("t1"), item("t2", "B"), item("t3", "A"), item("t4", "B"), item("t5"), item("t6", "A")];
-  const { groups, loose } = arrange(items, of);
-  assert.deepEqual(groups.map(g => g.name), ["B", "A"]);
-  assert.deepEqual(addresses(groups[0].members), ["t2", "t4"]);
-  assert.deepEqual(addresses(groups[1].members), ["t3", "t6"]);
-  assert.deepEqual(addresses(loose), ["t1", "t5"]);
+test("a new group goes below the space's existing groups, with the terminals given", () => {
+  let s = run({}, { op: "new", space: "S", name: "A", terminals: ["t1"] });
+  s = run(s, { op: "new", space: "S", name: "B", terminals: ["t2", "t3"] });
+  assert.deepEqual(names(s, "S"), ["A", "B"]);
+  assert.deepEqual(group(s, "S", "B").members, ["t2", "t3"]);
 });
 
-test("a space with no group has every row loose, in order", () => {
-  const { groups, loose } = arrange([item("t1"), item("t2")], of);
-  assert.deepEqual(groups, []);
-  assert.deepEqual(addresses(loose), ["t1", "t2"]);
+test("a group stays, empty, when its last member leaves; only ungroup deletes it", () => {
+  let s = run({}, { op: "new", space: "S", name: "A", terminals: ["t1"] });
+  s = run(s, { op: "remove", terminals: ["t1"] });
+  assert.deepEqual(names(s, "S"), ["A"]);
+  assert.deepEqual(group(s, "S", "A").members, []);
+  s = run(s, { op: "new", space: "S", name: "B", terminals: ["t2"] });
+  s = run(s, { op: "move", group: "B", terminals: ["t2"] });
+  s = run(s, { op: "ungroup", space: "S", name: "A" });
+  assert.deepEqual(names(s, "S"), ["B"]);
 });
 
-test("a group name is the label's value; a missing or empty label is no group", () => {
-  assert.equal(groupName({ labels: { [GROUP_LABEL]: "본인인증 후속" } }), "본인인증 후속");
-  assert.equal(groupName({ labels: { [GROUP_LABEL]: "" } }), null);
-  assert.equal(groupName({ labels: {} }), null);
-  assert.equal(groupName({}), null);
+test("new group from a group's only member leaves the old group in place", () => {
+  let s = run({}, { op: "new", space: "S", name: "A", terminals: ["t1"] });
+  s = run(s, { op: "new", space: "S", name: "B", terminals: ["t1"] });
+  assert.deepEqual(names(s, "S"), ["A", "B"]);
+  assert.deepEqual(group(s, "S", "A").members, []);
+  assert.deepEqual(group(s, "S", "B").members, ["t1"]);
 });
 
-test("a terminal with a live parent cannot be grouped; one whose parent ended can", () => {
-  const live = new Set(["t1"]);
-  assert.equal(groupable({ address: "t9", parent: null }, live), true);
-  assert.equal(groupable({ address: "t9", parent: "t1" }, live), false);
-  assert.equal(groupable({ address: "t9", parent: "t2" }, live), true);
+test("ungroup frees every member at once", () => {
+  let s = run({}, { op: "new", space: "S", name: "A", terminals: ["t1", "t2", "t3"] });
+  s = run(s, { op: "ungroup", space: "S", name: "A" });
+  assert.deepEqual(s.S, []);
 });
 
-test("a typed name is trimmed; a blank one is no name", () => {
+test("move takes a terminal out of its group into another of its own space only", () => {
+  let s = run({}, { op: "new", space: "S", name: "A", terminals: ["t1"] });
+  s = run(s, { op: "new", space: "S", name: "B" });
+  s = run(s, { op: "move", group: "B", terminals: ["t1"] });
+  assert.deepEqual(group(s, "S", "A").members, []);
+  assert.deepEqual(group(s, "S", "B").members, ["t1"]);
+  s = run(s, { op: "new", space: "T", name: "C" });
+  assert.throws(() => run(s, { op: "move", group: "C", terminals: ["t1"] }), /no group "C" in this terminal's space/);
+});
+
+test("a name the space already has, or a blank one, is refused; another space may reuse it", () => {
+  let s = run({}, { op: "new", space: "S", name: "A" });
+  assert.throws(() => run(s, { op: "new", space: "S", name: "A" }), /already has a group "A"/);
+  assert.throws(() => run(s, { op: "new", space: "S", name: "  " }), /name is blank/);
+  s = run(s, { op: "new", space: "S", name: "B" });
+  assert.throws(() => run(s, { op: "rename", space: "S", name: "B", to: "A" }), /already has a group "A"/);
+  s = run(s, { op: "new", space: "T", name: "A" });
+  assert.deepEqual(names(s, "T"), ["A"]);
+});
+
+test("rename keeps the group's color, place and members", () => {
+  let s = run({}, { op: "new", space: "S", name: "A", terminals: ["t1"] });
+  s = run(s, { op: "new", space: "S", name: "B" });
+  const before = group(s, "S", "A");
+  s = run(s, { op: "rename", space: "S", name: "A", to: "  Z " });
+  assert.deepEqual(names(s, "S"), ["Z", "B"]);
+  assert.deepEqual(group(s, "S", "Z"), { ...before, name: "Z" });
+});
+
+test("a child whose parent runs, a shell, a terminal without a tab and a missing group are refused", () => {
+  const s = run({}, { op: "new", space: "S", name: "A" });
+  assert.throws(() => run(s, { op: "move", group: "A", terminals: ["t5"] }), /running parent/);
+  assert.throws(() => run(s, { op: "move", group: "A", terminals: ["t6"] }), /not an agent session/);
+  assert.throws(() => run(s, { op: "move", group: "A", terminals: ["t8"] }), /no tab/);
+  assert.throws(() => run(s, { op: "remove", terminals: ["t1"] }), /in no group/);
+  assert.throws(() => run(s, { op: "ungroup", space: "S", name: "X" }), /no group "X"/);
+  assert.throws(() => run(s, { op: "fly" }), /unknown operation "fly"/);
+});
+
+test("automatic colors avoid the space's other groups; past the presets they are new colors", () => {
+  let s = {};
+  for (const name of ["a", "b", "c", "d", "e", "f", "g", "h"]) s = run(s, { op: "new", space: "S", name });
+  const colors = s.S.map(g => g.color);
+  assert.deepEqual(colors.slice(0, 6), PRESETS);
+  assert.equal(new Set(colors).size, colors.length);
+  for (const c of colors.slice(6)) assert.match(c, /^#[0-9a-f]{6}$/);
+  s = run(s, { op: "new", space: "T", name: "x" });
+  assert.equal(group(s, "T", "x").color, PRESETS[0]);
+});
+
+test("a color set by hand may repeat another group's; it is a preset or a hex value", () => {
+  let s = run({}, { op: "new", space: "S", name: "A" });
+  s = run(s, { op: "new", space: "S", name: "B" });
+  s = run(s, { op: "color", space: "S", name: "B", color: group(s, "S", "A").color });
+  assert.equal(group(s, "S", "B").color, group(s, "S", "A").color);
+  s = run(s, { op: "color", space: "S", name: "B", color: "#ABC" });
+  assert.equal(group(s, "S", "B").color, "#aabbcc");
+  assert.throws(() => run(s, { op: "color", space: "S", name: "B", color: "blue-ish" }), /not a color/);
+});
+
+test("autoColor skips colors in use and hand-picked ones count as used", () => {
+  assert.equal(autoColor([{ color: PRESETS[0] }, { color: "#123456" }]), PRESETS[1]);
+});
+
+test("hex values parse with or without #, three or six digits", () => {
+  assert.equal(parseColor("#4F8CFF"), "#4f8cff");
+  assert.equal(parseColor("4f8cff"), "#4f8cff");
+  assert.equal(parseColor(" #abc "), "#aabbcc");
+  assert.equal(parseColor("#abcd"), null);
+  assert.equal(parseColor("red"), null);
+});
+
+test("names are trimmed; blank is none", () => {
   assert.equal(cleanName("  의존성 크기 "), "의존성 크기");
-  assert.equal(cleanName("   "), null);
-  assert.equal(cleanName(""), null);
+  assert.equal(cleanName(" "), null);
 });
 
-test("the label argument sets a name, or removes the label for none", () => {
-  assert.equal(labelArg("A b"), `${GROUP_LABEL}=A b`);
-  assert.equal(labelArg(null), `${GROUP_LABEL}=`);
+test("the stored value is checked: missing is empty, a malformed one is an error", () => {
+  assert.deepEqual(readStore(undefined), {});
+  assert.deepEqual(readStore(null), {});
+  const good = { S: [{ name: "A", color: "ansi6", members: ["t1"] }] };
+  assert.deepEqual(readStore(good), good);
+  assert.throws(() => readStore([]), /not an object/);
+  assert.throws(() => readStore({ S: {} }), /S: not a list/);
+  assert.throws(() => readStore({ S: [{ name: "", color: "ansi6", members: [] }] }), /S\[0\]/);
+  assert.throws(() => readStore({ S: [{ name: "A", color: "ansi6", members: [1] }] }), /S\[0\]/);
 });
 
-test("a name always gets the same color slot, within range", () => {
-  for (const name of ["A", "본인인증 후속", "npm 취약점 후속", ""]) {
-    const i = colorIndex(name, 6);
-    assert.ok(Number.isInteger(i) && i >= 0 && i < 6, `${name}: ${i}`);
-    assert.equal(colorIndex(name, 6), i);
-  }
-  assert.notEqual(colorIndex("A", 6), colorIndex("B", 6));
+test("display: the store's groups in order, empty ones too, members in tab order, the rest after", () => {
+  const groups = [{ name: "B", color: "ansi3", members: ["t3", "t1"] }, { name: "A", color: "ansi6", members: [] }];
+  const items = ["t1", "t2", "t3", "t4"].map(address => ({ address }));
+  const { groups: shown, loose } = arrange(items, groups, it => it.address);
+  assert.deepEqual(shown.map(g => [g.name, g.color, g.members.map(m => m.address)]), [["B", "ansi3", ["t1", "t3"]], ["A", "ansi6", []]]);
+  assert.deepEqual(loose.map(m => m.address), ["t2", "t4"]);
 });
 
-test("a row's menu offers the space's other groups, a new group, and removal only when grouped", () => {
-  assert.deepEqual(rowMenu("B", ["A", "B", "C"]), [
-    { kind: "move", name: "A" }, { kind: "move", name: "C" }, { kind: "new" }, { kind: "remove" },
-  ]);
-  assert.deepEqual(rowMenu(null, ["A"]), [{ kind: "move", name: "A" }, { kind: "new" }]);
-  assert.deepEqual(rowMenu(null, []), [{ kind: "new" }]);
+test("move targets are the space's other groups, empty ones included", () => {
+  const groups = [{ name: "A", members: ["t1"] }, { name: "B", members: [] }, { name: "C", members: [] }];
+  assert.deepEqual(moveTargets(groups, "A"), ["B", "C"]);
+  assert.deepEqual(moveTargets(groups, null), ["A", "B", "C"]);
 });

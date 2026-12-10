@@ -10,20 +10,23 @@ Tell them, then follow the "Updating an earlier install" section of
 
 - **Session groups in the sidebar (new).** The `Herdr-Custom` layout now
   uses `sheet-side-custom`, Herdr 0.1.21's sidebar with one addition
-  (`sidebar/SIDEBAR.md`). In the agents list sorted "Grouped by space",
-  sessions whose terminals carry the same `herdr-custom.group` label sit
-  under a foldable header inside their space, groups first and the other
-  sessions right after them. Right-clicking a session moves it
-  to another group, into a new one or out; right-clicking a group header
-  renames or ungroups it. Nothing restarts and tabs keep their places. The
-  skill has an agent that opens a new session tab look for related sessions
-  in that space, its own included, and propose a group; asked to group
-  sessions, it shows the list first unless the person named every member
-  and name. It groups nothing without the person's yes. The installer adds
-  the mod in its tabbar step; `-Yes sidebar` replaces an edited copy.
-  The layout's four sidebar blocks change, so an update stops once at the
-  layout: an earlier layout nobody edited differs from the shipped one only
-  in those four `"mod"` lines, and `-Yes layout` is then safe.
+  (`sidebar/SIDEBAR.md`). In the agents list sorted "Grouped by space", a
+  space's groups come first, in the order they were made, each under a
+  foldable header with its own color; the other sessions follow. Right-click
+  a session to move it into a group (Move to ›), into a new one or out;
+  right-click a header to rename it, pick its color (six presets or a hex
+  value) or ungroup it. A group stays, even empty, until ungrouped. Nothing
+  restarts and tabs keep their places. Agents do the same with
+  `herdr-group` (`herdr-group.ps1`, installed with the mod), which asks the sidebar:
+  the skill has an agent that opens a new session tab propose a group with
+  related sessions of that space, its own included, and group sessions when
+  asked, showing the list first unless the person named every member and
+  name; it groups nothing without the person's yes. The installer adds the
+  mod and the command in its tabbar step; `-Yes sidebar` replaces an
+  edited copy. The layout's four sidebar blocks change, so an update stops
+  once at the layout: an earlier layout nobody edited differs from the
+  shipped one only in those four `"mod"` lines, and `-Yes layout` is then
+  safe.
 - **Children with a tab reopen after a reboot (changed).** Auto-resume left
   every `hc run` child to its parent, so a child came back as an empty
   shell. A child with a tab (a `herdr.space` label) now reopens its own

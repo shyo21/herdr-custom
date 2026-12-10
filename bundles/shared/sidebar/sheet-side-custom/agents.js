@@ -1,9 +1,9 @@
 import { div, image, svg } from "gpui-kit";
 import { h_flex } from "gpui-base";
 import { agents, terminals, panes, focused, spaces, hc, run, shared, setAgentOrder, window, layoutOptions, openOverlay } from "herdr";
-import { SELF, arrange, colorIndex, groupName, groupable, rowMenu } from "./groups.js";
-import { menuHeight } from "./menus.js";
-import { PALETTE } from "./spaces.js";
+import { SELF, STORE_KEY, arrange, groupOf, moveTargets, readStore } from "./groups.js";
+import { fill, menuHeight } from "./groupmenus.js";
+import { serveRequests } from "./live.js";
 
 const rank = { blocked: 4, done: 3, working: 2, idle: 1 };
 const urgency = status => rank[status] ?? 0;
@@ -93,6 +93,7 @@ export class AgentList {
     if (!this.changed || typeof this.changed !== "object" || Array.isArray(this.changed)) this.changed = {};
 
     if (persist) cx.timer.every(30000, cx => { if (window()?.visible && agents().length) cx.notify(); });
+    if (persist) serveRequests(cx);
   }
 
   restorePins(all) {
@@ -291,20 +292,20 @@ export class AgentList {
       || b.agent.seq - a.agent.seq);
     const pinned = top.filter(item => item.agent.pinned);
     const rest = top.filter(item => !item.agent.pinned);
-    // Grouped by space: each space's groups first, then its other rows, and navigation in that order.
+    // Grouped by space: each space's groups (groups.js) first, then its other rows, and navigation in
+    // that order. A row whose parent runs shows under the parent and joins no group.
+    let store = {}, storeError = null;
+    try { store = readStore(shared(STORE_KEY)); } catch (err) { storeError = err.message; }
     const terminal = new Map(all.map(k => [k.address, k]));
     const live = new Set(all.filter(k => k.state === "live").map(k => k.address));
-    const groupOf = ({ agent }) => {
-      const k = terminal.get(agent.address);
-      return k && groupable(k, live) ? groupName(k) : null;
-    };
+    const free = ({ agent }) => !(terminal.get(agent.address)?.parent && live.has(terminal.get(agent.address).parent));
     const arranged = new Map();
     if (!byPriority && !rail) {
       for (const item of rest) {
         if (!arranged.has(item.agent.space)) arranged.set(item.agent.space, []);
         arranged.get(item.agent.space).push(item);
       }
-      for (const [space, items] of arranged) arranged.set(space, arrange(items, groupOf));
+      for (const [space, items] of arranged) arranged.set(space, arrange(items, store[space] ?? [], it => free(it) ? it.agent.address : null));
       rest.splice(0, rest.length, ...[...arranged.values()].flatMap(({ groups, loose }) => [...groups.flatMap(g => g.members), ...loose]));
     }
 
@@ -327,7 +328,9 @@ export class AgentList {
       if (groups.at(-1)?.id === id) groups.at(-1).members.push(item);
       else groups.push({ id, label: byPriority ? sections[section] : agent.space_name, members: [item], state: byPriority ? section : null });
     }
-    return groups.flatMap(({ id, label, members, state }) => {
+    const problem = storeError === null ? [] : [div().px(16).py(4).text_size(12).line_height("18px").text_color(t.blocked)
+      .child(`Groups not shown: ${storeError}`)];
+    return [...problem, ...groups.flatMap(({ id, label, members, state }) => {
       const idle = state === "idle";
       const open = idle ? this.idleOpen : !this.folded.has(id);
       const top = members.reduce((top, { agent }) => urgency(agent.status) > urgency(top) ? agent.status : top, null);
@@ -356,21 +359,18 @@ export class AgentList {
           ...(folded ? [] : kids.map(k => this.subRow(t, a.address, k, shown, listed, byPriority, indent)))];
       };
       if (!open) return [header];
-      const block = id.startsWith("space-") ? arranged.get(members[0].agent.space) : undefined;
+      const space = members[0].agent.space;
+      const block = id.startsWith("space-") ? arranged.get(space) : undefined;
       if (!block) return [header, ...members.flatMap(item => render(item))];
-      const names = block.groups.map(g => g.name);
-      const menu = ({ agent: a }) => {
-        const k = terminal.get(a.address);
-        return k && groupable(k, live) ? () => this.openRowMenu(a, groupName(k), names) : null;
-      };
+      const menu = item => storeError === null && free(item) ? () => this.openRowMenu(space, item.agent.address, store[space] ?? []) : null;
       return [header,
-        ...block.groups.flatMap(g => this.groupRows(t, id, g, item => render(item, 12, menu(item)))),
+        ...block.groups.flatMap(g => this.groupRows(t, id, space, g, item => render(item, 12, menu(item)))),
         ...block.loose.flatMap(item => render(item, 0, menu(item)))];
-    });
+    })];
   }
 
   // A group's header and, unless folded, its rows. Folding is kept like a space section's: in memory.
-  groupRows(t, section, { name, members }, render) {
+  groupRows(t, section, space, { name, color, members }, render) {
     const id = `${section}-group-${name}`;
     const open = !this.folded.has(id);
     const top = members.reduce((top, { agent }) => urgency(agent.status) > urgency(top) ? agent.status : top, null);
@@ -381,8 +381,8 @@ export class AgentList {
         else this.folded.delete(id);
         cx.notify();
       })
-      .on_mouse_down("right", () => this.openGroupMenu(name, members.map(({ agent }) => agent.address)))
-      .child(div().size(8).rounded(2).flex_none().bg(t[PALETTE[colorIndex(name, PALETTE.length)][0]]))
+      .on_mouse_down("right", () => this.openGroupMenu(space, name))
+      .child(div().size(8).rounded(2).flex_none().bg(fill(t, color)))
       .child(div().min_w(0).truncate().font_medium().text_color(t.muted).child(name))
       .child(div().flex_none().text_color(t.dim).child(String(members.length)))
       .child(div().flex_1())
@@ -391,15 +391,15 @@ export class AgentList {
     return [header, ...(open ? members.flatMap(render) : [])];
   }
 
-  openRowMenu(a, current, names) {
-    const entries = rowMenu(current, names);
+  openRowMenu(space, address, groups) {
+    const current = groupOf(groups, address);
+    const targets = moveTargets(groups, current).length;
     openOverlay({ mod: SELF, kind: "popup", width: 240,
-      height: menuHeight(entries.length, entries.some(e => e.kind === "remove") ? 1 : 0),
-      props: { menu: "group-row", address: a.address, current, names } });
+      height: menuHeight((targets ? 1 + targets : 0) + 1 + (current === null ? 0 : 1), current === null ? 0 : 1),
+      props: { menu: "group-row", space, address } });
   }
 
-  openGroupMenu(name, members) {
-    openOverlay({ mod: SELF, kind: "popup", width: 200, height: menuHeight(2, 0),
-      props: { menu: "group", name, members } });
+  openGroupMenu(space, name) {
+    openOverlay({ mod: SELF, kind: "popup", width: 236, height: menuHeight(3, 1, 1), props: { menu: "group", space, name } });
   }
 }

@@ -1,17 +1,20 @@
 // Modified copy of Herdr's built-in sheet-side mod (github.com/herdrdev/herdr-app,
 // defaults/mods/sheet-side at v0.1.21), under the Apache License 2.0 in
 // LICENSE-APACHE at the top of this bundle. Changes from it: in the agents list
-// grouped by space, sessions whose terminals carry the same herdr-custom.group
-// label sit under a foldable group header inside their space, groups first and
-// the other sessions right after them, and agent navigation follows that
-// order; right-clicking a session offers Move to group, New group and
-// Remove from group, and right-clicking a group header offers Rename and
-// Ungroup. A terminal whose parent is running stays under its parent and joins
-// no group. groups.js holds the rules, menus.js the menus and the name dialog.
+// grouped by space, the space's session groups show first, each under a
+// foldable header with its color, and the other sessions right after them;
+// agent navigation follows that order. Right-clicking a session offers Move
+// to, New group and Remove from group; right-clicking a group header offers
+// Rename, Color and Ungroup. Groups, their order, colors and members live in
+// one shared value, and agents change them with herdr-group through request
+// files this mod answers. A terminal whose parent is running stays under its
+// parent and joins no group. groups.js holds the rules, live.js the record
+// and the requests, groupmenus.js the menus and dialogs.
 import { View, div, image } from "gpui-kit";
 import { h_flex, v_flex, ScrollHandle } from "gpui-base";
 import { agents, checking, keys, layout, openOverlay, props, run, spaces, theme, updates, window } from "herdr";
 import { AgentList, groupedBySpace } from "./agents.js";
+import { GroupMenu } from "./groupmenus.js";
 import { SidebarMenu, formatShortcut, icon } from "./menus.js";
 import { SpaceList } from "./spaces.js";
 import { SIDEBAR, DEFAULT_SIDEBAR_WIDTH, expanded, findNode, sidebarMode, rememberWidth, toggleSidebar } from "./sidebar.js";
@@ -19,7 +22,7 @@ import { SIDEBAR, DEFAULT_SIDEBAR_WIDTH, expanded, findNode, sidebarMode, rememb
 export default class SheetSide extends View {
   init(_props, cx) {
     const options = props();
-    if (options?.menu) { this.menu = new SidebarMenu(options, cx); return; }
+    if (options?.menu) { this.menu = options.menu.startsWith("group") ? new GroupMenu(options, cx) : new SidebarMenu(options, cx); return; }
     this.part = options?.part ?? "spaces";
     const persist = !checking();
     if (this.part === "spaces") {

@@ -43,7 +43,9 @@ SHARED = entries(
     "sidebar/SIDEBAR.md",
     "sidebar/groups.test.mjs",
     "sidebar/sheet-side-custom/agents.js",
+    "sidebar/sheet-side-custom/groupmenus.js",
     "sidebar/sheet-side-custom/groups.js",
+    "sidebar/sheet-side-custom/live.js",
     "sidebar/sheet-side-custom/main.js",
     "sidebar/sheet-side-custom/menus.js",
     "sidebar/sheet-side-custom/mod.json",
@@ -83,6 +85,8 @@ BUNDLES = {
         "bundles/macos",
         "install.sh",
         "resume/herdr-resume.test.sh",
+        "sidebar/herdr-group.py",
+        "sidebar/herdr-group.test.py",
         "notify/fake-agent.sh",
         mode=0o755,
     ),
@@ -122,6 +126,8 @@ BUNDLES = {
         "paste/paste-custom/keys.js",
         "paste/paste-custom/rebase.js",
         "paste/paste-custom/mod.json",
+        "sidebar/herdr-group.ps1",
+        "sidebar/herdr-group.test.ps1",
     ),
 }
 
