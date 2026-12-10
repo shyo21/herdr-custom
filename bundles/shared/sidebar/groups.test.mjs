@@ -148,3 +148,23 @@ test("move targets are the space's other groups, empty ones included", () => {
   assert.deepEqual(moveTargets(groups, "A"), ["B", "C"]);
   assert.deepEqual(moveTargets(groups, null), ["A", "B", "C"]);
 });
+
+test("a new group takes only terminals of its own space, and a color given to it", () => {
+  assert.throws(() => run({}, { op: "new", space: "S", name: "A", terminals: ["t1", "t9"] }), /t9 is in another space/);
+  const s = run({}, { op: "new", space: "S", name: "A", color: "#123456" });
+  assert.equal(group(s, "S", "A").color, "#123456");
+});
+
+test("renaming a group to its own name, spaces around it aside, changes nothing", () => {
+  const s = run({}, { op: "new", space: "S", name: "A" });
+  assert.deepEqual(run(s, { op: "rename", space: "S", name: "A", to: " A " }), s);
+});
+
+test("a refused change leaves the record it was given untouched", () => {
+  const s = run({}, { op: "new", space: "S", name: "A", terminals: ["t1"] });
+  const before = JSON.stringify(s);
+  assert.throws(() => run(s, { op: "move", group: "A", terminals: ["t2", "t5"] }), /running parent/);
+  assert.throws(() => run(s, { op: "new", space: "S", name: "B", terminals: ["t1", "t9"] }), /another space/);
+  run(s, { op: "ungroup", space: "S", name: "A" });
+  assert.equal(JSON.stringify(s), before);
+});
