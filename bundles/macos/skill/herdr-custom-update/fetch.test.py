@@ -27,9 +27,7 @@ def bundle_zip(build: "str | None" = "b-new", top=TOP, stamp=None):
         d.external_attr = (0o40555 << 16) | 0x10
         z.writestr(d, "")
         z.writestr(f"{top}/locked/inside.txt", "inside\n")
-        bare = zipfile.ZipInfo(f"{top}/no-mode.txt")
-        bare.external_attr = 0
-        z.writestr(bare, "no mode\n")
+        z.writestr(f"{top}/no-mode.txt", "no mode\n")
         z.writestr(f"{top}/CHANGELOG.md", "## 2026-12-20\n")
         sh = zipfile.ZipInfo(f"{top}/install.sh")
         sh.external_attr = 0o755 << 16
@@ -38,7 +36,15 @@ def bundle_zip(build: "str | None" = "b-new", top=TOP, stamp=None):
             z.writestr(f"{top}/install/build.json", stamp)
         elif build is not None:
             z.writestr(f"{top}/install/build.json", json.dumps({"id": build}))
-    return buf.getvalue()
+    return without_mode(buf.getvalue(), f"{top}/no-mode.txt")
+
+
+def without_mode(data, name):
+    """Zeroes the external attributes of name's central directory entry: zipfile writes a mode for
+    every entry, even one whose ZipInfo says 0."""
+    entry = data.rindex(b"PK\x01\x02", 0, data.index(name.encode(), data.index(b"PK\x01\x02")))
+    assert data[entry + 46:entry + 46 + len(name)] == name.encode()
+    return data[:entry + 38] + b"\0\0\0\0" + data[entry + 42:]
 
 
 class GitHub(ThreadingHTTPServer):
