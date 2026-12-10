@@ -19,8 +19,8 @@ $consents = [ordered]@{
     'pwsh7'           = 'install PowerShell 7 with winget (handled by install.ps1)'
     'herdr-update'    = 'update Herdr to 0.1.21 or newer (restarts the Herdr window)'
     'tui-skill'       = "remove the herdr TUI's skill and its skills-CLI lock entry"
-    'skill-folder'    = 'remove files this bundle never shipped from the herdr skill folder'
-    'skill'           = 'replace an edited herdr skill'
+    'skill-folder'    = 'remove files this bundle never shipped from a skill folder it installs'
+    'skill'           = 'replace an edited file of a skill this bundle installs'
     'resume-files'    = 'replace edited auto-resume files'
     'opencode-plugin' = 'replace an edited opencode plugin'
     'toast-mod'       = 'replace an edited toast-custom mod'
@@ -49,6 +49,10 @@ $earlier = (Test-Path -LiteralPath $record) -or [bool]@($marks | Where-Object { 
 $saved = if (Test-Path -LiteralPath $record) { Read-Json $record } else { @{} }
 $date = ([regex]::Match((Get-Content -LiteralPath (Join-Path $script:Bundle 'CHANGELOG.md') -Raw), '(?m)^## (\d{4}-\d{2}-\d{2})$')).Groups[1].Value
 Write-Output "herdr-custom Windows bundle ${date}: $(if ($earlier) { 'update' } else { 'first install' })"
+# The id build.py gave this bundle; none when it runs from a repository checkout.
+$stamp = Join-Path $script:Bundle 'install\build.json'
+$build = if (Test-Path -LiteralPath $stamp) { (Get-Content -LiteralPath $stamp -Raw | ConvertFrom-Json -AsHashtable)['id'] } else { $null }
+if ((Test-Path -LiteralPath $stamp) -and $build -isnot [string]) { Write-Output "FAILED: $stamp names no build id; this folder is damaged, unzip the release again"; exit 1 }
 
 try {
     # Whether the Ctrl+V mod is wanted: this run's choice, else the earlier install's, else ask.
@@ -85,7 +89,11 @@ try {
 }
 if ($runFeatures.Count -eq $features.Count) {
     New-Item -ItemType Directory -Force -Path $script:StateDir | Out-Null
-    [ordered]@{ bundle = $date; paste = $(if ($withPaste) { 'yes' } else { 'no' }) } | ConvertTo-Json | Set-Content -LiteralPath $record -Encoding utf8NoBOM
+    # No id is recorded rather than an earlier zip's: herdr-custom-update then says it cannot
+    # compare, instead of comparing against what is no longer installed.
+    $new = [ordered]@{ bundle = $date; paste = $(if ($withPaste) { 'yes' } else { 'no' }) }
+    if ($build) { $new['build'] = $build }
+    $new | ConvertTo-Json | Set-Content -LiteralPath $record -Encoding utf8NoBOM
 }
 if (Test-Path -LiteralPath $script:Backup) { Write-Output "backups of everything changed: $($script:Backup)" }
 Write-Output 'DONE'

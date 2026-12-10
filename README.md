@@ -16,6 +16,8 @@ Instead of reading a long setup guide and wiring hooks, mods, and layouts by han
    - First install: *"Follow `HANDOFF.md` in this folder to set up Herdr."*
    - Updating an earlier bundle: *"Follow the 'Updating an earlier install' section of `HANDOFF.md` in this folder."*
 
+Once installed from a bundle newer than 2026-12-10, later updates need no download: ask your agent *"Update herdr-custom."* Its `herdr-custom-update` skill checks the latest release and installs it only when it differs from yours.
+
 The agent asks you to pick your color theme and, on Windows, whether to add Ctrl+V image paste for Claude Code; everything else is installed by the installer, which stops to ask before anything hard to undo and backs up every file it replaces.
 
 ## What's Included
@@ -28,6 +30,7 @@ The agent asks you to pick your color theme and, on Windows, whether to add Ctrl
 | **Session groups in the sidebar (`sheet-side-custom`)** | Herdr 0.1.21's own `sheet-side` with one addition: in the agents list grouped by space, a space's groups sit first under foldable, colored headers. Right-click menus and drag and drop group, move, reorder, rename, recolor and delete them without restarting anything, and the tab bar follows the list, a group's tabs side by side. Agents do the same with a small `herdr-group` command that asks the sidebar. Installed with the same `Herdr-Custom` layout. | The same mod and layout. |
 | **Ctrl+V image paste in Claude Code** | Works as is: Claude Code pastes clipboard images with Ctrl+V on macOS. | Optional, your choice at install: a small Herdr mod makes Ctrl+V paste a clipboard image into Claude Code inside Herdr (Claude Code's own key on Windows is Alt+V). Text paste, other programs, other Herdr layouts, and Claude Code outside Herdr are unchanged; the mod keeps Herdr's key settings current across Herdr updates. |
 | **Agent skill (`herdr`)** | One space per repository (named after the repo), new tabs opened unnamed without stealing focus (`--focus false`), a group proposal when an agent opens a session related to others in its space, grouping on request after showing the plan (only with your yes), and post-reboot recovery for tab-less `hc run` children from their `resume.*` labels. | Same skill (with PowerShell guidance for unwrapped `hc send`). |
+| **Update skill (`herdr-custom-update`)** | Asked to update herdr-custom, an agent (Claude Code, OpenCode, Codex or Antigravity CLI) checks the latest release, verifies the download against the SHA-256 GitHub publishes, and runs the installer only when the release differs from what is installed. Installed in both `~/.claude/skills` and `~/.agents/skills`. | Same skill. |
 | **Settings, font & example theme** | `telemetry: false`, `font_ligatures: true`, D2Coding Nerd Font, macOS font smoothing off (`AppleFontSmoothing 0`), and an example Vira Graphene theme. | Same settings snippet and example theme (font smoothing is macOS-only). |
 
 ## Requirements & Notes
@@ -44,10 +47,10 @@ The agent asks you to pick your color theme and, on Windows, whether to add Ctrl
 
 | Path | Description |
 |---|---|
-| `bundles/shared/` | Shared files included in both bundles: `FEEDBACK.md`, `herdr` agent skill, settings snippet, example theme, the `sheet-tabs-custom` tab bar and `sheet-side-custom` sidebar mods and their guides, and `LICENSE-APACHE` for the files derived from Herdr |
+| `bundles/shared/` | Shared files included in both bundles: `FEEDBACK.md`, the `herdr` and `herdr-custom-update` agent skills, settings snippet, example theme, the `sheet-tabs-custom` tab bar and `sheet-side-custom` sidebar mods and their guides, and `LICENSE-APACHE` for the files derived from Herdr |
 | `bundles/macos/` | macOS-specific agent instructions, the installer (`install.sh`, `install/`), the `Herdr-Custom` layout, auto-resume hooks & test suite (`herdr-resume.py`, `zsh`/`bash`/`fish`, OpenCode TUI plugin), the `toast-custom` mod and the `Herdr Notifier` app it posts through (`notify/herdr-notifier/`) |
 | `bundles/windows/` | Windows-specific agent instructions, the installer (`install.ps1`, `install/`), the `Herdr-Custom` layouts, PowerShell auto-resume build, WinRT notification build, and the optional Ctrl+V image paste mod (`paste/`) |
-| `build.py` | Standalone packager: run `python3 build.py` to build both macOS and Windows zips into `dist/<date>/` (gitignored; published via GitHub Releases). It also writes, for the installers, the hash of every version of each installed file in git history |
+| `build.py` | Standalone packager: run `python3 build.py` to build both macOS and Windows zips into `dist/<date>/` (gitignored; published via GitHub Releases). It also writes, for the installers, the hash of every version of each installed file in git history, and a build hash the update skill compares with the installed one |
 
 ## License
 

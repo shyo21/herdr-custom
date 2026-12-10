@@ -6,7 +6,10 @@ dist/<date>/herdr-app-handoff-<os>.zip, where <date> is the newest entry of
 that bundle's CHANGELOG.md. Fails if any file under bundles/ is left out.
 Each zip also gets install/known-files.json: the SHA-256 of every version of
 each file the installer places that this repository's history holds, so the
-installer can tell an earlier shipped copy from someone's edit.
+installer can tell an earlier shipped copy from someone's edit; and
+install/build.json, whose id is a hash of every other file in the zip, which
+the installer records so the herdr-custom-update skill can tell a release
+from what is installed, a same-day re-release included.
 
     python3 build.py
 """
@@ -31,6 +34,7 @@ SHARED = entries(
     "FEEDBACK.md",
     "LICENSE-APACHE",
     "skill/herdr/SKILL.md",
+    "skill/herdr-custom-update/SKILL.md",
     "settings/settings-snippet.json",
     "settings/themes/vira-graphene.json",
     "tabbar/TABBAR.md",
@@ -69,6 +73,7 @@ BUNDLES = {
         "install/notify.py",
         "install/tabbar.py",
         "install/cleanup.py",
+        "skill/herdr-custom-update/fetch.py",
         "layout/Herdr-Custom.json",
         "resume/DESIGN.md",
         "resume/herdr-resume.py",
@@ -88,6 +93,7 @@ BUNDLES = {
         "resume/herdr-resume.test.sh",
         "sidebar/herdr-group.py",
         "sidebar/herdr-group.test.py",
+        "skill/herdr-custom-update/fetch.test.py",
         "notify/fake-agent.sh",
         mode=0o755,
     ),
@@ -106,6 +112,8 @@ BUNDLES = {
         "install/paste.ps1",
         "install/tabbar.ps1",
         "install/cleanup.ps1",
+        "skill/herdr-custom-update/fetch.ps1",
+        "skill/herdr-custom-update/fetch.test.ps1",
         "layout/Herdr-Custom.json",
         "layout/Herdr-Custom.paste.json",
         "resume/DESIGN.md",
@@ -166,6 +174,15 @@ def known_files(files):
     return out
 
 
+def build_id(stage):
+    """Hash of every file staged so far, by path and content: equal for equal zips."""
+    h = hashlib.sha256()
+    for f in sorted(p for p in stage.rglob("*") if p.is_file()):
+        h.update(f.relative_to(stage).as_posix().encode() + b"\0")
+        h.update(hashlib.sha256(f.read_bytes()).digest())
+    return h.hexdigest()
+
+
 def die(msg) -> NoReturn:
     sys.exit(f"build.py: {msg}")
 
@@ -199,6 +216,9 @@ def main():
             known = stage / "install" / "known-files.json"
             known.write_text(json.dumps(known_files(files), indent=1, sort_keys=True) + "\n")
             known.chmod(0o644)
+            build = stage / "install" / "build.json"
+            build.write_text(json.dumps({"id": build_id(stage)}) + "\n")
+            build.chmod(0o644)
             zip_path = out_dir / f"{top}.zip"
             zip_path.unlink(missing_ok=True)
             r = subprocess.run(["zip", "-rqX", str(zip_path), top], cwd=tmp)

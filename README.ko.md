@@ -16,6 +16,8 @@ macOS와 Windows용 [Herdr](https://herdr.dev) 데스크톱 앱 커스텀 설정
    - 처음 설치: *"이 폴더의 `HANDOFF.md`를 보고 Herdr를 설정해 줘."*
    - 이전 묶음에서 업데이트: *"이 폴더의 `HANDOFF.md`에 있는 'Updating an earlier install' 절차대로 업데이트해 줘."*
 
+2026-12-10 보다 새 묶음으로 설치했다면, 그다음 업데이트부터는 내려받을 필요가 없습니다. 에이전트에게 *"herdr-custom 업데이트해 줘."* 라고 하면 `herdr-custom-update` 스킬이 최신 릴리즈를 확인하고, 설치된 것과 다를 때만 설치합니다.
+
 에이전트는 색상 테마와, Windows에서는 Claude Code 이미지 Ctrl+V 붙여넣기를 더할지만 묻습니다. 나머지는 설치 스크립트가 설치하며, 되돌리기 어려운 작업 앞에서는 멈춰 확인을 받고, 바꾸는 파일은 모두 먼저 백업합니다.
 
 ## 포함된 구성
@@ -28,6 +30,7 @@ macOS와 Windows용 [Herdr](https://herdr.dev) 데스크톱 앱 커스텀 설정
 | **사이드바 세션 묶음 (`sheet-side-custom`)** | Herdr 0.1.21에 들어 있는 `sheet-side`에 한 가지를 더했습니다. 스페이스별로 묶은 에이전트 목록에서 스페이스마다 묶음을 먼저 보이고, 묶음에 든 세션은 색이 있는 접히는 머리 아래에 모읍니다. 오른쪽 클릭 메뉴와 드래그 앤 드롭으로 세션을 묶고, 옮기고, 빼고, 순서를 바꾸며, 묶음의 이름과 색을 바꾸거나 묶음을 지웁니다. 세션은 다시 띄우지 않고, 탭 바는 목록 순서를 따라 한 묶음의 탭을 나란히 둡니다. 에이전트는 사이드바에 부탁하는 작은 명령 `herdr-group`으로 같은 일을 합니다. 같은 `Herdr-Custom` 레이아웃과 함께 설치됩니다. | 같은 모드와 레이아웃을 설치합니다. |
 | **Claude Code 이미지 Ctrl+V 붙여넣기** | 따로 할 것이 없습니다. macOS의 Claude Code는 Ctrl+V로 클립보드 이미지를 붙입니다. | 설치 때 고르는 선택 사항입니다. 작은 Herdr 모드가 Herdr 안의 Claude Code에서 Ctrl+V로 클립보드 이미지를 붙이게 합니다(Windows의 Claude Code 기본 키는 Alt+V). 글 붙여넣기, 다른 프로그램, Herdr의 다른 레이아웃, Herdr 밖의 Claude Code는 그대로이고, Herdr를 업데이트해도 모드가 키 설정을 새 버전에 맞춥니다. |
 | **에이전트 스킬 (`herdr`)** | 저장소마다 공간 하나를 두고 이름을 고정하며, 새 탭을 이름 없이 화면 이동 없이(`--focus false`) 엽니다. 에이전트가 같은 스페이스의 다른 세션과 관련 있는 세션을 열면 묶음을 제안하고, 묶어 달라는 요청에는 묶일 목록을 먼저 보여 줍니다. 어느 쪽이든 허락을 받아야 묶습니다. 탭 없는 `hc run` 자식을 재부팅 뒤 `resume.*` 라벨로 복구하는 절차도 담습니다. | 같은 스킬을 설치합니다(`hc send`용 PowerShell 안내 포함). |
+| **업데이트 스킬 (`herdr-custom-update`)** | herdr-custom 업데이트를 부탁하면 에이전트(Claude Code, OpenCode, Codex, Antigravity CLI)가 최신 릴리즈를 확인하고, 내려받은 파일을 GitHub가 공개한 SHA-256과 맞춰 본 뒤, 설치된 것과 다를 때만 설치 스크립트를 돌립니다. `~/.claude/skills`와 `~/.agents/skills` 두 곳에 설치됩니다. | 같은 스킬을 설치합니다. |
 | **설정·글꼴·예시 테마** | 통계 전송 끔(`telemetry: false`), 합자 켬(`font_ligatures: true`), D2Coding Nerd Font, macOS 글꼴 다듬기 끔(`AppleFontSmoothing 0`), 예시 테마 Vira Graphene을 담습니다. | 같은 설정 조각과 예시 테마를 담습니다(글꼴 다듬기 끄기는 macOS 전용). |
 
 ## 요구 사항과 참고
@@ -44,10 +47,10 @@ macOS와 Windows용 [Herdr](https://herdr.dev) 데스크톱 앱 커스텀 설정
 
 | 위치 | 설명 |
 |---|---|
-| `bundles/shared/` | macOS·Windows 공통 파일: `FEEDBACK.md`, `herdr` 에이전트 스킬, 설정 조각, 예시 테마, `sheet-tabs-custom` 탭 막대 모드와 `sheet-side-custom` 사이드바 모드, 두 모드의 안내, Herdr에서 가져온 파일의 라이선스 `LICENSE-APACHE` |
+| `bundles/shared/` | macOS·Windows 공통 파일: `FEEDBACK.md`, `herdr`·`herdr-custom-update` 에이전트 스킬, 설정 조각, 예시 테마, `sheet-tabs-custom` 탭 막대 모드와 `sheet-side-custom` 사이드바 모드, 두 모드의 안내, Herdr에서 가져온 파일의 라이선스 `LICENSE-APACHE` |
 | `bundles/macos/` | macOS 전용 에이전트 안내서, 설치 스크립트(`install.sh`, `install/`), `Herdr-Custom` 레이아웃, 재부팅 자동 재개 훅·테스트(`herdr-resume.py`, `zsh`·`bash`·`fish`, OpenCode TUI 플러그인), `toast-custom` 모드와 그 모드가 알림을 올리는 앱 `Herdr Notifier`(`notify/herdr-notifier/`) |
 | `bundles/windows/` | Windows 전용 에이전트 안내서, 설치 스크립트(`install.ps1`, `install/`), `Herdr-Custom` 레이아웃, PowerShell 자동 재개 코드, WinRT 알림 코드, 선택 사항인 Ctrl+V 이미지 붙여넣기 모드(`paste/`) |
-| `build.py` | 외부 의존성 없는 독립 빌드 스크립트입니다. `python3 build.py`로 macOS·Windows 두 zip을 `dist/<날짜>/`(git 미추적, GitHub Releases에 첨부)에 빌드합니다. 설치하는 파일마다 git 기록에 있는 모든 판의 해시 목록도 만들어 설치 스크립트에 넣습니다. |
+| `build.py` | 외부 의존성 없는 독립 빌드 스크립트입니다. `python3 build.py`로 macOS·Windows 두 zip을 `dist/<날짜>/`(git 미추적, GitHub Releases에 첨부)에 빌드합니다. 설치하는 파일마다 git 기록에 있는 모든 판의 해시 목록도 만들어 설치 스크립트에 넣고, 업데이트 스킬이 설치된 판과 비교할 빌드 해시도 넣습니다. |
 
 ## 라이선스
 

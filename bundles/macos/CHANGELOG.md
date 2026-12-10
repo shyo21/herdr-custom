@@ -6,6 +6,25 @@ earlier copy, the entries newer than their copy say what changed and why.
 Tell them, then follow the "Updating an earlier install" section of
 `HANDOFF.md`.
 
+## 2026-12-11
+
+- **An update skill, `herdr-custom-update` (new).** Asked to update
+  herdr-custom, an agent runs this skill: `fetch.py` reads the install
+  record, asks GitHub for the latest release, downloads this OS's zip into a
+  temporary folder, checks it against the SHA-256 GitHub publishes, and
+  compares its build id with the installed one. With nothing new it says so
+  and the installer does not run; otherwise the agent follows that folder's
+  "Updating an earlier install" without asking again, and asks only where
+  the installer stops. The installer puts the skill in
+  `<Claude config>/skills/` and in `~/.agents/skills/`, where Codex and
+  Antigravity CLI read skills (the folder is created when missing), and
+  records the bundle's build id (`install/build.json`, written by
+  `build.py`) in `~/.local/state/herdr-custom/install.json`, so a same-day
+  re-release counts as new. Tell the person this update is the last one by
+  hand: from now on, asking an agent to update herdr-custom is enough. In
+  Codex the skill needs the person's approval for network access and for
+  writes outside the workspace.
+
 ## 2026-12-10
 
 - **Session groups in the sidebar (new).** The `Herdr-Custom` layout now
