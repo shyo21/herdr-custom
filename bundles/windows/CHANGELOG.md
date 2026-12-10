@@ -31,8 +31,9 @@ Tell them, then follow the "Updating an earlier install" section of
   "테스트 폴더를 지우지 못했습니다", and since every run used the core name
   `hrt-test`, the next run attached to that core and failed a dozen checks.
   Each run now has a core name of its own; cleanup ends whatever comes back
-  until nothing does, and fails naming what it could not end (check e1 makes
-  such a call on purpose). At start the test ends a core earlier copies left
+  until nothing does, and fails naming what it could not end: the core with
+  its live terminal count, then each process (check e1 makes such a call on
+  purpose). At start the test ends a core earlier copies left
   under `hrt-test` and removes their `hrt-hrt-test-*` folders, and says so.
   Replace the installed `herdr-resume.test.ps1`.
 

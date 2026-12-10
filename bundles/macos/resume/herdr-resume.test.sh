@@ -74,6 +74,18 @@ gone() { ! ps -p "${1// /,}" > /dev/null 2>&1; }
 # Everything the run left: every process with a file, socket or folder open
 # under the test folder (the core, its holders, the shells and the stubs).
 run_procs() { lsof -t +D "$D" 2> /dev/null | sort -un | paste -sd ' ' -; }
+# What still runs, for a FAIL line: the core with its live terminals when one
+# still listens on the socket, then every process. Only a listening core is
+# asked, since hc server status starts one where none answers.
+left_note() {
+    [[ -n $1 ]] || return 0
+    local core= procs
+    procs=$(ps -o pid=,comm= -p "${1// /,}" 2> /dev/null | awk '{ p = $1; sub(/^ *[0-9]+ +/, ""); n = split($0, a, "/"); printf "%s%s %s", (NR > 1 ? ", " : ""), p, a[n] }')
+    if [[ -n $(lsof -t "$SOCK" 2> /dev/null) ]]; then
+        core=$(T server status --json 2> /dev/null | python3 -c 'import json,sys; d = json.load(sys.stdin); print("코어 %s(살아 있는 터미널 %s개), " % (d["pid"], d["live"]))')
+    fi
+    echo "${core}프로세스 $procs"
+}
 # HRT_KEEP=1 leaves the core, its terminals and the folder for a look afterwards.
 # An hc call from a hook still running starts the core again once it is gone,
 # and that core brings every kept terminal back as after a reboot, each shell
@@ -107,9 +119,9 @@ cleanup() {
     if [[ -n ${WAKE:-} ]]; then
         local fate=끝남
         if [[ -z $woke_pid ]]; then fate="못 봄"; elif ! gone "$woke_pid"; then fate=남음; fi
-        check "e1 정리 중 다시 뜬 코어까지 끝내 아무것도 남기지 않습니다" "0::끝남" "$woke:$pids:$fate"
+        check "e1 정리 중 다시 뜬 코어까지 끝내 아무것도 남기지 않습니다" "0::끝남" "$woke:$(left_note "$pids"):$fate"
     elif [[ -n $pids ]]; then
-        echo "FAIL 테스트 프로세스가 남았습니다: $pids"; fails=$(( fails + 1 ))
+        echo "FAIL 테스트 프로세스가 남았습니다: $(left_note "$pids")"; fails=$(( fails + 1 ))
     fi
     rm -rf "$D"
     if [[ -e $D ]]; then echo "FAIL 테스트 폴더를 지우지 못했습니다: $D"; fails=$(( fails + 1 )); fi

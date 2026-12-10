@@ -244,6 +244,13 @@ function RunProcs([string]$Prefix) {
     $t
 }
 function Describe($procs) { @($procs | ForEach-Object { "$_ $((Get-Process -Id $_ -ErrorAction SilentlyContinue).ProcessName)" }) -join ', ' }
+# What still runs, for a FAIL line: the core of HC_SESSION with its live terminals when one answers, then every process.
+function LeftNote($left) {
+    if (-not $left) { return '' }
+    $st = T server status --json 2>$null | ConvertFrom-Json
+    $core = if ($st.pid) { "코어 $($st.pid)(살아 있는 터미널 $($st.live)개), " }
+    "$($core)프로세스 $(Describe $left)"
+}
 # Ends what a run left. An hc call from a hook still running starts the core again once it is gone, and that core brings
 # every kept terminal back as after a reboot, each shell holding its folder under w\. So every round ends all it finds,
 # until two rounds a second apart find nothing. $Wake runs once, after the first round. Returns how many processes it
@@ -275,9 +282,9 @@ function Cleanup {
     $r = EndRun $D $wake
     if ($script:wake) {
         $fate = if (-not $r.WokeSeen) { '못 봄' } elseif ($r.WokeLeft) { '남음' } else { '끝남' }
-        Check 'e1 정리 중 다시 뜬 코어까지 끝내 아무것도 남기지 않습니다' '0::끝남' "$($r.Woke):$(Describe $r.Left):$fate"
+        Check 'e1 정리 중 다시 뜬 코어까지 끝내 아무것도 남기지 않습니다' '0::끝남' "$($r.Woke):$(LeftNote $r.Left):$fate"
     }
-    elseif ($r.Left) { Write-Host "FAIL 테스트 프로세스가 남았습니다: $(Describe $r.Left)"; $script:fails++ }
+    elseif ($r.Left) { Write-Host "FAIL 테스트 프로세스가 남았습니다: $(LeftNote $r.Left)"; $script:fails++ }
     foreach ($dir in $D, $state) {
         Remove-Item -Recurse -Force $dir -ErrorAction SilentlyContinue
         if (Test-Path -LiteralPath $dir) { Write-Host "FAIL 테스트 폴더를 지우지 못했습니다: $dir"; $script:fails++ }
@@ -291,11 +298,11 @@ function Sweep {
     $dirs = @(Get-ChildItem -LiteralPath $Root -Directory -Filter 'hrt-hrt-test-*' | ForEach-Object FullName)
     if (Test-Path -LiteralPath $state) { $dirs += $state }
     $env:HC_SESSION = $old
-    try { $r = EndRun (Join-Path $Root 'hrt-hrt-test-') } finally { $env:HC_SESSION = $Session }
+    try { $r = EndRun (Join-Path $Root 'hrt-hrt-test-'); $note = LeftNote $r.Left } finally { $env:HC_SESSION = $Session }
     if (-not $r.Ended -and -not $dirs) { return }
     foreach ($dir in $dirs) { Remove-Item -Recurse -Force -LiteralPath $dir -ErrorAction SilentlyContinue }
     Write-Host "옛 테스트가 남긴 것을 지웠습니다: 프로세스 $($r.Ended)개, 폴더 $($dirs.Count)개"
-    if ($r.Left) { Write-Host "FAIL 옛 테스트가 남긴 프로세스를 끝내지 못했습니다: $(Describe $r.Left)"; $script:fails++ }
+    if ($r.Left) { Write-Host "FAIL 옛 테스트가 남긴 프로세스를 끝내지 못했습니다: $note"; $script:fails++ }
     foreach ($dir in $dirs) { if (Test-Path -LiteralPath $dir) { Write-Host "FAIL 옛 테스트가 남긴 폴더를 지우지 못했습니다: $dir"; $script:fails++ } }
 }
 

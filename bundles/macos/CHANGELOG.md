@@ -30,7 +30,8 @@ Tell them, then follow the "Updating an earlier install" section of
   back as after a reboot; cleanup then removed the folder and left that core
   and its shells running. Cleanup now ends every process holding a file under
   the test folder until nothing comes back, and fails naming what it could
-  not end (check e1 makes such a call on purpose). It also no longer asks
+  not end: the core with its live terminal count, then each process (check
+  e1 makes such a call on purpose). It also no longer asks
   `hc server status`, which started a core when none answered. Later runs
   were never affected: each run has its own folder and core. Replace the
   installed `herdr-resume.test.sh`.
