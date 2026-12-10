@@ -71,7 +71,7 @@ export class GroupMenu {
 
   dialog(menu, values) {
     this.closeAll();
-    openOverlay({ mod: SELF, kind: "dialog", width: 360, height: menu === "group-color" ? 400 : 226,
+    openOverlay({ mod: SELF, kind: "dialog", width: 360, height: menu === "group-color" ? 368 : 226,
       props: { menu, space: this.options.space, ...values } });
   }
 

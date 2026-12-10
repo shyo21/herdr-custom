@@ -130,12 +130,15 @@ export class AgentList {
     }
   }
 
-  // target: { space, key, kind: "row" | "header" | "end", address?, group?, name? }, or null.
-  hoverTarget(target, cx) {
+  // target: { space, key, kind: "row" | "header" | "end", address?, group?, name? }, or null. A
+  // session lands before a row when the pointer is in the row's upper half, after it in the lower
+  // half, so a group's first and last places can be reached from either direction.
+  hoverTarget(target, cx, e = null, side = null) {
     const d = this.drag;
     if (!d?.active) return;
-    const over = target && target.space === d.space && target.key !== d.key ? target : null;
-    if (over?.key !== d.over?.key) { d.over = over; cx.notify(); }
+    const half = side ?? (e?.local_position && e.bounds && e.local_position.y >= e.bounds.height / 2 ? "after" : "before");
+    const over = target && target.space === d.space && target.key !== d.key ? { ...target, side: half } : null;
+    if (over?.key !== d.over?.key || over?.side !== d.over?.side) { d.over = over; cx.notify(); }
   }
 
   release(cx) {
@@ -167,8 +170,8 @@ export class AgentList {
   drop(d, over) {
     try {
       const groups = readStore(shared(STORE_KEY))[d.space] ?? [];
-      const down = this.isDown(d, over);
       if (d.kind === "group") {
+        const down = this.isDown(d, over);
         const target = this.overGroup(d);
         if (target === d.name) return;
         const others = groups.filter(g => g.name !== d.name);
@@ -179,12 +182,12 @@ export class AgentList {
       if (over.kind === "header") change({ op: "move", group: over.name, terminals: [d.address] });
       else if (over.kind === "row" && over.group) {
         const members = groups.find(g => g.name === over.group).members.filter(m => m !== d.address);
-        change({ op: "move", group: over.group, terminals: [d.address], index: members.indexOf(over.address) + (down ? 1 : 0) });
+        change({ op: "move", group: over.group, terminals: [d.address], index: members.indexOf(over.address) + (over.side === "after" ? 1 : 0) });
       } else {
         if (groupOf(groups, d.address) !== null) change({ op: "remove", terminals: [d.address] });
         const tabOf = address => agents().find(a => a.address === address)?.tab;
         const tab = tabOf(d.address);
-        this.keeper?.placeNext(d.space, over.kind === "end" ? { tab, end: true } : { tab, [down ? "after" : "before"]: tabOf(over.address) });
+        this.keeper?.placeNext(d.space, over.kind === "end" ? { tab, end: true } : { tab, [over.side]: tabOf(over.address) });
       }
     } catch (err) {
       notify({ title: "Group not changed", body: err.message, level: "error" });
@@ -302,14 +305,14 @@ export class AgentList {
     const title = full ? a.space_name || label : detail ?? (/^\d+$/.test(label) ? a.program?.name || label : label);
     const helperStatus = members.reduce((top, kid) => urgency(kid.status) > urgency(top) ? kid.status : top, null);
     const d = this.drag?.active ? this.drag : null;
-    const line = target && d?.kind === "row" && d.over?.key === target.key ? (this.isDown(d, target) ? "bottom" : "top") : null;
+    const line = target && d?.kind === "row" && d.over?.key === target.key ? (d.over.side === "after" ? "bottom" : "top") : null;
     return this.dropLine(t, h_flex().id(`agent-${a.address}`).relative().h(30).px(8).gap(7).rounded(7).flex_none().items_center()
       .when(indent > 0, el => el.ml(indent))
       .when(Boolean(onMenu), el => el.on_mouse_down("right", onMenu))
       .when(Boolean(target), el => el
         .on_mouse_down("left", e => this.press({ kind: "row", space: target.space, key: target.key, address: a.address }, e)))
       // A row that takes no drop (pinned, under a running parent) clears the place while dragging.
-      .on_mouse_move((_e, cx) => this.hoverTarget(target, cx))
+      .on_mouse_move((e, cx) => this.hoverTarget(target, cx, e))
       .when(d?.key === target?.key && Boolean(target), el => el.opacity(0.5))
       .when(a.focused, el => el.bg(t.selected))
       .hover(s => s.bg(t.hover)).cursor_pointer()
@@ -351,7 +354,7 @@ export class AgentList {
     return h_flex().id(`helper-${parent}-${k.address}`).h(26).pl(28).pr(8).rounded(7).flex_none().items_center()
       .when(indent > 0, el => el.ml(indent))
       // A drop on a helper row is a drop on the row it hangs off.
-      .when(Boolean(target), el => el.on_mouse_move((_e, cx) => this.hoverTarget(target, cx)))
+      .when(Boolean(target), el => el.on_mouse_move((_e, cx) => this.hoverTarget(target, cx, null, "after")))
       .when(k.address === shown, el => el.bg(t.selected)).hover(s => s.bg(t.hover)).cursor_pointer()
       .on_click(() => run(listed.has(k.address) ? "pane.focus" : "terminal.peek", { terminal: k.address }))
       .children(lines.map(line => div().self_start().mt(-4).w(9).h(17).mr(4).flex_none()
