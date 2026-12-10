@@ -3,8 +3,8 @@
 // LICENSE-APACHE at the top of this bundle. Changes from it: in the agents list
 // grouped by space, sessions whose terminals carry the same herdr-custom.group
 // label sit under a foldable group header inside their space, groups first and
-// the other sessions after them under "Ungrouped", and agent navigation follows
-// that order; right-clicking a session offers Move to group, New group and
+// the other sessions right after them, and agent navigation follows that
+// order; right-clicking a session offers Move to group, New group and
 // Remove from group, and right-clicking a group header offers Rename and
 // Ungroup. A terminal whose parent is running stays under its parent and joins
 // no group. groups.js holds the rules, menus.js the menus and the name dialog.

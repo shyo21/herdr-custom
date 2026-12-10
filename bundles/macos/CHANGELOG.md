@@ -13,7 +13,7 @@ Tell them, then follow the "Updating an earlier install" section of
   (`sidebar/SIDEBAR.md`). In the agents list sorted "Grouped by space",
   sessions whose terminals carry the same `herdr-custom.group` label sit
   under a foldable header inside their space, groups first and the other
-  sessions after them under "Ungrouped". Right-clicking a session moves it
+  sessions right after them. Right-clicking a session moves it
   to another group, into a new one or out; right-clicking a group header
   renames or ungroups it. Nothing restarts and tabs keep their places. The
   skill has an agent that opens a new session tab look for related sessions

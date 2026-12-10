@@ -365,8 +365,6 @@ export class AgentList {
       };
       return [header,
         ...block.groups.flatMap(g => this.groupRows(t, id, g, item => render(item, 12, menu(item)))),
-        ...(block.groups.length && block.loose.length ? [h_flex().mt(4).h(26).px(8).flex_none().items_center()
-          .text_size(11.5).text_color(t.dim).child("Ungrouped")] : []),
         ...block.loose.flatMap(item => render(item, 0, menu(item)))];
     });
   }

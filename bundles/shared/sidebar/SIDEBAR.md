@@ -10,7 +10,7 @@ groups the person can change at any time.
 
 | Change | Effect |
 |---|---|
-| Groups | In the agents list sorted "Grouped by space", sessions whose terminals carry the same `herdr-custom.group` label sit under a header inside their space: groups first, in the order of their first tab, members in tab order, and the other sessions after them under "Ungrouped". A space without groups looks as before. Clicking a header folds the group; a folded header shows the most urgent state among its sessions, as a folded space does. Agent navigation (`agent.next`, `agent.prev`) follows the same order. The "Priority" sort and the folded rail are unchanged |
+| Groups | In the agents list sorted "Grouped by space", sessions whose terminals carry the same `herdr-custom.group` label sit under a header inside their space: groups first, in the order of their first tab, members in tab order, and the other sessions right after them, unindented. A space without groups looks as before. Clicking a header folds the group; a folded header shows the most urgent state among its sessions, as a folded space does. Agent navigation (`agent.next`, `agent.prev`) follows the same order. The "Priority" sort and the folded rail are unchanged |
 | Session menu | Right-clicking a session in a space offers Move to *group* for each of the space's other groups, New group… (asks a name) and, for a grouped session, Remove from group |
 | Group menu | Right-clicking a group header offers Rename… and Ungroup |
 | Children | A terminal whose parent is running stays under its parent's row, offers no menu and joins no group; once the parent has ended it is an ordinary session |
@@ -42,15 +42,14 @@ With the person, in a space with several agent tabs and the agents list
 sorted "Grouped by space":
 
 - Right-click a session, New group…, a name: the session moves under a
-  header with that name, above the other sessions, which now sit under
-  "Ungrouped". Its tab keeps its place and number.
+  header with that name, above the other sessions. Its tab keeps its place
+  and number.
 - Right-click another session: Move to *that group* puts it under the same
   header, in tab order.
 - Click the header: the group folds and shows its count; with a member
   working, the folded header shows it.
 - Right-click the header: Rename… changes the name for every member;
-  Ungroup puts them back among the others, and the header and "Ungrouped"
-  disappear.
+  Ungroup puts them back among the others, and the header disappears.
 - Remove from group on the last member makes the group disappear.
 
 Ask the person to try the pointer checks; never drive the pointer on their
