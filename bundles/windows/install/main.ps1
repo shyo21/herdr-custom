@@ -28,6 +28,7 @@ $consents = [ordered]@{
     'paste-mod'       = 'replace an edited paste-custom mod'
     'remove-paste'    = 'remove the Ctrl+V paste mod'
     'tabbar'          = 'replace an edited sheet-tabs-custom mod'
+    'sidebar'         = 'replace an edited sheet-side-custom mod'
     'layout'          = 'replace a Herdr-Custom layout that differs from the shipped one'
     'old-pieces'      = 'delete the mods and layout earlier copies left'
 }
