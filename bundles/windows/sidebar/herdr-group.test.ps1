@@ -54,7 +54,7 @@ $cases = @(
     @{ args = @('remove', 't1'); want = @{ op = 'remove'; terminals = 't1' } },
     @{ args = @('rename', 'A', 'B'); want = @{ op = 'rename'; name = 'A'; to = 'B' } },
     @{ args = @('color', 'A', 'ansi3'); want = @{ op = 'color'; name = 'A'; color = 'ansi3' } },
-    @{ args = @('ungroup', 'A'); want = @{ op = 'ungroup'; name = 'A' } }
+    @{ args = @('delete', 'A'); want = @{ op = 'delete'; name = 'A' } }
 )
 foreach ($c in $cases) {
     $r = Run-Client $h ($c.args + @('--timeout', '5'))

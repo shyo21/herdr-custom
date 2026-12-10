@@ -3,13 +3,16 @@
 // LICENSE-APACHE at the top of this bundle. Changes from it: in the agents list
 // grouped by space, the space's session groups show first, each under a
 // foldable header with its color, and the other sessions right after them;
-// agent navigation follows that order. Right-clicking a session offers Move
-// to, New group and Remove from group; right-clicking a group header offers
-// Rename, Color and Ungroup. Groups, their order, colors and members live in
-// one shared value, and agents change them with herdr-group through request
-// files this mod answers. A terminal whose parent is running stays under its
-// parent and joins no group. groups.js holds the rules, live.js the record
-// and the requests, groupmenus.js the menus and dialogs.
+// agent navigation follows that order, and so does the tab bar. Right-clicking
+// a session offers Move to group, New group and Remove from group;
+// right-clicking a group header offers Rename, Color and Delete group, the
+// panels of Move to group and Color opening at the menu's right on hover.
+// Sessions and groups drag to new places in the list. Groups, their order,
+// colors and members live in one shared value, and agents change them with
+// herdr-group through request files this mod answers. A terminal whose parent
+// is running stays under its parent and joins no group. groups.js holds the
+// rules, live.js the record, the tab order and the requests, groupmenus.js
+// the menus and dialogs.
 import { View, div, image } from "gpui-kit";
 import { h_flex, v_flex, ScrollHandle } from "gpui-base";
 import { agents, checking, keys, layout, openOverlay, props, run, spaces, theme, updates, window } from "herdr";
@@ -153,6 +156,8 @@ export default class SheetSide extends View {
         .tooltip("Older versions and agents inside tmux may not report it.")
         .child("Agents show up here once they report their status.")))
       .child(v_flex().id("sheet-agents").flex_1().min_h(0).px(narrow ? 0 : 8)
+        .on_window_mouse_move((e, cx) => this.agents.dragMove(e, cx))
+        .on_mouse_up("left", (_e, cx) => this.agents.release(cx))
         .overflow_y_scrollbar().mode("hover").children(this.agents.rows(t, narrow)))
       .when(narrow, el => el.child(h_flex().h(28).flex_none().items_center().justify_center()
         .child(div().id("sheet-agents-expand").text_color(t.dim).hover(s => s.text_color(t.foreground)).tooltip("Expand sidebar")

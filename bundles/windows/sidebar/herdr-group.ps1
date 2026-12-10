@@ -10,7 +10,7 @@ herdr-group move GROUP TERMINAL [TERMINAL ...]
 herdr-group remove TERMINAL [TERMINAL ...]
 herdr-group rename NAME NEW_NAME
 herdr-group color NAME COLOR
-herdr-group ungroup NAME
+herdr-group delete NAME
 A COLOR is ansi6, ansi3, ansi4, ansi5, ansi2 or ansi1 (the space colors) or a hex value.
 --space SPACE takes a space's id or name; without it, the space of the terminals given, else of
 this terminal ($env:HC_TERMINAL_ID). --timeout SECONDS: how long to wait for the sidebar (10).
@@ -43,7 +43,7 @@ switch ($op) {
     'remove' { if ($rest.Count -lt 1) { Stop-Group 'usage: remove TERMINAL [TERMINAL ...]' }; $req.terminals = @($rest) }
     'rename' { if ($rest.Count -ne 2) { Stop-Group 'usage: rename NAME NEW_NAME' }; $req.name = $rest[0]; $req.to = $rest[1] }
     'color' { if ($rest.Count -ne 2) { Stop-Group 'usage: color NAME COLOR' }; $req.name = $rest[0]; $req.color = $rest[1] }
-    'ungroup' { if ($rest.Count -ne 1) { Stop-Group 'usage: ungroup NAME' }; $req.name = $rest[0] }
+    'delete' { if ($rest.Count -ne 1) { Stop-Group 'usage: delete NAME' }; $req.name = $rest[0] }
     default { Stop-Group "unknown command '$op':`n$usage" }
 }
 if ($null -ne $space) { $req.space = $space }

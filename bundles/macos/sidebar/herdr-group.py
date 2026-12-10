@@ -7,7 +7,7 @@
   herdr-group remove TERMINAL [TERMINAL ...]
   herdr-group rename NAME NEW_NAME
   herdr-group color NAME COLOR
-  herdr-group ungroup NAME
+  herdr-group delete NAME
 
 A COLOR is ansi6, ansi3, ansi4, ansi5, ansi2 or ansi1 (the space colors) or a hex value.
 --space takes a space's id or name; without it, the space of the terminals given, else of
@@ -45,7 +45,7 @@ def main(argv):
     s = cmd("color")
     s.add_argument("name")
     s.add_argument("color")
-    cmd("ungroup").add_argument("name")
+    cmd("delete").add_argument("name")
     a = vars(p.parse_args(argv))
     timeout = a.pop("timeout")
     req = {k: v for k, v in a.items() if v is not None and v is not False}

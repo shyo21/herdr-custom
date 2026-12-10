@@ -1,0 +1,171 @@
+// node --test sidebar/live.test.mjs
+// live.js's TabKeeper against a stand-in for Herdr's mod API: one space S, tabs a, b, c, …, each
+// holding the session t1, t2, t3, … unless a test says otherwise.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { registerHooks } from "node:module";
+
+const API = ["agents", "appHome", "machines", "notify", "panes", "readTextFile", "run", "setShared", "shared",
+  "spaces", "terminals", "watchFolder", "writeTextFile"];
+registerHooks({
+  resolve: (specifier, context, next) => specifier === "herdr" ? { url: "herdr:stand-in", shortCircuit: true } : next(specifier, context),
+  load: (url, context, next) => url === "herdr:stand-in"
+    ? { format: "module", shortCircuit: true, source: API.map(name => `export const ${name} = (...a) => globalThis.herdr.${name}(...a);`).join("\n") }
+    : next(url, context),
+});
+const { TabKeeper } = await import("./sheet-side-custom/live.js");
+
+// emptyFirst: an empty space R listed before S.
+// parents: terminal -> its parent; ended: terminals that have finished.
+function world({ tabs = ["a", "b", "c"], machine = null, layout = "ready", store = {}, emptyFirst = false, parents = {}, ended = [] } = {}) {
+  const h = {
+    order: [...tabs], runs: [], notes: [], record: { "sheet-side-custom.groups": store },
+    spaces: () => [...(emptyFirst ? [{ id: "R", name: "other", machine: null, tabs: [] }] : []),
+      { id: "S", name: "repo", machine, tabs: h.order.map((id, i) => ({ id, index: i + 1 })) }],
+    agents: () => h.order.map(tab => ({ address: `t${tabs.indexOf(tab) + 1}`, tab, space: "S" })),
+    panes: () => h.order.map(tab => ({ terminal: `t${tabs.indexOf(tab) + 1}`, tab })),
+    terminals: () => tabs.map((_tab, i) => `t${i + 1}`)
+      .map(address => ({ address, state: ended.includes(address) ? "finished" : "live", parent: parents[address] ?? null })),
+    machines: () => machine ? [{ name: machine, layout }] : [],
+    run: (name, args) => { h.runs.push([name, args]); return null; },
+    notify: n => { h.notes.push(n); return "n"; },
+    shared: key => h.record[key],
+    setShared: (key, value) => { h.record[key] = value; return null; },
+    land: () => {
+      for (const [, { id, index }] of h.runs.splice(0)) { h.order.splice(h.order.indexOf(id), 1); h.order.splice(index - 1, 0, id); }
+    },
+    store: () => h.record["sheet-side-custom.groups"],
+  };
+  for (const name of ["appHome", "readTextFile", "watchFolder", "writeTextFile"]) h[name] = () => { throw new Error(`${name} is not part of these tests`); };
+  globalThis.herdr = h;
+  return h;
+}
+const group = (name, members) => ({ name, color: "ansi6", members });
+
+test("the tab bar takes the groups' order, and waits while the moves are on their way", () => {
+  const h = world({ store: { S: [group("G", ["t3"])] } });
+  const keeper = new TabKeeper();
+  keeper.keep(h.store(), 0);
+  assert.deepEqual(h.runs, [["tab.move", { id: "c", index: 1 }]]);
+  keeper.keep(h.store(), 1000);
+  assert.equal(h.runs.length, 1);
+  h.land();
+  keeper.keep(h.store(), 1500);
+  assert.deepEqual(h.order, ["c", "a", "b"]);
+  assert.deepEqual(h.runs, []);
+  h.order = ["a", "c", "b"];
+  keeper.keep(h.store(), 1600);
+  assert.deepEqual(h.runs, [["tab.move", { id: "c", index: 1 }]]);
+});
+
+test("moves that never land are told once and not sent again until something changes", () => {
+  const h = world({ store: { S: [group("G", ["t3"])] } });
+  const keeper = new TabKeeper();
+  keeper.keep(h.store(), 0);
+  h.runs.length = 0;
+  keeper.keep(h.store(), 2999);
+  assert.deepEqual([h.runs.length, h.notes.length], [0, 0]);
+  keeper.keep(h.store(), 3000);
+  assert.equal(h.notes.length, 1);
+  assert.match(h.notes[0].body, /did not move the tabs of repo/);
+  keeper.keep(h.store(), 9000);
+  assert.deepEqual([h.runs.length, h.notes.length], [0, 1]);
+  keeper.keep({ S: [group("G", ["t2"])] }, 9500);
+  assert.deepEqual(h.runs, [["tab.move", { id: "b", index: 1 }]]);
+  h.land();
+  keeper.keep({ S: [group("G", ["t2"])] }, 9600);
+  h.order = ["a", "b", "c"];
+  keeper.keep(h.store(), 9700);
+  assert.deepEqual(h.runs, [["tab.move", { id: "c", index: 1 }]]);
+});
+
+test("tabs that did not move are not taken as the groups' new order", () => {
+  const h = world({ store: { S: [group("G", ["t1", "t2"])] } });
+  h.order = ["b", "a", "c"];
+  const keeper = new TabKeeper();
+  keeper.keep(h.store(), 0);
+  keeper.keep(h.store(), 3000);
+  keeper.keep(h.store(), 3500);
+  assert.deepEqual(h.store().S[0].members, ["t1", "t2"]);
+});
+
+test("a new member order from the sidebar moves the tabs, even when the tab bar changed too", () => {
+  const h = world({ store: { S: [group("G", ["t1", "t2", "t3"])] } });
+  const keeper = new TabKeeper();
+  keeper.keep(h.store(), 0);
+  h.record["sheet-side-custom.groups"] = { S: [group("G", ["t3", "t1", "t2"])] };
+  h.order = ["b", "a", "c"];
+  keeper.keep(h.store(), 100);
+  h.land();
+  assert.deepEqual(h.order, ["c", "a", "b"]);
+  assert.deepEqual(h.store().S[0].members, ["t3", "t1", "t2"]);
+});
+
+test("a reorder among a group's own tabs in the tab bar becomes the group's order", () => {
+  const h = world({ store: { S: [group("G", ["t1", "t2"])] } });
+  const keeper = new TabKeeper();
+  keeper.keep(h.store(), 0);
+  assert.deepEqual(h.runs, []);
+  h.order = ["b", "a", "c"];
+  keeper.keep(h.store(), 100);
+  assert.deepEqual(h.runs, []);
+  assert.deepEqual(h.store().S[0].members, ["t2", "t1"]);
+});
+
+test("a tab dropped between a group's tabs, or one pulled away from them, is put back", () => {
+  const h = world({ tabs: ["a", "b", "c", "d"], store: { S: [group("G", ["t1", "t2"])] } });
+  const keeper = new TabKeeper();
+  keeper.keep(h.store(), 0);
+  h.order = ["a", "c", "b", "d"];
+  keeper.keep(h.store(), 100);
+  h.land();
+  assert.deepEqual(h.order, ["a", "b", "c", "d"]);
+  keeper.keep(h.store(), 200);
+  h.order = ["b", "c", "d", "a"];
+  keeper.keep(h.store(), 300);
+  h.land();
+  assert.deepEqual(h.order, ["a", "b", "c", "d"]);
+  assert.deepEqual(h.store().S[0].members, ["t1", "t2"]);
+});
+
+test("the first look puts the tab bar in order; it adopts nothing", () => {
+  const h = world({ tabs: ["a", "b", "c"], store: { S: [group("G", ["t1", "t2"])] } });
+  h.order = ["b", "a", "c"];
+  new TabKeeper().keep(h.store(), 0);
+  h.land();
+  assert.deepEqual(h.order, ["a", "b", "c"]);
+  assert.deepEqual(h.store().S[0].members, ["t1", "t2"]);
+});
+
+test("a dropped session's tab goes where it was dropped, in its own space, once", () => {
+  const h = world({ emptyFirst: true });
+  const keeper = new TabKeeper();
+  keeper.placeNext("S", { tab: "a", after: "c" });
+  keeper.keep(h.store(), 0);
+  h.land();
+  assert.deepEqual(h.order, ["b", "c", "a"]);
+  keeper.keep(h.store(), 100);
+  h.order = ["a", "b", "c"];
+  keeper.keep(h.store(), 200);
+  assert.deepEqual(h.runs, []);
+});
+
+test("another machine's tabs wait until its layout has loaded", () => {
+  const h = world({ machine: "m", layout: "loading", store: { S: [group("G", ["t3"])] } });
+  const keeper = new TabKeeper();
+  keeper.keep(h.store(), 0);
+  assert.deepEqual(h.runs, []);
+  globalThis.herdr.machines = () => [{ name: "m", layout: "ready" }];
+  keeper.keep(h.store(), 100);
+  assert.deepEqual(h.runs, [["tab.move", { id: "c", index: 1 }]]);
+});
+
+test("a tab follows its parent's tab while the parent runs, and not after it has ended", () => {
+  const h = world({ parents: { t3: "t1" } });
+  new TabKeeper().keep(h.store(), 0);
+  h.land();
+  assert.deepEqual(h.order, ["a", "c", "b"]);
+  const g = world({ parents: { t3: "t1" }, ended: ["t1"] });
+  new TabKeeper().keep(g.store(), 0);
+  assert.deepEqual(g.runs, []);
+});

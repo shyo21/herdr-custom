@@ -64,7 +64,7 @@ class HerdrGroup(unittest.TestCase):
             (["remove", "t1"], {"op": "remove", "terminals": ["t1"]}),
             (["rename", "A", "B"], {"op": "rename", "name": "A", "to": "B"}),
             (["color", "A", "ansi3"], {"op": "color", "name": "A", "color": "ansi3"}),
-            (["ungroup", "A"], {"op": "ungroup", "name": "A"}),
+            (["delete", "A"], {"op": "delete", "name": "A"}),
         ]
         for args, want in cases:
             r = self.run_client(*args)
