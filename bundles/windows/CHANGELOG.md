@@ -25,6 +25,25 @@ Tell them, then follow the "Updating an earlier install" section of
   Codex the skill needs the person's approval for network access and for
   writes outside the workspace.
 
+- **Session groups in the tab bar (new), and groups of whole tabs
+  (changed).** The tab bar now shows the sidebar's groups: a line in the
+  group's color along the top of its tabs, a short stub of that line for a
+  group without tabs, and a colored dot in the hidden-tab list, with no
+  group names (`tabbar/TABBAR.md`). Dragging there changes the groups as
+  dragging in the sidebar does: a tab dropped among a group's tabs joins
+  that group there, one dropped among the other tabs or right of the last
+  tab leaves its group, and pressing a group's line and dragging moves the
+  whole group; a line shows where each drop lands. Until now a tab dragged
+  out of its group's run went back. Tab moves nobody dragged (an agent's
+  `tab.move`, a new tab opened inside a group's run) are still put back. A
+  group now holds whole tabs: the agent sessions of one tab (split panes)
+  join, move and leave together and sit next to each other in the sidebar,
+  joined by a line on their left; sessions of one tab found in different
+  groups are gathered into the group of the tab's first agent, with a
+  notification naming them. The installer replaces the two mods in its
+  tabbar step; nothing restarts, and `herdr-group` and the layout stay as
+  they were.
+
 ## 2026-12-10
 
 - **Session groups in the sidebar (new).** The `Herdr-Custom` layout now

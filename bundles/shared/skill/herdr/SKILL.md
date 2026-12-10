@@ -83,9 +83,13 @@ pwsh -NoProfile -File "$HOME\.config\herdr-app\mods\sheet-side-custom\herdr-grou
 of the terminals given, else your own. A group lives in one space, and a new
 one gets a color no other group there uses. A group stays, even empty, until
 it is deleted. A terminal whose parent is running stays under its parent
-and cannot be grouped. The tab bar follows the groups: a group's tabs sit
-together, groups first, so grouping renumbers tabs. The command answers once
-the tabs have moved; take tab numbers from its answer. The sidebar answers only while Herdr is open with the
+and cannot be grouped. A group holds whole tabs: sessions that share a tab
+(split panes) join, move and leave together, so `move` or `remove` of one
+takes the others along, and the answer lists them. The tab bar follows the
+groups: a group's tabs sit together, groups first, so grouping renumbers
+tabs. The command answers once the tabs have moved; take tab numbers from
+its answer. The person also drags tabs and groups in the tab bar, which
+shows each group as a line in its color. The sidebar answers only while Herdr is open with the
 Herdr-Custom layout; when the command says it got no answer, tell the
 person.
 

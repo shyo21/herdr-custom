@@ -2,15 +2,17 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  PRESETS, adoptTabOrder, apply, arrange, autoColor, cleanName, closedSpaces, hexToHsv, hsvToHex, moveTargets, parseColor, readStore,
-  tabMoves, tabOrder,
+  PRESETS, adoptTabOrder, apply, arrange, autoColor, cleanName, closedSpaces, dropPlan, gatherTabs, hexToHsv, hsvToHex, moveTargets,
+  parseColor, placeBy, readStore, tabMoves, tabOrder, tabView,
 } from "./sheet-side-custom/groups.js";
 
-// Terminals t1..t4 sit in space S, t9 in space T; t5 is a child whose parent runs; t6 is a shell.
+// Terminals t1..t4 sit in space S, t9 in space T; t5 is a child whose parent runs; t6 is a shell;
+// t11 and t12 share one tab of S.
 const env = {
-  spaceOf: t => ({ t1: "S", t2: "S", t3: "S", t4: "S", t5: "S", t6: "S", t9: "T" })[t] ?? null,
+  spaceOf: t => ({ t1: "S", t2: "S", t3: "S", t4: "S", t5: "S", t6: "S", t11: "S", t12: "S", t9: "T" })[t] ?? null,
   parentRunning: t => t === "t5",
   isAgent: t => t !== "t6",
+  tabMates: t => t === "t11" || t === "t12" ? ["t11", "t12"] : [t],
 };
 const run = (store, op) => apply(store, op, env);
 const names = (store, space) => (store[space] ?? []).map(g => g.name);
@@ -217,7 +219,8 @@ test("reorder sets a group's member order, and only to the same members", () => 
 });
 
 // Tabs a..f; sessions name their tab; "x" is a tab with no agent.
-const sess = (terminal, tab, parent = null) => ({ terminal, tab, parent });
+const sess = (terminal, tab, parent = null) => ({ terminal, tab, parent, agent: true });
+const shell = (terminal, tab) => ({ terminal, tab, parent: null, agent: false });
 
 test("tab bar order: groups first in group and member order, then the other tabs as they are", () => {
   const tabs = ["a", "b", "x", "c", "d", "e"];
@@ -339,4 +342,112 @@ test("closed spaces: this computer's spaces Herdr no longer shows, never another
   assert.deepEqual(closedSpaces(["S", "X"], []), []);
   assert.deepEqual(closedSpaces(["S", "X"], ["m/Z"]), []);
   assert.deepEqual(closedSpaces(["S"], ["S", "T"]), []);
+});
+
+test("a tab's sessions join, move and leave a group together, in the tab's order", () => {
+  let s = run({}, { op: "new", space: "S", name: "A", terminals: ["t1", "t12"] });
+  assert.deepEqual(group(s, "S", "A").members, ["t1", "t11", "t12"]);
+  s = run(s, { op: "new", space: "S", name: "B", terminals: ["t2"] });
+  s = run(s, { op: "move", group: "B", terminals: ["t11"], index: 0 });
+  assert.deepEqual(group(s, "S", "A").members, ["t1"]);
+  assert.deepEqual(group(s, "S", "B").members, ["t11", "t12", "t2"]);
+  s = run(s, { op: "remove", terminals: ["t12"] });
+  assert.deepEqual(group(s, "S", "B").members, ["t2"]);
+  assert.throws(() => run(s, { op: "remove", terminals: ["t11"] }), /t11 is in no group/);
+});
+
+test("move with a position counts it after the whole tab has left", () => {
+  let s = run({}, { op: "new", space: "S", name: "A", terminals: ["t11", "t1", "t2"] });
+  s = run(s, { op: "move", group: "A", terminals: ["t12"], index: 2 });
+  assert.deepEqual(group(s, "S", "A").members, ["t1", "t2", "t11", "t12"]);
+});
+
+test("gathering: a tab's sessions go to its first one's group, told only when they leave another", () => {
+  const sessions = [sess("t1", "a"), sess("t2", "a"), sess("t3", "a"), sess("t4", "b"), sess("t5", "a", "t4"), shell("t6", "a")];
+  const groups = [{ name: "G", members: ["t4", "t1"] }, { name: "H", members: ["t2"] }];
+  const { groups: next, moved } = gatherTabs(groups, sessions);
+  assert.deepEqual(next.map(g => g.members), [["t4", "t1", "t2", "t3"], []]);
+  assert.deepEqual(moved, [{ terminal: "t2", from: "H", to: "G", lead: "t1" }]);
+  const out = gatherTabs([{ name: "G", members: ["t2", "t4"] }], sessions);
+  assert.deepEqual(out.groups.map(g => g.members), [["t4"]]);
+  assert.deepEqual(out.moved, [{ terminal: "t2", from: "G", to: null, lead: "t1" }]);
+  assert.equal(gatherTabs(next, sessions).groups, next);
+});
+
+test("gathering: a tab's sessions sit together where the first of them was", () => {
+  const sessions = [sess("t1", "a"), sess("t2", "b"), sess("t3", "a")];
+  const { groups, moved } = gatherTabs([{ name: "G", members: ["t3", "t2", "t1"] }], sessions);
+  assert.deepEqual(groups[0].members, ["t1", "t3", "t2"]);
+  assert.deepEqual(moved, []);
+});
+
+test("the tab bar's view: each tab's group and kind, a tab under another in that one's group", () => {
+  const tabs = ["a", "b", "c", "x", "y"];
+  const sessions = [sess("t1", "a"), sess("t2", "b"), sess("t3", "c", "t1"), sess("t4", "y", "t9"), shell("t6", "x")];
+  const view = tabView(tabs, sessions, [{ name: "G", color: "ansi1", members: ["t1"] }, { name: "H", color: "#123456", members: [] }]);
+  assert.deepEqual(view.groups, [{ name: "G", color: "ansi1" }, { name: "H", color: "#123456" }]);
+  assert.deepEqual(view.tabs, {
+    a: { group: 0, kind: "agent" }, b: { group: -1, kind: "agent" }, c: { group: 0, kind: "child" },
+    x: { group: -1, kind: "plain" }, y: { group: -1, kind: "plain" },
+  });
+});
+
+// Tabs a b in G, c in H, then d e and the shell tab x in no group; t5's tab f sits under a's.
+const dropWorld = () => ({
+  tabs: ["a", "f", "b", "c", "d", "x", "e"],
+  sessions: [sess("t1", "a"), sess("t2", "b"), sess("t3", "c"), sess("t4", "d"), sess("t5", "f", "t1"), sess("t7", "e"), sess("t8", "e"),
+    shell("t6", "x")],
+  groups: [{ name: "G", members: ["t1", "t2"] }, { name: "H", members: ["t3"] }],
+});
+const plan = drop => { const w = dropWorld(); return dropPlan(w.tabs, w.sessions, w.groups, drop); };
+
+test("a tab dropped in the tab bar joins the group of the tab it lands by", () => {
+  assert.deepEqual(plan({ kind: "tab", tab: "d", before: "b" }), { ops: [{ op: "move", group: "G", terminals: ["t4"], index: 1 }], place: null });
+  assert.deepEqual(plan({ kind: "tab", tab: "d", after: "b" }), { ops: [{ op: "move", group: "G", terminals: ["t4"], index: 2 }], place: null });
+  assert.deepEqual(plan({ kind: "tab", tab: "b", before: "c" }), { ops: [{ op: "move", group: "H", terminals: ["t2"], index: 0 }], place: null });
+  assert.deepEqual(plan({ kind: "tab", tab: "b", before: "a" }), { ops: [{ op: "move", group: "G", terminals: ["t2"], index: 0 }], place: null });
+  assert.deepEqual(plan({ kind: "tab", tab: "e", into: "H" }), { ops: [{ op: "move", group: "H", terminals: ["t7"] }], place: null });
+});
+
+test("a tab dropped by a tab under another lands after that one's top tab", () => {
+  assert.deepEqual(plan({ kind: "tab", tab: "d", before: "f" }), { ops: [{ op: "move", group: "G", terminals: ["t4"], index: 1 }], place: null });
+  assert.deepEqual(plan({ kind: "tab", tab: "a", after: "f" }), { ops: [], place: null });
+});
+
+test("a tab dropped among the other tabs leaves its group and goes there", () => {
+  assert.deepEqual(plan({ kind: "tab", tab: "b", after: "d" }), { ops: [{ op: "remove", terminals: ["t2"] }], place: { tab: "b", after: "d" } });
+  assert.deepEqual(plan({ kind: "tab", tab: "e", before: "d" }), { ops: [], place: { tab: "e", before: "d" } });
+  assert.deepEqual(plan({ kind: "tab", tab: "c", end: true }), { ops: [{ op: "remove", terminals: ["t3"] }], place: { tab: "c", end: true } });
+  assert.deepEqual(plan({ kind: "tab", tab: "x", before: "d" }), { ops: [], place: { tab: "x", before: "d" } });
+});
+
+test("a tab dropped in the tab bar: what the rules refuse", () => {
+  assert.throws(() => plan({ kind: "tab", tab: "x", before: "a" }), /without an agent session joins no group/);
+  assert.throws(() => plan({ kind: "tab", tab: "x", into: "H" }), /without an agent session joins no group/);
+  assert.throws(() => plan({ kind: "tab", tab: "f", before: "d" }), /under its running parent's/);
+  assert.throws(() => plan({ kind: "tab", tab: "z", before: "d" }), /no longer in this space/);
+  assert.throws(() => plan({ kind: "tab", tab: "d", before: "z" }), /no longer in this space/);
+  assert.throws(() => plan({ kind: "tab", tab: "d", into: "K" }), /no group "K"/);
+});
+
+test("a group dragged by its stripe lands before or after another, or after all of them", () => {
+  assert.deepEqual(plan({ kind: "group", name: "H", before: "G" }), { ops: [{ op: "order", name: "H", index: 0 }], place: null });
+  assert.deepEqual(plan({ kind: "group", name: "G", after: "H" }), { ops: [{ op: "order", name: "G", index: 1 }], place: null });
+  assert.deepEqual(plan({ kind: "group", name: "G", end: true }), { ops: [{ op: "order", name: "G", index: 1 }], place: null });
+  assert.deepEqual(plan({ kind: "group", name: "G", before: "G" }), { ops: [], place: null });
+  assert.throws(() => plan({ kind: "group", name: "K", end: true }), /no group "K"/);
+  assert.throws(() => plan({ kind: "group", name: "G", before: "K" }), /no group "K"/);
+});
+
+test("a tab's sessions land before or after another tab's, counted after they have left", () => {
+  const members = ["t1", "t2", "t3", "t4", "t5"];
+  assert.equal(placeBy(members, ["t1", "t2"], ["t4", "t5"], "after"), 3);
+  assert.equal(placeBy(members, ["t1", "t2"], ["t4", "t5"], "before"), 1);
+  assert.equal(placeBy(members, ["t4", "t5"], ["t1"], "after"), 1);
+  assert.equal(placeBy(members, ["t9"], ["t2", "t3"], "after"), 3);
+  assert.throws(() => placeBy(members, ["t1"], ["t9"], "after"), /not in that group/);
+  // As apply() takes it: the moving tab leaves first, then goes in at that place, whole.
+  let s = run({}, { op: "new", space: "S", name: "A", terminals: ["t11", "t1", "t2"] });
+  s = run(s, { op: "move", group: "A", terminals: ["t11"], index: placeBy(group(s, "S", "A").members, ["t11", "t12"], ["t2"], "after") });
+  assert.deepEqual(group(s, "S", "A").members, ["t1", "t2", "t11", "t12"]);
 });

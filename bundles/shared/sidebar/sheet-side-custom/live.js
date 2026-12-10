@@ -1,8 +1,9 @@
 // The groups record against the running app: who is where now, changing the record, keeping the
-// tab bar in the sidebar's order, and the requests agents send with herdr-group (a JSON file in
-// <app home>/groups/requests, answered by a file of the same name in <app home>/groups/results).
+// tab bar in the sidebar's order, what the tab bar shows of the groups and the drops made there, and
+// the requests agents send with herdr-group (a JSON file in <app home>/groups/requests, answered by
+// a file of the same name in <app home>/groups/results).
 import { agents, appHome, machines, notify, panes, readTextFile, run, setShared, shared, spaces, terminals, watchFolder, writeTextFile } from "herdr";
-import { STORE_KEY, adoptTabOrder, apply, closedSpaces, groupOf, readStore, tabMoves, tabOrder } from "./groups.js";
+import { DROP_KEY, STORE_KEY, VIEW_KEY, adoptTabOrder, apply, closedSpaces, dropPlan, gatherTabs, groupOf, readStore, tabMoves, tabOrder, tabView } from "./groups.js";
 
 export function liveEnv() {
   const tabSpace = new Map(spaces().flatMap(s => s.tabs.map(tab => [tab.id, s.id])));
@@ -10,14 +11,22 @@ export function liveEnv() {
   const all = terminals();
   const byAddress = new Map(all.map(k => [k.address, k]));
   const live = new Set(all.filter(k => k.state === "live").map(k => k.address));
-  const listed = new Set(agents().map(a => a.address));
+  const listed = new Map(agents().map(a => [a.address, a]));
+  const parentRunning = t => Boolean(byAddress.get(t)?.parent && live.has(byAddress.get(t).parent));
+  const byTab = new Map();
+  for (const a of listed.values()) {
+    if (parentRunning(a.address)) continue;
+    if (!byTab.has(a.tab)) byTab.set(a.tab, []);
+    byTab.get(a.tab).push(a.address);
+  }
   return {
     spaceOf: t => {
       const pane = paneOf.get(t);
       return pane ? tabSpace.get(pane.tab) ?? null : null;
     },
-    parentRunning: t => Boolean(byAddress.get(t)?.parent && live.has(byAddress.get(t).parent)),
+    parentRunning,
     isAgent: t => listed.has(t),
+    tabMates: t => listed.has(t) && !parentRunning(t) ? byTab.get(listed.get(t).tab) : [t],
   };
 }
 
@@ -34,19 +43,24 @@ export function spaceTabs(space) {
   const all = terminals();
   const live = new Set(all.filter(k => k.state === "live").map(k => k.address));
   const parentOf = new Map(all.map(k => [k.address, k.parent && live.has(k.parent) ? k.parent : null]));
-  const listed = agents().filter(a => here.has(a.tab)).map(a => ({ terminal: a.address, tab: a.tab, parent: parentOf.get(a.address) ?? null }));
+  const listed = agents().filter(a => here.has(a.tab))
+    .map(a => ({ terminal: a.address, tab: a.tab, parent: parentOf.get(a.address) ?? null, agent: true }));
   const seen = new Set(listed.map(s => s.terminal));
   const rest = panes().filter(p => p.terminal && here.has(p.tab) && !seen.has(p.terminal))
-    .map(p => ({ terminal: p.terminal, tab: p.tab, parent: parentOf.get(p.terminal) ?? null }));
+    .map(p => ({ terminal: p.terminal, tab: p.tab, parent: parentOf.get(p.terminal) ?? null, agent: false }));
   return { tabs, sessions: [...listed, ...rest] };
 }
 
 const SETTLE_MS = 3000;
+// A drop the tab bar made this long ago is not carried out: the person has moved on.
+const DROP_MAX_MS = 10000;
 
 // Puts each space's tabs in the sidebar's order, from the agents list's copy on every render. A
 // group's tabs reordered in the tab bar while the record stayed (they still sit together) change the
 // group's member order instead. Moves still on their way hold that space; moves that never land are
-// told once and not sent again until the tabs or the record change.
+// told once and not sent again until the tabs or the record change. Before that it carries out the
+// drops the person made in the tab bar and keeps each tab's sessions in one group, and after it
+// publishes what the tab bar shows of the groups.
 export class TabKeeper {
   constructor() {
     this.seen = new Map();
@@ -61,18 +75,32 @@ export class TabKeeper {
   }
 
   keep(store, now) {
+    store = this.takeDrops(store, now);
     const loaded = machines();
     // A closed space's groups can never show again: they leave the record.
     if (!loaded.some(m => m.name === null && m.layout !== "ready")) {
       const gone = closedSpaces(Object.keys(store), spaces().map(s => s.id));
-      if (gone.length) setShared(STORE_KEY, Object.fromEntries(Object.entries(store).filter(([id]) => !gone.includes(id))));
+      if (gone.length) {
+        store = Object.fromEntries(Object.entries(store).filter(([id]) => !gone.includes(id)));
+        setShared(STORE_KEY, store);
+      }
     }
     // Another machine's tabs only once its layout has loaded whole.
     const ready = new Set(loaded.filter(m => m.layout === "ready").map(m => m.name));
+    const view = {};
     for (const space of spaces()) {
       if (space.machine && !ready.has(space.machine)) continue;
       const { tabs, sessions } = spaceTabs(space);
-      const groups = store[space.id] ?? [];
+      let groups = store[space.id] ?? [];
+      const gathered = gatherTabs(groups, sessions);
+      if (gathered.groups !== groups) {
+        groups = gathered.groups;
+        store = { ...store, [space.id]: groups };
+        setShared(STORE_KEY, store);
+        if (gathered.moved.length) notify({ title: "Sessions moved to their tab's group", level: "info",
+          body: gathered.moved.map(m => `${m.terminal} left ${m.from} for ${m.to ?? "no group"}, where ${m.lead} is: they share a tab.`).join("\n") });
+      }
+      view[space.id] = tabView(tabs, sessions, groups);
       const record = JSON.stringify(groups);
       const order = tabs.join("\n");
       const pending = this.pending.get(space.id);
@@ -106,6 +134,37 @@ export class TabKeeper {
       for (const move of tabMoves(tabs, want)) run("tab.move", move);
       this.pending.set(space.id, { want: wanted, at: now, signature });
     }
+    if (JSON.stringify(view) !== JSON.stringify(shared(VIEW_KEY) ?? null)) setShared(VIEW_KEY, view);
+  }
+
+  // With no record to read the tab bar shows no groups.
+  unreadable() {
+    if (JSON.stringify(shared(VIEW_KEY) ?? null) !== "{}") setShared(VIEW_KEY, {});
+  }
+
+  // Carries out the drops the tab bar queued, each once, and returns the record as it then is.
+  takeDrops(store, now) {
+    const queue = shared(DROP_KEY);
+    if (queue === undefined || queue === null || (Array.isArray(queue) && queue.length === 0)) return store;
+    setShared(DROP_KEY, []);
+    if (!Array.isArray(queue)) {
+      notify({ title: "Tab drops not read", body: `The shared value ${DROP_KEY} is not a list.`, level: "error" });
+      return store;
+    }
+    for (const drop of queue) {
+      try {
+        if (!(now - drop.at <= DROP_MAX_MS)) throw new Error(`The drop waited more than ${DROP_MAX_MS / 1000} s for the sidebar.`);
+        const space = spaces().find(s => s.id === drop.space);
+        if (!space) throw new Error(`No space ${drop.space}.`);
+        const { tabs, sessions } = spaceTabs(space);
+        const { ops, place } = dropPlan(tabs, sessions, readStore(shared(STORE_KEY))[space.id] ?? [], drop);
+        for (const op of ops) change({ ...op, space: space.id });
+        if (place) this.placeNext(space.id, place);
+      } catch (err) {
+        notify({ title: "Tab not moved", body: err.message ?? String(err), level: "error" });
+      }
+    }
+    return readStore(shared(STORE_KEY));
   }
 }
 

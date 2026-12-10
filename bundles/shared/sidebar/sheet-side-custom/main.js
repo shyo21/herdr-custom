@@ -10,9 +10,12 @@
 // Sessions and groups drag to new places in the list. Groups, their order,
 // colors and members live in one shared value, and agents change them with
 // herdr-group through request files this mod answers. A terminal whose parent
-// is running stays under its parent and joins no group. groups.js holds the
-// rules, live.js the record, the tab order and the requests, groupmenus.js
-// the menus and dialogs.
+// is running stays under its parent and joins no group. A group holds whole
+// tabs: the sessions of one tab join and leave together, and a line joins
+// their rows. The tab bar (sheet-tabs-custom) shows the groups from a shared
+// value this mod writes, and the drops made there come back through another.
+// groups.js holds the rules, live.js the record, the tab order, the tab bar's
+// drops and the requests, groupmenus.js the menus and dialogs.
 import { View, div, image } from "gpui-kit";
 import { h_flex, v_flex, ScrollHandle } from "gpui-base";
 import { agents, checking, keys, layout, openOverlay, props, run, spaces, theme, updates, window } from "herdr";

@@ -1,9 +1,9 @@
 import { div, image, svg } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
 import { agents, terminals, panes, focused, spaces, hc, run, shared, setAgentOrder, window, layoutOptions, openOverlay, notify } from "herdr";
-import { SELF, STORE_KEY, arrange, groupOf, moveTargets, readStore } from "./groups.js";
+import { SELF, STORE_KEY, arrange, groupOf, moveTargets, placeBy, readStore } from "./groups.js";
 import { fill, menuHeight } from "./groupmenus.js";
-import { TabKeeper, change, serveRequests } from "./live.js";
+import { TabKeeper, change, liveEnv, serveRequests } from "./live.js";
 
 // A drop past the rows of a space, or on the other sessions while dragging a group: after all groups.
 const LAST = Symbol("after all groups");
@@ -63,6 +63,12 @@ function appIcon(program, size, t) {
     : image(program.icon).size(size).flex_none();
 }
 
+// The line on the left of rows of one tab: from the first row's middle to the last row's.
+function sameTab(t, part) {
+  return div().absolute().left(2).w(2).bg(t.dim).top(part === "first" ? 15 : 0).bottom(part === "last" ? 15 : 0)
+    .when(part === "first", el => el.rounded_t(1)).when(part === "last", el => el.rounded_b(1));
+}
+
 function mark(t, status, compact = false) {
   if (status === "blocked") return h_flex().h(18).px(compact ? 4 : 6).flex_none().items_center().justify_center().rounded(5)
     .bg(t.blocked + "26").text_color(t.blocked).text_size(10.5).font_semibold().child(compact ? "!" : "Needs you");
@@ -102,7 +108,7 @@ export class AgentList {
     if (persist) serveRequests(cx, this.keeper);
     if (persist) cx.timer.every(1000, () => {
       let store;
-      try { store = readStore(shared(STORE_KEY)); } catch { return; } // the list shows why
+      try { store = readStore(shared(STORE_KEY)); } catch { this.keeper.unreadable(); return; } // the list shows why
       this.keeper.keep(store, Date.now());
     });
     this.drag = null;
@@ -129,14 +135,24 @@ export class AgentList {
     }
   }
 
-  // target: { space, key, kind: "row" | "header" | "end", address?, group?, name? }, or null. A
-  // session lands before a row when the pointer is in the row's upper half, after it in the lower
-  // half, so a group's first and last places can be reached from either direction.
+  // target: { space, key, kind: "row" | "header" | "end", address?, group?, name?, tab?, unit? }, or
+  // null. A session lands before a row when the pointer is in the row's upper half, after it in the
+  // lower half, so a group's first and last places can be reached from either direction. The rows of
+  // one tab (unit: their addresses) count as one: a session lands before or after them all, by the
+  // pointer's half of them together, and never among its own tab's rows.
   hoverTarget(target, cx, e = null, side = null) {
     const d = this.drag;
     if (!d?.active) return;
-    const half = side ?? (e?.local_position && e.bounds && e.local_position.y >= e.bounds.height / 2 ? "after" : "before");
-    const over = target && target.space === d.space && target.key !== d.key ? { ...target, side: half } : null;
+    let half = side ?? (e?.local_position && e.bounds && e.local_position.y >= e.bounds.height / 2 ? "after" : "before");
+    let over = target && target.space === d.space && target.key !== d.key ? { ...target, side: half } : null;
+    if (over?.kind === "row" && d.kind === "row" && over.tab === d.tab) over = null;
+    if (over?.unit?.length > 1) {
+      if (side === null && e?.local_position && e.bounds) {
+        half = over.unit.indexOf(over.address) + e.local_position.y / e.bounds.height >= over.unit.length / 2 ? "after" : "before";
+      }
+      const address = half === "before" ? over.unit[0] : over.unit.at(-1);
+      over = { ...over, key: `r:${address}`, address, side: half };
+    }
     if (over?.key !== d.over?.key || over?.side !== d.over?.side) { d.over = over; cx.notify(); }
   }
 
@@ -174,8 +190,12 @@ export class AgentList {
       }
       if (over.kind === "header") change({ op: "move", group: over.name, terminals: [d.address] });
       else if (over.kind === "row" && over.group) {
-        const members = groups.find(g => g.name === over.group).members.filter(m => m !== d.address);
-        change({ op: "move", group: over.group, terminals: [d.address], index: members.indexOf(over.address) + (over.side === "after" ? 1 : 0) });
+        // The place counts after the dragged session's whole tab has left, before or after the
+        // whole tab of the row it lands by.
+        const env = liveEnv();
+        const members = groups.find(g => g.name === over.group).members;
+        const index = placeBy(members, env.tabMates(d.address), env.tabMates(over.address), over.side);
+        change({ op: "move", group: over.group, terminals: [d.address], index });
       } else {
         if (groupOf(groups, d.address) !== null) change({ op: "remove", terminals: [d.address] });
         const tabOf = address => agents().find(a => a.address === address)?.tab;
@@ -285,7 +305,9 @@ export class AgentList {
     if (this.persist) localStorage.setItem("agents.changed", JSON.stringify(this.changed));
   }
 
-  row(t, a, { label, detail }, members, now, byPriority, folded, forced, { indent = 0, onMenu = null, target = null } = {}) {
+  // tabLine: "first", "middle" or "last" for a row among others of the same tab, which a line on
+  // their left joins.
+  row(t, a, { label, detail }, members, now, byPriority, folded, forced, { indent = 0, onMenu = null, target = null, tabLine = null } = {}) {
     const toggle = (_e, cx) => {
       cx.stop_propagation();
       saveHelperChoices({ ...helperChoices(), [a.address]: !folded });
@@ -301,12 +323,14 @@ export class AgentList {
     const line = target && d?.kind === "row" && d.over?.key === target.key ? (d.over.side === "after" ? "bottom" : "top") : null;
     return this.dropLine(t, h_flex().id(`agent-${a.address}`).relative().h(30).px(8).gap(7).rounded(7).flex_none().items_center()
       .when(indent > 0, el => el.ml(indent))
+      .when(Boolean(tabLine), el => el.child(sameTab(t, tabLine)))
       .when(Boolean(onMenu), el => el.on_mouse_down("right", onMenu))
       .when(Boolean(target), el => el
-        .on_mouse_down("left", e => this.press({ kind: "row", space: target.space, key: target.key, address: a.address }, e)))
+        .on_mouse_down("left", e => this.press({ kind: "row", space: target.space, key: target.key, address: a.address, tab: a.tab }, e)))
       // A row that takes no drop (pinned, under a running parent) clears the place while dragging.
       .on_mouse_move((e, cx) => this.hoverTarget(target, cx, e))
-      .when(d?.key === target?.key && Boolean(target), el => el.opacity(0.5))
+      // A dragged session takes its whole tab along.
+      .when(Boolean(target) && d?.kind === "row" && d.tab === a.tab, el => el.opacity(0.5))
       .when(a.focused, el => el.bg(t.selected))
       .hover(s => s.bg(t.hover)).cursor_pointer()
       .tooltip([a.space_name, detail, machine].filter(Boolean).join(" · "))
@@ -342,10 +366,12 @@ export class AgentList {
       .child(mark(t, a.status, byPriority && !a.pinned)), line);
   }
 
-  subRow(t, parent, { terminal: k, status, lines }, shown, listed, byPriority, indent = 0, target = null) {
+  // through: the row sits between rows of one tab, and their line runs past it.
+  subRow(t, parent, { terminal: k, status, lines }, shown, listed, byPriority, indent = 0, target = null, through = false) {
     const pic = appIcon(k.program, 14, t);
-    return h_flex().id(`helper-${parent}-${k.address}`).h(26).pl(28).pr(8).rounded(7).flex_none().items_center()
+    return h_flex().id(`helper-${parent}-${k.address}`).relative().h(26).pl(28).pr(8).rounded(7).flex_none().items_center()
       .when(indent > 0, el => el.ml(indent))
+      .when(through, el => el.child(sameTab(t, "middle")))
       // A drop on a helper row is a drop on the row it hangs off.
       .when(Boolean(target), el => el.on_mouse_move((_e, cx) => this.hoverTarget(target, cx, null, "after")))
       .when(k.address === shown, el => el.bg(t.selected)).hover(s => s.bg(t.hover)).cursor_pointer()
@@ -404,6 +430,7 @@ export class AgentList {
     try { store = readStore(shared(STORE_KEY)); } catch (err) { storeError = err.message; }
     // The tab bar follows the groups whatever this list shows.
     if (this.keeper && storeError === null) this.keeper.keep(store, now);
+    else if (this.keeper) this.keeper.unreadable();
     const terminal = new Map(all.map(k => [k.address, k]));
     const live = new Set(all.filter(k => k.state === "live").map(k => k.address));
     const free = ({ agent }) => !(terminal.get(agent.address)?.parent && live.has(terminal.get(agent.address).parent));
@@ -459,21 +486,39 @@ export class AgentList {
         .when(!open && !byPriority && top && top !== "idle", el => el.child(mark(t, top, true)))
         .when(!open || idle, el => el.child(svg(`mods/workspace-chrome/chevron-${open ? "down" : "right"}.svg`).size(13).text_color(t.dim)));
       const choices = helperChoices();
+      const tabLines = new Map();
       const render = ({ agent: a }, indent = 0, onMenu = null, target = null) => {
         const kids = helpers.get(a.address);
         const forced = kids.some(k => k.status === "blocked");
         // Until the person chooses, the layout's option decides; a helper that needs you always shows.
         const folded = (choices[a.address] ?? layoutOptions().helpers === "folded") && !forced;
-        return [this.row(t, a, titles.get(a.address), kids, now, byPriority, folded, forced, { indent, onMenu, target }),
-          ...(folded ? [] : kids.map(k => this.subRow(t, a.address, k, shown, listed, byPriority, indent, target)))];
+        const tabLine = tabLines.get(a.address) ?? null;
+        const through = tabLine === "first" || tabLine === "middle";
+        return [this.row(t, a, titles.get(a.address), kids, now, byPriority, folded, forced, { indent, onMenu, target, tabLine }),
+          ...(folded ? [] : kids.map(k => this.subRow(t, a.address, k, shown, listed, byPriority, indent, target, through)))];
       };
       if (!open) return [header];
       const space = members[0].agent.space;
       const block = id.startsWith("space-") ? arranged.get(space) : undefined;
       if (!block) return [header, ...members.flatMap(item => render(item))];
+      // Rows of one tab sit next to each other (a group holds whole tabs); a line joins them, and
+      // a drag takes them as one.
+      const units = new Map();
+      for (const list of [...block.groups.map(g => g.members), block.loose]) {
+        list.forEach(({ agent: a }, i) => {
+          const before = list[i - 1]?.agent.tab === a.tab, after = list[i + 1]?.agent.tab === a.tab;
+          if (before || after) tabLines.set(a.address, before && after ? "middle" : before ? "last" : "first");
+          if (!before) units.set(a.address, []);
+          const unit = before ? units.get(list[i - 1].agent.address) : units.get(a.address);
+          unit.push(a.address);
+          units.set(a.address, unit);
+        });
+      }
       const movable = item => storeError === null && free(item);
       const menu = item => movable(item) ? () => this.openRowMenu(space, item.agent.address, store[space] ?? []) : null;
-      const target = (item, group) => movable(item) ? { space, key: `r:${item.agent.address}`, kind: "row", address: item.agent.address, group } : null;
+      const target = (item, group) => movable(item)
+        ? { space, key: `r:${item.agent.address}`, kind: "row", address: item.agent.address, group, tab: item.agent.tab, unit: units.get(item.agent.address) }
+        : null;
       const last = block.groups.at(-1)?.name;
       const d = this.drag?.active && this.drag.space === space ? this.drag : null;
       const end = { space, key: "end", kind: "end" };
