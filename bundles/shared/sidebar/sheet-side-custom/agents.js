@@ -107,7 +107,6 @@ export class AgentList {
     });
     this.drag = null;
     this.dragged = false;
-    this.layout = new Map();
   }
 
   // Dragging in the list grouped by space. A press arms it; moving 5 px starts it; release drops on
@@ -156,11 +155,6 @@ export class AgentList {
     return was;
   }
 
-  isDown(d, target) {
-    const keys = this.layout.get(d.space) ?? [];
-    return keys.indexOf(d.key) < keys.indexOf(target.key);
-  }
-
   overGroup(d) {
     const o = d.over;
     if (!o) return null;
@@ -171,11 +165,10 @@ export class AgentList {
     try {
       const groups = readStore(shared(STORE_KEY))[d.space] ?? [];
       if (d.kind === "group") {
-        const down = this.isDown(d, over);
         const target = this.overGroup(d);
         if (target === d.name) return;
         const others = groups.filter(g => g.name !== d.name);
-        const index = target === LAST ? others.length : others.findIndex(g => g.name === target) + (down ? 1 : 0);
+        const index = target === LAST ? others.length : others.findIndex(g => g.name === target) + (over.side === "after" ? 1 : 0);
         change({ op: "order", space: d.space, name: d.name, index });
         return;
       }
@@ -421,9 +414,6 @@ export class AgentList {
         arranged.get(item.agent.space).push(item);
       }
       for (const [space, items] of arranged) arranged.set(space, arrange(items, store[space] ?? [], it => free(it) ? it.agent.address : null));
-      this.layout = new Map([...arranged].map(([space, { groups, loose }]) => [space, [
-        ...groups.flatMap(g => [`g:${g.name}`, ...g.members.map(it => `r:${it.agent.address}`)]),
-        ...loose.map(it => `r:${it.agent.address}`), "end"]]));
       rest.splice(0, rest.length, ...[...arranged.values()].flatMap(({ groups, loose }) => [...groups.flatMap(g => g.members), ...loose]));
     }
 
@@ -508,7 +498,7 @@ export class AgentList {
     const into = d?.kind === "row" && d.over?.key === target?.key;
     const over = d?.kind === "group" ? this.overGroup(d) : null;
     const line = d?.kind === "group" && d.name !== name && (over === name || (over === LAST && last))
-      ? (over === LAST || this.isDown(d, { key: `g:${name}` }) ? "bottom" : "top") : null;
+      ? (over === LAST || d.over.side === "after" ? "bottom" : "top") : null;
     const header = h_flex().id(`agent-${id}`).mt(2).h(26).px(8).gap(7).flex_none().items_center().text_size(11.5)
       .rounded(7).hover(s => s.bg(t.hover)).cursor_pointer()
       .when(into, el => el.bg(`${t.accent}33`))
@@ -528,7 +518,10 @@ export class AgentList {
       .child(div().flex_1())
       .when(!open && top && top !== "idle", el => el.child(mark(t, top, true)))
       .child(svg(`mods/workspace-chrome/chevron-${open ? "down" : "right"}.svg`).size(13).text_color(t.dim));
+    // A dragged group lands by the pointer's half of this whole block, header and sessions together;
+    // this runs after the rows' own handlers and so has the last word.
     return this.dropLine(t, v_flex().id(`agent-block-${id}`).relative().flex_none()
+      .when(Boolean(target), el => el.on_mouse_move((e, cx) => { if (this.drag?.kind === "group") this.hoverTarget(target, cx, e); }))
       .when(d?.kind === "group" && d.name === name, el => el.opacity(0.5))
       .child(header).children(open ? members.flatMap(render) : []), line);
   }
