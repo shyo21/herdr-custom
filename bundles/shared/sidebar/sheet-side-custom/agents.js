@@ -481,8 +481,11 @@ export class AgentList {
         ...block.groups.map(g => this.groupBlock(t, id, space, g, g.name === last, storeError === null,
           item => render(item, 12, menu(item), target(item, g.name)))),
         ...block.loose.flatMap(item => render(item, 0, menu(item), target(item, null))),
-        ...(d ? [this.dropLine(t, div().id(`agent-drop-end-${space}`).relative().h(14)
-          .on_mouse_move((_e, cx) => this.hoverTarget(end, cx)), d.kind === "row" && d.over?.key === "end" ? "top" : null)] : [])];
+        // Below the last other session is that row's lower half. A space whose sessions are all in
+        // groups keeps a thin place for leaving them, always there so a drag moves nothing.
+        ...(block.loose.length === 0 && block.groups.length > 0 && storeError === null
+          ? [this.dropLine(t, div().id(`agent-drop-end-${space}`).relative().h(8)
+            .on_mouse_move((_e, cx) => this.hoverTarget(end, cx)), d?.kind === "row" && d.over?.key === "end" ? "top" : null)] : [])];
     })];
   }
 
