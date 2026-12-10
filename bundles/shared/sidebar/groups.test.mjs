@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  PRESETS, adoptTabOrder, apply, arrange, autoColor, cleanName, hexToHsv, hsvToHex, moveTargets, parseColor, readStore,
+  PRESETS, adoptTabOrder, apply, arrange, autoColor, cleanName, closedSpaces, hexToHsv, hsvToHex, moveTargets, parseColor, readStore,
   tabMoves, tabOrder,
 } from "./sheet-side-custom/groups.js";
 
@@ -332,4 +332,11 @@ test("move with a position keeps several terminals in the order given", () => {
 test("reorder without a member list is refused", () => {
   const s = run({}, { op: "new", space: "S", name: "A", terminals: ["t1"] });
   assert.throws(() => run(s, { op: "reorder", space: "S", name: "A" }), /not the members of group "A"/);
+});
+
+test("closed spaces: this computer's spaces Herdr no longer shows, never another machine's", () => {
+  assert.deepEqual(closedSpaces(["S", "X", "m/Y"], ["S"]), ["X"]);
+  assert.deepEqual(closedSpaces(["S", "X"], []), []);
+  assert.deepEqual(closedSpaces(["S", "X"], ["m/Z"]), []);
+  assert.deepEqual(closedSpaces(["S"], ["S", "T"]), []);
 });

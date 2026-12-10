@@ -169,3 +169,16 @@ test("a tab follows its parent's tab while the parent runs, and not after it has
   new TabKeeper().keep(g.store(), 0);
   assert.deepEqual(g.runs, []);
 });
+
+test("the groups of a space Herdr has closed are dropped from the record", () => {
+  const h = world({ store: { S: [group("G", [])], X: [group("old", ["t9"])], "m/Y": [group("far", [])] } });
+  new TabKeeper().keep(h.store(), 0);
+  assert.deepEqual(Object.keys(h.store()), ["S", "m/Y"]);
+});
+
+test("while this computer's layout is still loading, no space counts as closed", () => {
+  const h = world({ store: { S: [group("G", [])], X: [group("old", [])] } });
+  globalThis.herdr.machines = () => [{ name: null, layout: "loading" }];
+  new TabKeeper().keep(h.store(), 0);
+  assert.deepEqual(Object.keys(h.store()), ["S", "X"]);
+});

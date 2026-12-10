@@ -2,7 +2,7 @@
 // tab bar in the sidebar's order, and the requests agents send with herdr-group (a JSON file in
 // <app home>/groups/requests, answered by a file of the same name in <app home>/groups/results).
 import { agents, appHome, machines, notify, panes, readTextFile, run, setShared, shared, spaces, terminals, watchFolder, writeTextFile } from "herdr";
-import { STORE_KEY, adoptTabOrder, apply, groupOf, readStore, tabMoves, tabOrder } from "./groups.js";
+import { STORE_KEY, adoptTabOrder, apply, closedSpaces, groupOf, readStore, tabMoves, tabOrder } from "./groups.js";
 
 export function liveEnv() {
   const tabSpace = new Map(spaces().flatMap(s => s.tabs.map(tab => [tab.id, s.id])));
@@ -61,8 +61,14 @@ export class TabKeeper {
   }
 
   keep(store, now) {
+    const loaded = machines();
+    // A closed space's groups can never show again: they leave the record.
+    if (!loaded.some(m => m.name === null && m.layout !== "ready")) {
+      const gone = closedSpaces(Object.keys(store), spaces().map(s => s.id));
+      if (gone.length) setShared(STORE_KEY, Object.fromEntries(Object.entries(store).filter(([id]) => !gone.includes(id))));
+    }
     // Another machine's tabs only once its layout has loaded whole.
-    const ready = new Set(machines().filter(m => m.layout === "ready").map(m => m.name));
+    const ready = new Set(loaded.filter(m => m.layout === "ready").map(m => m.name));
     for (const space of spaces()) {
       if (space.machine && !ready.has(space.machine)) continue;
       const { tabs, sessions } = spaceTabs(space);

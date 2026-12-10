@@ -35,6 +35,8 @@ value. Only the sidebar writes it, through one set of rules (`groups.js`):
   it last in the group. Removing or moving every session leaves the group in
   place, empty; only Delete group deletes it.
 - Rename keeps a group's color and place.
+- Closing a space drops its groups from the record; another machine's
+  groups stay while that machine is away.
 
 A change the rules refuse changes nothing and says why, in the dialog or in a
 notification. A record that is not of this shape shows "Groups not shown"

@@ -74,6 +74,13 @@ export function readStore(value) {
   return value;
 }
 
+// This computer's spaces the record names but Herdr no longer shows. Another machine's space ids
+// carry its name ("m/…") and wait for it; with none of this computer's spaces shown, none are closed.
+export function closedSpaces(recorded, shown) {
+  const local = shown.filter(id => !id.includes("/"));
+  return local.length ? recorded.filter(id => !id.includes("/") && !local.includes(id)) : [];
+}
+
 export const groupOf = (groups, address) => groups.find(g => g.members.includes(address))?.name ?? null;
 
 export const moveTargets = (groups, current) => groups.map(g => g.name).filter(name => name !== current);
