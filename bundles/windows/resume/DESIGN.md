@@ -41,7 +41,7 @@ scenarios rest on the same behaviour and pass there.
 | The agent ended another way (a signal, a crash) and nothing ran in that terminal afterwards | Reopened. A shutdown that kills the agent while its shell lives on lands here |
 | The same, but a command ran in that terminal afterwards, or the tab was closed | Not reopened |
 | A child started with `hc run` without a tab (no `herdr.space` label) | Not reopened. Its labels stay, and its parent reopens it through the skill's procedure |
-| A child started with `hc run` with a tab (a `herdr.space` label, the skill's sub-session, started with keep) | Reopened like a terminal the person opened, whether or not its parent is still open. Closed by the person, it stays a finished record and nothing reopens it |
+| A child started with `hc run` with a tab (a `herdr.space` label, started with keep) | Reopened like a terminal the person opened, whether or not its parent is still open. Closed by the person, it stays a finished record and nothing reopens it |
 | The same conversation is recorded in two terminals | Opened only in the terminal that recorded it last; the other prints one line saying where it opened. When a conversation is recorded, an ended agent's record of it in another terminal is cleared |
 | Reopening fails | The error stays on screen, the shell remains, and the record is cleared so it is not retried |
 | The app was quit and reopened with nothing lost | Nothing to do; the terminals kept running |

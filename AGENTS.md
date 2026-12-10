@@ -23,7 +23,7 @@ file packaged into the release zips lives directly under `bundles/`.
   `--yes`/`-Yes` keys, and backs up every file it replaces.
 - **Layout.**
   - `bundles/shared/`: files shared by both macOS and Windows bundles
-    (`FEEDBACK.md`, `LICENSE-APACHE`, `skill/`, `settings/`, `tabbar/`).
+    (`FEEDBACK.md`, `LICENSE-APACHE`, `skill/`, `settings/`, `tabbar/`, `sidebar/`).
   - `bundles/macos/`: macOS-specific docs, the installer, the layout,
     auto-resume scripts for zsh, bash and fish, and `toast-custom`.
   - `bundles/windows/`: Windows-specific docs, the installer, the layouts,
@@ -37,9 +37,10 @@ file packaged into the release zips lives directly under `bundles/`.
     history (CRLF read as LF), which lets the installer tell an earlier
     shipped copy, safe to replace, from someone's edit. Its `EARLIER` map
     names the paths earlier releases kept a file under.
-- **Derived from Herdr.** `bundles/shared/tabbar/sheet-tabs-custom/` and the
-  `Herdr-Custom` layouts are Herdr's own `sheet-tabs` mod and `main` layout
-  at the version their `cloned_from` names, under Apache-2.0
+- **Derived from Herdr.** `bundles/shared/tabbar/sheet-tabs-custom/`,
+  `bundles/shared/sidebar/sheet-side-custom/` and the `Herdr-Custom` layouts
+  are Herdr's own `sheet-tabs` and `sheet-side` mods and `main` layout at the
+  version their `cloned_from` names, under Apache-2.0
   (`bundles/shared/LICENSE-APACHE`). Change only what this setup decided,
   keep the notice at the top of `main.js` listing every change, and when
   Herdr changes them, rebase onto the new upstream rather than patching.

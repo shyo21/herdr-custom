@@ -1,6 +1,6 @@
 ---
 name: herdr
-description: "Use whenever the request involves a session, terminal or agent other than this one, whether or not Herdr or hc is named, and before opening or renaming a Herdr tab or space. Settles where the current Herdr manuals are, which space a new tab goes in, whether the person's view moves to it and what gets a name (this beats the app manual), when and how to open a sub-session (a child with its own tab that outlives you), and how a parent reopens its tab-less hc children after a reboot from the labels each session leaves."
+description: "Use whenever the request involves a session, terminal or agent other than this one, whether or not Herdr or hc is named, and before opening or renaming a Herdr tab or space. Settles where the current Herdr manuals are, which space a new tab goes in, whether the person's view moves to it and what gets a name (this beats the app manual), when to propose grouping sessions in the sidebar and how to group them, and how a parent reopens its tab-less hc children after a reboot from the labels each session leaves."
 ---
 
 # herdr
@@ -36,8 +36,6 @@ open:
    `herdr-app ls` after opening. A tab opened with `--focus false` goes last
    in its space.
 
-A sub-session is opened another way: see "Sub-sessions".
-
 **The view moves only when the person's own message asked to see the new tab
 right away** ("open it and show me"); then leave `--focus` off. Nothing else
 counts: not a request to watch it later, not a tab waiting for the person to
@@ -58,94 +56,57 @@ the replies, never from names.
 herdr-app do tab.new --space <space id> --focus false --folder /path/to/repo --argv '["claude"]' --task "…"
 ```
 
-## Sub-sessions
+## Groups
 
-A sub-session is a session you open as your child for work the person will
-do in it like in any tab: it gets its own tab, outlives you, and reopens its
-own conversation after a reboot. While you run, Herdr's sidebar shows it
-under you.
+Herdr's sidebar, sorted "Grouped by space", shows the sessions that carry the
+same group label under one foldable header inside their space. A group is
+nothing but that label on each member's terminal,
+`herdr-custom.group=<name>`: it changes at any time without restarting
+anything, it lives in one space (the same name in two spaces is two groups),
+and it is gone once its last member leaves. A terminal whose parent is still
+running stays under its parent's row and is never grouped.
 
-**When.** Open one only when the person's request means a session that
-belongs to this one, in any wording or language ("open it as a
-sub-session", "make it a child of this session"). When they ask for the
-work in another session without saying so, and that work split off from
-what this session is doing, ask once whether it should be a sub-session and
-do what they answer. Anything else, and a no, gets an independent tab as in
-"Which space a tab goes in". Never make one unasked. Helpers you start for
-your own work (`hc run --bg` reviewers and the like) are not sub-sessions.
-
-**Where.** The space of the repository the work starts in, found as in
-"Which space a tab goes in". With no such space, make it with
-`space.new --name <repo> --focus false --folder <folder>` and no program;
-once the sub-session's tab is there, close that space's first tab, the
-plain shell `space.new` opened, with `tab.close --id <its tab id>`.
-
-**Open it** with the block below, run whole, with `<space id>`, `<folder>`
-and the task filled in. It first checks that you are in a tab of the window
-(your terminal carries a `herdr.space` label) and stops otherwise: then tell
-the person, and open nothing. The task goes in through a quoted here-document
-or here-string, written as is, so no quote, `$` or backtick in it is read by
-your shell. The child starts in the shape the app gives its agent tabs, so
-the person's shell setup (accounts, tool paths) is loaded and the tab stays
-as a shell when the agent quits. No `--name`; `--no-notify` keeps its stops
-and exit out of your input.
+The sessions of a space in tab order, each with its terminal, group, parent
+and title:
 
 ```sh
-[ -n "${HC_TERMINAL_ID:-}" ] && hc get "$HC_TERMINAL_ID" --json | jq -e '.labels["herdr.space"]' > /dev/null \
-  || { echo "STOP: this session is not in a Herdr tab"; exit 1; }
-IFS= read -r -d '' task << 'TASK_END' || true
-<task>
-TASK_END
-task=${task%$'\n'}
-case $(basename "$SHELL") in
-  fish) shape='command $argv[2..]; exec $argv[1] -li' ;;
-  *) shape='"$@"; exec "$0" -li' ;;
-esac
-hc run --bg --keep --outlive-parent --no-notify --parent "$HC_TERMINAL_ID" \
-  --label herdr.space=<space id> --cwd <folder> -- "$SHELL" -lic "$shape" "$SHELL" claude "$task"
+herdr-app ls | jq -r --arg s <space id> '.spaces[] | select(.id == $s) | .tabs | to_entries[] | "\(.key + 1)\t\(.value.terminals[0].terminal // "-")"' |
+  while IFS=$'\t' read -r n t; do
+    [ "$t" = "-" ] && continue
+    hc get "$t" --json | jq -r --arg n "$n" '[$n, .address, (.labels["herdr-custom.group"] // "-"), (.parent // "-"), (.title // "")] | @tsv'
+  done
 ```
 
-```powershell
-if (-not $env:HC_TERMINAL_ID -or -not (hc get $env:HC_TERMINAL_ID --json | ConvertFrom-Json).labels.'herdr.space') {
-    throw 'STOP: this session is not in a Herdr tab'
-}
-$task = @'
-<task>
-'@
-$quoted = [Management.Automation.Language.CodeGeneration]::EscapeSingleQuotedStringContent($task)
-$enc = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes("& 'claude' '$quoted'"))
-hc run --bg --keep --outlive-parent --no-notify --parent $env:HC_TERMINAL_ID `
-    --label herdr.space=<space id> --cwd <folder> -- pwsh.exe -NoExit -EncodedCommand $enc
-```
+Join or move with `hc label <t> 'herdr-custom.group=<name>'`, leave with
+`hc label <t> 'herdr-custom.group='`; it prints the terminal, so send its
+output to `/dev/null` (`| Out-Null` in PowerShell).
 
-`claude "$task"` starts Claude Code with the task as its first message.
-Another agent takes the same place with its own way of taking a first
-message (its `--help` says how).
+**When you open a new session tab**, asked to or on your own: open it as an
+ordinary tab, as "Which space a tab goes in" says. Then, in the same reply,
+read the sessions of that space and judge which are about the same work as
+the new one, your own session included. If any are, tell the person which
+sessions (tab number and a few words each) would go into which group, an
+existing one or a new one with the name you suggest, and ask. If none are,
+say nothing about groups. Helpers you run for your own work (`hc run --bg`
+reviewers and the like) are not sessions here.
 
-**Place its tab.** Herdr gives the terminal a tab a moment after `hc run`
-returns: read `herdr-app ls` until the address `hc run` printed shows in a
-tab, for up to 10 seconds, and stop and tell the person if it does not. In
-your own space (your terminal's `herdr.space` label), move it behind you and
-your earlier sub-sessions:
-`herdr-app do tab.move --id <its tab id> --index <n>`, where `n` is one more
-than the highest position (counting from 1 in `herdr-app ls` order) among
-your own tab and the tabs in that space holding your other children (the
-entries of `hc ls --json`'s `terminals` list whose `parent` is your
-address). In another space it stays last. Then tell the person the space
-and the tab's number, read from `herdr-app ls` after the move.
+**When the person asks you to group sessions**, and their words name every
+member and every group's name, group them and tell them the result: the
+space, the tab numbers and the group. Otherwise show the whole list, which
+sessions go into which named group, and wait for their answer.
 
-**Reports.** It sends you nothing. Only when the person asked for its result
-to come back to you, end the task with "Report with
-`hc send <your address>` when done or stuck."
-
-If any step fails, stop and tell the person what it printed. Never fall back
-to an independent tab.
+**Their answer decides.** Group only on a yes. An answer that changes the
+plan and names every member and name is done as said; one that leaves any
+of it open gets the revised list shown again first. A no, or no answer,
+changes nothing. Judge again at the next session you open, and when they
+gave a reason for turning an earlier proposal down in this conversation,
+shape the next one by it. Never change a group in any other way.
 
 ## After a reboot: reopening your children
 
 When the person opens the app after a reboot, the terminals they started reopen
 their own Claude Code and opencode sessions, idle, and so do children with a
-tab (a `herdr.space` label, such as sub-sessions), whether or not their
+tab (a `herdr.space` label), whether or not their
 parent is still open. A finished one is a tab the person closed. Leave every
 child with a tab alone. Other children started with `hc run` do not reopen.
 A child without keep comes back as a finished record. A child with keep

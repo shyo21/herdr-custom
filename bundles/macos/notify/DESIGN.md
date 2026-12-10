@@ -29,7 +29,7 @@ is actually looking. The in-window toast is gone in every case.
 |---|---|---|
 | Notifier app | `~/Applications/Herdr Notifier.app`, built at install from `herdr-notifier/` | Posts and removes the banners (they carry Herdr's icon) and handles their clicks |
 | `toast-custom` mod | `~/.config/herdr-app/mods/toast-custom/` (`main.js`, `mod.json` from this folder) | Receives every notice, posts or suppresses it, closes at once; tracks posted agent banners in shared state `toast-custom.posted` |
-| Layout | `~/.config/herdr-app/layouts/Herdr-Custom.json`, from `layout/Herdr-Custom.json` | Herdr 0.1.21's `main` layout with the mod named in its `toast` field, a zero-size watcher block at the end of the `work` column, and the tab bar block pointed at `sheet-tabs-custom` |
+| Layout | `~/.config/herdr-app/layouts/Herdr-Custom.json`, from `layout/Herdr-Custom.json` | Herdr 0.1.21's `main` layout with the mod named in its `toast` field, a zero-size watcher block at the end of the `work` column, the tab bar block pointed at `sheet-tabs-custom`, and the four sidebar blocks at `sheet-side-custom` |
 
 The same mod runs twice: as the toast overlay Herdr opens per notice, and as
 the watcher block (props `{"watch": true}`) that sees Herdr come to the front.

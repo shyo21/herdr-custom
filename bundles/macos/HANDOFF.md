@@ -99,8 +99,9 @@ person, and that a new tab, or one reboot, ends it.
      into `~/Applications`, posts a test banner (the first one asks the
      person to allow notifications), and installs the `toast-custom` mod
      (`notify/DESIGN.md`).
-   - **tabbar**: the `sheet-tabs-custom` tab bar (`tabbar/TABBAR.md`) and the
-     `Herdr-Custom` layout that uses it and the notifications, then switches
+   - **tabbar**: the `sheet-tabs-custom` tab bar (`tabbar/TABBAR.md`), the
+     `sheet-side-custom` sidebar (`sidebar/SIDEBAR.md`) and the
+     `Herdr-Custom` layout that uses them and the notifications, then switches
      the window to that layout.
    - **cleanup**: what earlier copies left that is no longer used.
 
@@ -113,12 +114,12 @@ person, and that a new tab, or one reboot, ends it.
      message, asked to see the new tab right away. Tabs stay unnamed and show
      their number. The app manual says to name every space and tab; this rule
      overrides it.
-   - Sub-sessions. When the person asks for a session that belongs to the
-     current one, the agent opens it as an `hc run` child with its own tab,
-     placed after the parent's tab, that outlives the parent and reopens its
-     own conversation after a reboot. When the person asks for work in
-     another session that split off from the current work, the agent asks
-     first whether it should be a sub-session.
+   - Groups. When an agent opens a new session tab, it looks for related
+     sessions in that space, its own included, and proposes putting them in
+     a group, which it does only on the person's yes. Asked to group
+     sessions, it shows which go into which named group first, unless the
+     person named every member and name. The person can also group by
+     right-clicking in the sidebar (`sidebar/SIDEBAR.md`).
    - After a reboot, a parent reopens its `hc run` children without a tab
      from the `resume.*` labels auto-resume writes.
 
@@ -127,6 +128,7 @@ person, and that a new tab, or one reboot, ends it.
      "Verify" says; the person watches, and clicking a banner lands on that
      agent's tab.
    - The tab bar as `tabbar/TABBAR.md` "Verify" says.
+   - The sidebar groups as `sidebar/SIDEBAR.md` "Verify" says.
    - Ctrl+C reaches the program while the Korean IME is on, and Ctrl+V pastes
      a clipboard image into Claude Code. Both worked as is on the source Mac.
    - The theme and the font look right, after the restart `PERSON:` asks for.
