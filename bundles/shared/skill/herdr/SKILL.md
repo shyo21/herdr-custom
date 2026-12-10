@@ -77,13 +77,15 @@ pwsh -NoProfile -File "$HOME\.config\herdr-app\mods\sheet-side-custom\herdr-grou
 | `remove TERMINAL ...` | sessions out of their group; the group stays |
 | `rename NAME NEW_NAME` | the group keeps its color and place |
 | `color NAME COLOR` | `ansi1` to `ansi6` (the space colors) or a hex value |
-| `ungroup NAME` | deletes the group; its sessions become ungrouped |
+| `delete NAME` | deletes the group; its sessions become ungrouped |
 
 `--space` takes a space's id or name; without it, the command uses the space
 of the terminals given, else your own. A group lives in one space, and a new
 one gets a color no other group there uses. A group stays, even empty, until
-it is ungrouped. A terminal whose parent is running stays under its parent
-and cannot be grouped. The sidebar answers only while Herdr is open with the
+it is deleted. A terminal whose parent is running stays under its parent
+and cannot be grouped. The tab bar follows the groups: a group's tabs sit
+together, groups first, so grouping renumbers tabs. The command answers once
+the tabs have moved; take tab numbers from its answer. The sidebar answers only while Herdr is open with the
 Herdr-Custom layout; when the command says it got no answer, tell the
 person.
 
@@ -108,7 +110,7 @@ of it open gets the revised list shown again first. A no, or no answer,
 changes nothing. Judge again at the next session you open, and when they
 gave a reason for turning an earlier proposal down in this conversation,
 shape the next one by it. When the person asks you to rename, recolor or
-ungroup a group, do as they say. Never change a group in any other way.
+delete a group, do as they say. Never change a group in any other way.
 
 ## After a reboot: reopening your children
 

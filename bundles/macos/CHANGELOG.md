@@ -11,12 +11,16 @@ Tell them, then follow the "Updating an earlier install" section of
 - **Session groups in the sidebar (new).** The `Herdr-Custom` layout now
   uses `sheet-side-custom`, Herdr 0.1.21's sidebar with one addition
   (`sidebar/SIDEBAR.md`). In the agents list sorted "Grouped by space", a
-  space's groups come first, in the order they were made, each under a
-  foldable header with its own color; the other sessions follow. Right-click
-  a session to move it into a group (Move to ›), into a new one or out;
-  right-click a header to rename it, pick its color (six presets or a hex
-  value) or ungroup it. A group stays, even empty, until ungrouped. Nothing
-  restarts and tabs keep their places. Agents do the same with
+  space's groups come first, each under a foldable header with its own
+  color; the other sessions follow. Right-click a session to move it into a
+  group (Move to group, a panel that opens on hover), into a new one or
+  out; right-click a header to rename it, pick its color (six presets, or a
+  picker with a hex field) or delete it. Drag sessions into, out of and
+  within groups, and drag a header to move a whole group. A group stays,
+  even empty, until deleted. Nothing restarts. The tab bar follows the list:
+  a group's tabs sit together, groups first, so tab numbers change as
+  sessions join, leave or move, and a tab dragged out of its group's run in
+  the tab bar goes back. Agents do the same with
   `herdr-group` (`herdr-group.py`, installed with the mod), which asks the sidebar:
   the skill has an agent that opens a new session tab propose a group with
   related sessions of that space, its own included, and group sessions when

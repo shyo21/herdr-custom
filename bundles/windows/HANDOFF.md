@@ -145,8 +145,8 @@ tell the person, and that a new tab, or one reboot, ends it.
      a group, which it does only on the person's yes. Asked to group
      sessions, it shows which go into which named group first, unless the
      person named every member and name. Agents change groups with
-     `herdr-group`; the person right-clicks in the sidebar
-     (`sidebar/SIDEBAR.md`).
+     `herdr-group`; the person right-clicks or drags in the sidebar, and
+     the tab bar follows the groups (`sidebar/SIDEBAR.md`).
    - After a reboot, a parent reopens its `hc run` children without a tab
      from the `resume.*` labels auto-resume writes.
    - The skill lists both the POSIX (`env -u HC_TERMINAL_ID hc send …`) and
