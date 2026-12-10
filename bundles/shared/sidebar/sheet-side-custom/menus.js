@@ -1,7 +1,21 @@
 import { div, svg } from "gpui-kit";
-import { h_flex, v_flex, ScrollHandle } from "gpui-base";
-import { closeOverlay, exec, keys, machines, openOverlay, panes, props, run, setShared, shared, spaces, window } from "herdr";
+import { h_flex, v_flex, ScrollHandle, InputState, Input } from "gpui-base";
+import { closeOverlay, exec, hc, keys, machines, notify, openOverlay, panes, props, run, setShared, shared, spaces, window } from "herdr";
 import { coreMachines, DEFAULT_COLOR, PALETTE, markFill, place } from "./spaces.js";
+import { SELF, cleanName, labelArg, rowMenu } from "./groups.js";
+
+// A menu's height for render() below: 31 per row, 9 per separator, 5 padding above and below.
+export const menuHeight = (rows, separators) => 10 + rows * 31 + separators * 9;
+
+// Every address gets the label even when one fails; the error names each that failed.
+async function writeGroup(addresses, name) {
+  const failed = [];
+  for (const address of addresses) {
+    const r = await hc(["label", address, labelArg(name)]);
+    if (r.code !== 0) failed.push(`${address}: ${(r.stderr || r.stdout).trim() || `hc exited ${r.code}`}`);
+  }
+  if (failed.length) throw new Error(failed.join("\n"));
+}
 
 export function formatShortcut(keys, mac) {
   const labels = mac
@@ -60,7 +74,16 @@ export class SidebarMenu {
     this.at = 0;
     this.colors = false;
     this.focus = cx.focus_handle();
+    if (options.menu === "group-name") {
+      this.input = InputState.new({ value: options.name ?? "" });
+      if (options.name) this.input.set_selected_range({ start: 0, end: options.name.length });
+      this.input.on("submit", (_e, cx) => this.saveName(cx));
+      this.input.focus();
+      cx.timer.after(600, () => this.input.focus());
+      return;
+    }
     this.focus.focus();
+    if (options.menu === "group-row" || options.menu === "group") return;
     if (options.menu !== "space") {
       this.scroll = ScrollHandle.new();
       cx.spawn(async cx => {
@@ -130,6 +153,72 @@ export class SidebarMenu {
     ];
   }
 
+  groupRowItems() {
+    const { address, current, names } = this.options;
+    return rowMenu(current, names).map(entry => entry.kind === "move"
+      ? { label: `Move to ${entry.name}`, icon: "folder", action: () => this.setGroup([address], entry.name) }
+      : entry.kind === "new"
+        ? { label: "New group…", icon: "folder-plus", action: () => this.askName("new", [address], null) }
+        : { label: "Remove from group", icon: "x", separated: true, action: () => this.setGroup([address], null) });
+  }
+
+  groupItems() {
+    const { name, members } = this.options;
+    return [
+      { label: "Rename…", icon: "square-pen", action: () => this.askName("rename", members, name) },
+      { label: "Ungroup", icon: "x", action: () => this.setGroup(members, null) },
+    ];
+  }
+
+  setGroup(addresses, name) {
+    closeOverlay(props().overlay);
+    writeGroup(addresses, name).catch(err => notify({ title: "Group not changed", body: err.message, level: "error" }));
+  }
+
+  askName(mode, addresses, name) {
+    closeOverlay(props().overlay);
+    openOverlay({ mod: SELF, kind: "dialog", width: 360, height: 226, props: { menu: "group-name", mode, addresses, name } });
+  }
+
+  saveName(cx) {
+    if (this.saving) return;
+    const name = cleanName(this.input.value());
+    if (!name) { this.error = "Enter a name."; cx.notify(); return; }
+    this.saving = true;
+    this.error = null;
+    cx.notify();
+    cx.spawn(async cx => {
+      try {
+        await writeGroup(this.options.addresses, name);
+        closeOverlay(props().overlay);
+      } catch (err) {
+        this.error = err.message;
+        this.saving = false;
+        cx.notify();
+      }
+    });
+  }
+
+  // Modeled on Herdr's prompt mod, which runs a Herdr command where this writes labels.
+  renderName(t) {
+    const button = (id, text, primary, action) => h_flex().id(id).h(32).px(14).items_center().rounded(8)
+      .border_1().border_color(primary ? t.solid : t.input).bg(primary ? t.solid : t.raised)
+      .text_color(primary ? t.solid_foreground : t.foreground).text_size(12.5).font_medium().cursor_pointer()
+      .hover(s => s.opacity(0.88)).on_click(action).child(text);
+    return v_flex().id("group-name").track_focus(this.focus)
+      .on_key_down((e, cx) => { if (e.key === "escape") { closeOverlay(props().overlay); cx.stop_propagation(); } })
+      .w_full().min_h(0).p(18).bg(t.popover).text_color(t.foreground)
+      .child(h_flex().items_center()
+        .child(div().flex_1().text_size(15).font_semibold().child(this.options.mode === "new" ? "New group" : "Rename group"))
+        .child(div().text_size(11).text_color(t.dim).child("Esc")))
+      .child(div().pt(16).pb(7).text_size(11.5).text_color(t.dim).child("Name"))
+      .child(Input.new(this.input).h(36).px(10).rounded(9).border_1().border_color(t.accent).bg(t.background).text_size(12.8).text_color(t.foreground))
+      .when(Boolean(this.error), el => el.child(div().pt(6).text_size(11.5).text_color(t.blocked).child(this.error)))
+      .child(h_flex().pt(20).gap(8).justify_end()
+        .child(button("group-name-cancel", "Cancel", false, () => closeOverlay(props().overlay)))
+        .child(button("group-name-save", this.saving ? "Saving…" : "Save", true, (_e, cx) => this.saveName(cx))));
+  }
+
   chooseColor(token) {
     const id = this.options.space;
     if (spaces().some(s => s.id === id)) setShared("space.colors", { ...(shared("space.colors") ?? {}), [id]: token });
@@ -137,7 +226,10 @@ export class SidebarMenu {
   }
 
   render(t) {
-    const menu = this.options.menu === "space" ? this.spaceItems() : this.machines();
+    if (this.options.menu === "group-name") return this.renderName(t);
+    const kind = this.options.menu;
+    const menu = kind === "space" ? this.spaceItems() : kind === "group-row" ? this.groupRowItems()
+      : kind === "group" ? this.groupItems() : this.machines();
     const selected = shared("space.colors")?.[this.options.space] ?? DEFAULT_COLOR;
     return v_flex().id("sheet-side-menu").track_focus(this.focus).w_full().min_h(0).p(5).bg(t.popover).text_size(12.8)
       .when(Boolean(this.scroll) && menu.length > 9, el => el.h(300).overflow_y_scrollbar().mode("hover").track_scroll(this.scroll))

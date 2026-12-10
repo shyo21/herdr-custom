@@ -1,3 +1,13 @@
+// Modified copy of Herdr's built-in sheet-side mod (github.com/herdrdev/herdr-app,
+// defaults/mods/sheet-side at v0.1.21), under the Apache License 2.0 in
+// LICENSE-APACHE at the top of this bundle. Changes from it: in the agents list
+// grouped by space, sessions whose terminals carry the same herdr-custom.group
+// label sit under a foldable group header inside their space, groups first and
+// the other sessions after them under "Ungrouped", and agent navigation follows
+// that order; right-clicking a session offers Move to group, New group and
+// Remove from group, and right-clicking a group header offers Rename and
+// Ungroup. A terminal whose parent is running stays under its parent and joins
+// no group. groups.js holds the rules, menus.js the menus and the name dialog.
 import { View, div, image } from "gpui-kit";
 import { h_flex, v_flex, ScrollHandle } from "gpui-base";
 import { agents, checking, keys, layout, openOverlay, props, run, spaces, theme, updates, window } from "herdr";

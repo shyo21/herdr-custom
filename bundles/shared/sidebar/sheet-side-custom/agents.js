@@ -1,6 +1,9 @@
 import { div, image, svg } from "gpui-kit";
 import { h_flex } from "gpui-base";
-import { agents, terminals, panes, focused, spaces, hc, run, shared, setAgentOrder, window, layoutOptions } from "herdr";
+import { agents, terminals, panes, focused, spaces, hc, run, shared, setAgentOrder, window, layoutOptions, openOverlay } from "herdr";
+import { SELF, arrange, colorIndex, groupName, groupable, rowMenu } from "./groups.js";
+import { menuHeight } from "./menus.js";
+import { PALETTE } from "./spaces.js";
 
 const rank = { blocked: 4, done: 3, working: 2, idle: 1 };
 const urgency = status => rank[status] ?? 0;
@@ -184,7 +187,7 @@ export class AgentList {
     if (this.persist) localStorage.setItem("agents.changed", JSON.stringify(this.changed));
   }
 
-  row(t, a, { label, detail }, members, now, byPriority, folded, forced) {
+  row(t, a, { label, detail }, members, now, byPriority, folded, forced, { indent = 0, onMenu = null } = {}) {
     const toggle = (_e, cx) => {
       cx.stop_propagation();
       saveHelperChoices({ ...helperChoices(), [a.address]: !folded });
@@ -197,6 +200,8 @@ export class AgentList {
     const title = full ? a.space_name || label : detail ?? (/^\d+$/.test(label) ? a.program?.name || label : label);
     const helperStatus = members.reduce((top, kid) => urgency(kid.status) > urgency(top) ? kid.status : top, null);
     return h_flex().id(`agent-${a.address}`).h(30).px(8).gap(7).rounded(7).flex_none().items_center()
+      .when(indent > 0, el => el.ml(indent))
+      .when(Boolean(onMenu), el => el.on_mouse_down("right", onMenu))
       .when(a.focused, el => el.bg(t.selected))
       .hover(s => s.bg(t.hover)).cursor_pointer()
       .tooltip([a.space_name, detail, machine].filter(Boolean).join(" · "))
@@ -232,9 +237,10 @@ export class AgentList {
       .child(mark(t, a.status, byPriority && !a.pinned));
   }
 
-  subRow(t, parent, { terminal: k, status, lines }, shown, listed, byPriority) {
+  subRow(t, parent, { terminal: k, status, lines }, shown, listed, byPriority, indent = 0) {
     const pic = appIcon(k.program, 14, t);
     return h_flex().id(`helper-${parent}-${k.address}`).h(26).pl(28).pr(8).rounded(7).flex_none().items_center()
+      .when(indent > 0, el => el.ml(indent))
       .when(k.address === shown, el => el.bg(t.selected)).hover(s => s.bg(t.hover)).cursor_pointer()
       .on_click(() => run(listed.has(k.address) ? "pane.focus" : "terminal.peek", { terminal: k.address }))
       .children(lines.map(line => div().self_start().mt(-4).w(9).h(17).mr(4).flex_none()
@@ -285,6 +291,22 @@ export class AgentList {
       || b.agent.seq - a.agent.seq);
     const pinned = top.filter(item => item.agent.pinned);
     const rest = top.filter(item => !item.agent.pinned);
+    // Grouped by space: each space's groups first, then its other rows, and navigation in that order.
+    const terminal = new Map(all.map(k => [k.address, k]));
+    const live = new Set(all.filter(k => k.state === "live").map(k => k.address));
+    const groupOf = ({ agent }) => {
+      const k = terminal.get(agent.address);
+      return k && groupable(k, live) ? groupName(k) : null;
+    };
+    const arranged = new Map();
+    if (!byPriority && !rail) {
+      for (const item of rest) {
+        if (!arranged.has(item.agent.space)) arranged.set(item.agent.space, []);
+        arranged.get(item.agent.space).push(item);
+      }
+      for (const [space, items] of arranged) arranged.set(space, arrange(items, groupOf));
+      rest.splice(0, rest.length, ...[...arranged.values()].flatMap(({ groups, loose }) => [...groups.flatMap(g => g.members), ...loose]));
+    }
 
     const ordered = [...pinned, ...rest];
     setAgentOrder(ordered.map(({ agent }) => agent.address));
@@ -325,14 +347,61 @@ export class AgentList {
         .when(!open && !byPriority && top && top !== "idle", el => el.child(mark(t, top, true)))
         .when(!open || idle, el => el.child(svg(`mods/workspace-chrome/chevron-${open ? "down" : "right"}.svg`).size(13).text_color(t.dim)));
       const choices = helperChoices();
-      return [header, ...(open ? members.flatMap(({ agent: a }) => {
+      const render = ({ agent: a }, indent = 0, onMenu = null) => {
         const kids = helpers.get(a.address);
         const forced = kids.some(k => k.status === "blocked");
         // Until the person chooses, the layout's option decides; a helper that needs you always shows.
         const folded = (choices[a.address] ?? layoutOptions().helpers === "folded") && !forced;
-        return [this.row(t, a, titles.get(a.address), kids, now, byPriority, folded, forced),
-          ...(folded ? [] : kids.map(k => this.subRow(t, a.address, k, shown, listed, byPriority)))];
-      }) : [])];
+        return [this.row(t, a, titles.get(a.address), kids, now, byPriority, folded, forced, { indent, onMenu }),
+          ...(folded ? [] : kids.map(k => this.subRow(t, a.address, k, shown, listed, byPriority, indent)))];
+      };
+      if (!open) return [header];
+      const block = id.startsWith("space-") ? arranged.get(members[0].agent.space) : undefined;
+      if (!block) return [header, ...members.flatMap(item => render(item))];
+      const names = block.groups.map(g => g.name);
+      const menu = ({ agent: a }) => {
+        const k = terminal.get(a.address);
+        return k && groupable(k, live) ? () => this.openRowMenu(a, groupName(k), names) : null;
+      };
+      return [header,
+        ...block.groups.flatMap(g => this.groupRows(t, id, g, item => render(item, 12, menu(item)))),
+        ...(block.groups.length && block.loose.length ? [h_flex().mt(4).h(26).px(8).flex_none().items_center()
+          .text_size(11.5).text_color(t.dim).child("Ungrouped")] : []),
+        ...block.loose.flatMap(item => render(item, 0, menu(item)))];
     });
+  }
+
+  // A group's header and, unless folded, its rows. Folding is kept like a space section's: in memory.
+  groupRows(t, section, { name, members }, render) {
+    const id = `${section}-group-${name}`;
+    const open = !this.folded.has(id);
+    const top = members.reduce((top, { agent }) => urgency(agent.status) > urgency(top) ? agent.status : top, null);
+    const header = h_flex().id(`agent-${id}`).mt(2).h(26).px(8).gap(7).flex_none().items_center().text_size(11.5)
+      .rounded(7).hover(s => s.bg(t.hover)).cursor_pointer()
+      .on_click((_e, cx) => {
+        if (open) this.folded.add(id);
+        else this.folded.delete(id);
+        cx.notify();
+      })
+      .on_mouse_down("right", () => this.openGroupMenu(name, members.map(({ agent }) => agent.address)))
+      .child(div().size(8).rounded(2).flex_none().bg(t[PALETTE[colorIndex(name, PALETTE.length)][0]]))
+      .child(div().min_w(0).truncate().font_medium().text_color(t.muted).child(name))
+      .child(div().flex_none().text_color(t.dim).child(String(members.length)))
+      .child(div().flex_1())
+      .when(!open && top && top !== "idle", el => el.child(mark(t, top, true)))
+      .child(svg(`mods/workspace-chrome/chevron-${open ? "down" : "right"}.svg`).size(13).text_color(t.dim));
+    return [header, ...(open ? members.flatMap(render) : [])];
+  }
+
+  openRowMenu(a, current, names) {
+    const entries = rowMenu(current, names);
+    openOverlay({ mod: SELF, kind: "popup", width: 240,
+      height: menuHeight(entries.length, entries.some(e => e.kind === "remove") ? 1 : 0),
+      props: { menu: "group-row", address: a.address, current, names } });
+  }
+
+  openGroupMenu(name, members) {
+    openOverlay({ mod: SELF, kind: "popup", width: 200, height: menuHeight(2, 0),
+      props: { menu: "group", name, members } });
   }
 }
