@@ -18,30 +18,21 @@ setup. Their advice does not carry over.
 
 ## Which space a tab goes in
 
-Every tab you open goes in your own space, the one your own tab is in;
-tabs stay unnamed; the person's view stays where it is. This beats the app
-manual, which says to name every new space and tab. A tab opened without
-`--space` lands in whatever space the person has on screen, in the middle of
-their other work. For every tab you open, an agent session, a shell or a
-server alike:
+One space per repository, named after it; tabs stay unnamed; the person's
+view stays where it is. This beats the app manual, which says to name every
+new space and tab. A tab opened without `--space` lands in whatever space the
+person has on screen, in the middle of their other work. For every tab you
+open:
 
-1. Find your own space: the `herdr.space` label in
-   `hc get "$HC_TERMINAL_ID" --json` (`$env:HC_TERMINAL_ID` in PowerShell).
-   With no such label, or no `HC_TERMINAL_ID`, you are not in a Herdr tab:
-   ask the person which space to use, and open nothing until they say.
-2. Open the tab there with `tab.new --space <id> --focus false`, its
-   `--folder` set to the folder the work needs, such as the repository the
-   task is in. The space only decides where the tab shows; the folder decides
-   which repository's instructions, memory and git the session works with.
-3. Use another space only when the person's message names one, and only for
-   that tab; the next tab goes back to your own space. Never suggest another
-   space yourself. Take the space with that name from `herdr-app ls`. When
-   none has it, ask before opening anything: offer a space whose name is
-   close, if there is one, or ask whether to make a new space with that
-   name: a misheard or mistyped name must not become a space. Make a space
-   only on their yes: `space.new --name <their name> --focus false` with the tab's
-   folder, `argv` and `task`; its first tab is yours.
-4. Tell the person where it is: the space and the tab's number, read from
+1. Name the repository the tab starts in: the directory that holds
+   `git -C <folder> rev-parse --path-format=absolute --git-common-dir`, so a
+   worktree under `<repo>/.wt/` counts as `<repo>`. A folder outside any
+   repository goes by its own name.
+2. Find the space with that name in `herdr-app ls` and open the tab there with
+   `tab.new --space <id> --focus false`. With no such space, run
+   `space.new --name <repo> --focus false` with the tab's folder, `argv` and
+   `task` instead: its first tab is yours.
+3. Tell the person where it is: the space and the tab's number, read from
    `herdr-app ls` after opening. A tab opened with `--focus false` goes last
    in its space.
 
@@ -62,7 +53,7 @@ Name nothing else: leave `--name` off `tab.new` and `terminal.open`, and call
 the replies, never from names.
 
 ```sh
-herdr-app do tab.new --space <your space id> --focus false --folder /path/to/repo --argv '["claude"]' --task "…"
+herdr-app do tab.new --space <space id> --focus false --folder /path/to/repo --argv '["claude"]' --task "…"
 ```
 
 ## Groups
