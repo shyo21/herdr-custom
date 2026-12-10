@@ -325,6 +325,8 @@ shell's; the agent stubs are zsh scripts, which macOS ships. The scenarios:
   cleared record is not retried.
 - A second loss reopens the running session again.
 - A backfilled session reopens too.
+- Cleanup also ends a core that an `hc` call started again after it ended
+  the first, with every terminal that core brought back, and leaves nothing.
 
 The suite was checked against itself: each decision in `start`, `prompt` and
 `mark` was removed in turn, and the scenario covering it failed. The same was

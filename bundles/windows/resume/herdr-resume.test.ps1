@@ -2,12 +2,13 @@
 #
 #  pwsh -NoProfile -File herdr-resume.test.ps1 [-Dir <folder holding the three files>] [-Session <core name>] [-Root <work folder>] [-Keep]
 #
-# Runs against its own herdr-core (HC_SESSION) and its own CLAUDE_CONFIG_DIR. Shells read the real $PROFILE, whose last lines
-# pick the test profile.ps1 under CLAUDE_CONFIG_DIR. A reboot is simulated by ending that core's holder and core and starting it again.
+# Runs against its own herdr-core (HC_SESSION, a new name each run unless -Session gives one) and its own CLAUDE_CONFIG_DIR.
+# Shells read the real $PROFILE, whose last lines pick the test profile.ps1 under CLAUDE_CONFIG_DIR. A reboot is simulated
+# by ending that core's holder and core and starting it again.
 # The agent is a stub that records how it was started. The person's core and terminals are never touched.
 param(
     [string]$Dir = $PSScriptRoot,
-    [string]$Session = 'hrt-test',
+    [string]$Session = '',
     [string]$Root = (Join-Path $env:LOCALAPPDATA 'Temp'),
     [switch]$Keep
 )
@@ -22,7 +23,10 @@ if (-not (Select-String -LiteralPath $realProfile -SimpleMatch 'herdr-resume\pro
 if (-not (Test-Path -LiteralPath (Join-Path $Dir 'herdr-resume.exe'))) {
     Write-Host "FATAL: $Dir 에 herdr-resume.exe 가 없습니다. herdr-resume.cs 를 먼저 컴파일하십시오"; exit 99
 }
-$D = Join-Path $Root "hrt-$Session-$([guid]::NewGuid().ToString('N').Substring(0, 6))"
+$id = [guid]::NewGuid().ToString('N').Substring(0, 6)
+# A core an earlier run left must never be the one this run talks to.
+if (-not $Session) { $Session = "hrt-$id" }
+$D = Join-Path $Root "hrt-$id"
 $H = Join-Path $D 'claude'
 $R = Join-Path $H 'herdr-resume'
 $LOG = Join-Path $D 'log'
@@ -230,17 +234,84 @@ function Lose([switch]$Tree) {
     $script:leftAtStart = (StillAlive $procs).Count
     if (-not (WaitFor 20 { StartCore })) { Fatal "코어를 다시 띄우지 못했습니다: $script:startOut" }
 }
+# Everything a run left: the core in HC_SESSION with its holders and all under them, and every process whose command line
+# holds $Prefix (the stub agents and herdr-resume.exe run from the test folder), as pid -> start time.
+function RunProcs([string]$Prefix) {
+    $t = TreeProcs
+    foreach ($p in Get-CimInstance Win32_Process -Property ProcessId, CommandLine, CreationDate) {
+        if ("$($p.CommandLine)".Contains($Prefix)) { $t[[int]$p.ProcessId] = $p.CreationDate }
+    }
+    $t
+}
+function Describe($procs) { @($procs | ForEach-Object { "$_ $((Get-Process -Id $_ -ErrorAction SilentlyContinue).ProcessName)" }) -join ', ' }
+# What still runs, for a FAIL line: the core of HC_SESSION with its live terminals when one answers, then every process.
+function LeftNote($left) {
+    if (-not $left) { return '' }
+    $st = T server status --json 2>$null | ConvertFrom-Json
+    $core = if ($st.pid) { "코어 $($st.pid)(살아 있는 터미널 $($st.live)개), " }
+    "$($core)프로세스 $(Describe $left)"
+}
+# Ends what a run left. An hc call from a hook still running starts the core again once it is gone, and that core brings
+# every kept terminal back as after a reboot, each shell holding its folder under w\. So every round ends all it finds,
+# until two rounds a second apart find nothing. $Wake runs once, after the first round. Returns how many processes it
+# ended, what still runs, what $Wake returned, and whether the core it woke still runs.
+function EndRun([string]$Prefix, [scriptblock]$Wake) {
+    $quiet = 0; $ended = @{}; $woke = $null; $woken = @{}; $deadline = (Get-Date).AddSeconds(60)
+    while ($quiet -lt 2 -and (Get-Date) -lt $deadline) {
+        $procs = RunProcs $Prefix
+        if ($procs.Count) {
+            $quiet = 0
+            foreach ($p in $procs.Keys) { $ended[$p] = 1; taskkill /F /T /PID $p 2>&1 | Out-Null }
+            # A shell still ending keeps its folder under w\ as its current directory, and that folder cannot be removed yet.
+            $null = WaitFor 20 { (StillAlive $procs).Count -eq 0 }
+        } else { $quiet++ }
+        if ($Wake) {
+            $woke = & $Wake; $Wake = $null
+            $c = @(CoreTree); $t = TreeProcs
+            if ($c -and $t.ContainsKey([int]$c[0])) { $woken[[int]$c[0]] = $t[[int]$c[0]] }
+        }
+        Start-Sleep -Seconds 1
+    }
+    [pscustomobject]@{ Ended = $ended.Count; Left = @((RunProcs $Prefix).Keys); Woke = $woke; WokeSeen = $woken.Count; WokeLeft = @(StillAlive $woken).Count }
+}
 function Cleanup {
     if ($Keep) { Write-Host "남겨 둠: $D (HC_SESSION=$Session)"; return }
-    $procs = TreeProcs
-    foreach ($p in CoreTree) { taskkill /F /T /PID $p 2>&1 | Out-Null }
-    # A shell still ending keeps its folder under w\ as its current directory, and that folder cannot be removed yet.
-    $null = WaitFor 20 { (StillAlive $procs).Count -eq 0 }
     $state = Join-Path $env:LOCALAPPDATA "herdr-core\$Session"
+    # At the end of a full run, a plain hc command wakes the core the first round ended, as such a hook does.
+    $wake = if ($script:wake) { { T ls --json *> $null; $LASTEXITCODE } }
+    $r = EndRun $D $wake
+    if ($script:wake) {
+        $fate = if (-not $r.WokeSeen) { '못 봄' } elseif ($r.WokeLeft) { '남음' } else { '끝남' }
+        Check 'e1 정리 중 다시 뜬 코어까지 끝내 아무것도 남기지 않습니다' '0::끝남' "$($r.Woke):$(LeftNote $r.Left):$fate"
+    }
+    elseif ($r.Left) { Write-Host "FAIL 테스트 프로세스가 남았습니다: $(LeftNote $r.Left)"; $script:fails++ }
     foreach ($dir in $D, $state) {
         Remove-Item -Recurse -Force $dir -ErrorAction SilentlyContinue
         if (Test-Path -LiteralPath $dir) { Write-Host "FAIL 테스트 폴더를 지우지 못했습니다: $dir"; $script:fails++ }
     }
+}
+# Suites before this one ran every time under the core name hrt-test, in folders hrt-hrt-test-*, so a run that could not
+# clean up left them for the next. Ends that core with all under it and takes the folders away.
+function Sweep {
+    $old = 'hrt-test'
+    $state = Join-Path $env:LOCALAPPDATA "herdr-core\$old"
+    $dirs = @(Get-ChildItem -LiteralPath $Root -Directory -Filter 'hrt-hrt-test-*' | ForEach-Object FullName)
+    if (Test-Path -LiteralPath $state) { $dirs += $state }
+    $env:HC_SESSION = $old
+    try { $r = EndRun (Join-Path $Root 'hrt-hrt-test-'); $note = LeftNote $r.Left } finally { $env:HC_SESSION = $Session }
+    if (-not $r.Ended -and -not $dirs) { return }
+    foreach ($dir in $dirs) { Remove-Item -Recurse -Force -LiteralPath $dir -ErrorAction SilentlyContinue }
+    Write-Host "옛 테스트가 남긴 것을 지웠습니다: 프로세스 $($r.Ended)개, 폴더 $($dirs.Count)개"
+    if ($r.Left) { Write-Host "FAIL 옛 테스트가 남긴 프로세스를 끝내지 못했습니다: $note"; $script:fails++ }
+    foreach ($dir in $dirs) { if (Test-Path -LiteralPath $dir) { Write-Host "FAIL 옛 테스트가 남긴 폴더를 지우지 못했습니다: $dir"; $script:fails++ } }
+}
+
+Sweep
+if (CoreTree) {
+    Write-Host "FATAL: 코어 $Session 이 이미 떠 있습니다. 테스트는 자기가 띄운 코어에서만 돌아갑니다"
+    Remove-Item -Recurse -Force -LiteralPath $D -ErrorAction SilentlyContinue
+    if (Test-Path -LiteralPath $D) { Write-Host "테스트 폴더를 지우지 못했습니다: $D" }
+    exit 99
 }
 
 try {
@@ -508,6 +579,7 @@ try {
     # j8 fails one mark on purpose.
     Check 's5 기록 중 실패(mark-failed)가 없습니다' 0 ((Count 'mark-failed') - (Count 'mark-failed S-J3'))
     Check 's6 다시 열 때 인자가 하나로 붙지 않습니다' 0 (Count 'bad-args')
+    $script:wake = $true
 } finally {
     Cleanup
     Write-Host ''

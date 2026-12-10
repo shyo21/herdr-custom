@@ -267,8 +267,8 @@ needs too is made and checked on that Windows machine before a release.
 
 ## Tests
 
-`resume/herdr-resume.test.ps1` starts its own core with `HC_SESSION` and its
-own `CLAUDE_CONFIG_DIR` with stub `claude` and `opencode` so the person's
+`resume/herdr-resume.test.ps1` starts its own core with `HC_SESSION`, under a
+new name each run, and its own `CLAUDE_CONFIG_DIR` with stub `claude` and `opencode` so the person's
 core is never touched, and simulates a lost terminal by killing that core and starting it
 again. It covers the scenarios listed by label in its code:
 
@@ -324,6 +324,10 @@ again. It covers the scenarios listed by label in its code:
   (l3), reopens running sessions and force-ended reopened ones but not quit
   ones, does not retry a cleared record, records without a failure, and
   passes the reopen arguments separately (s1-s6).
+- Cleanup also ends a core that an `hc` call started again after it ended
+  the first, with every terminal that core brought back, and leaves nothing
+  (e1). At start the suite ends what earlier copies left under the old fixed
+  core name `hrt-test`.
 
 The macOS suite was checked against itself: each decision in `start`, `prompt` and
 `mark` was removed in turn, and the scenario covering it failed. The same was
