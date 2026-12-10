@@ -24,6 +24,17 @@ Tell them, then follow the "Updating an earlier install" section of
   hand: from now on, asking an agent to update herdr-custom is enough. In
   Codex the skill needs the person's approval for network access and for
   writes outside the workspace.
+- **The auto-resume test no longer leaves a live test core behind.** When it
+  ended its test core at the end, an `hc` call from a stub agent's hook could
+  start that core again, and the new core brought every test terminal back as
+  after a reboot. Their shells held the test folder, so the run failed with
+  "테스트 폴더를 지우지 못했습니다", and since every run used the core name
+  `hrt-test`, the next run attached to that core and failed a dozen checks.
+  Each run now has a core name of its own; cleanup ends whatever comes back
+  until nothing does, and fails naming what it could not end (check e1 makes
+  such a call on purpose). At start the test ends a core earlier copies left
+  under `hrt-test` and removes their `hrt-hrt-test-*` folders, and says so.
+  Replace the installed `herdr-resume.test.ps1`.
 
 ## 2026-12-10
 

@@ -68,12 +68,51 @@ while todo:
     todo += kids.get(p, [])
 print(" ".join(map(str, out)))' "$st"
 }
+# `hc server status` starts a core when none answers, so nothing here asks a
+# killed process whether it is gone; ps does.
+gone() { ! ps -p "${1// /,}" > /dev/null 2>&1; }
+# Everything the run left: every process with a file, socket or folder open
+# under the test folder (the core, its holders, the shells and the stubs).
+run_procs() { lsof -t +D "$D" 2> /dev/null | sort -un | paste -sd ' ' -; }
 # HRT_KEEP=1 leaves the core, its terminals and the folder for a look afterwards.
+# An hc call from a hook still running starts the core again once it is gone,
+# and that core brings every kept terminal back as after a reboot, each shell
+# in its folder under w/. So every round ends all it finds, until two rounds a
+# second apart find nothing. Nothing under the folder is removed before then:
+# lsof +D cannot see a file that is open but no longer named there. It asks hc
+# server status only about a core that answered, since it starts one otherwise.
+# With WAKE set, a plain hc command wakes the core the first round ended, as
+# such a hook does.
 cleanup() {
     if [[ -n ${HRT_KEEP:-} ]]; then echo "남겨 둠: $D"; return; fi
-    local pids; pids=$(core_tree)
-    [[ -n $pids ]] && kill -9 $pids 2> /dev/null
+    local pids quiet=0 woke= woke_pid= end=$(( SECONDS + 60 ))
+    while (( quiet < 2 && SECONDS < end )); do
+        pids=$(run_procs)
+        if [[ -n $pids ]]; then
+            quiet=0
+            kill -9 $pids 2> /dev/null
+            wait_for 10 gone "$pids"
+        else
+            quiet=$(( quiet + 1 ))
+        fi
+        if [[ -n ${WAKE:-} && -z $woke ]]; then
+            T ls > /dev/null 2>&1; woke=$?
+            if (( woke == 0 )); then
+                woke_pid=$(T server status --json 2> /dev/null | python3 -c 'import json,sys; print(json.load(sys.stdin)["pid"])')
+            fi
+        fi
+        sleep 1
+    done
+    pids=$(run_procs)
+    if [[ -n ${WAKE:-} ]]; then
+        local fate=끝남
+        if [[ -z $woke_pid ]]; then fate="못 봄"; elif ! gone "$woke_pid"; then fate=남음; fi
+        check "e1 정리 중 다시 뜬 코어까지 끝내 아무것도 남기지 않습니다" "0::끝남" "$woke:$pids:$fate"
+    elif [[ -n $pids ]]; then
+        echo "FAIL 테스트 프로세스가 남았습니다: $pids"; fails=$(( fails + 1 ))
+    fi
     rm -rf "$D"
+    if [[ -e $D ]]; then echo "FAIL 테스트 폴더를 지우지 못했습니다: $D"; fails=$(( fails + 1 )); fi
 }
 trap cleanup EXIT
 
@@ -235,11 +274,8 @@ shell() {  # shell <name> [hc run options]: a kept interactive shell in its own 
 addr() { T get "$1" --json | python3 -c 'import json,sys; print(json.load(sys.stdin)["address"])'; }
 send() { T send "$1" "$2" > /dev/null; }
 
-# `hc server status` starts a core when none answers, so nothing here asks the
-# killed one whether it is gone; ps does. A start that meets it still going
-# down hangs about 10 s and fails, and the next hc command then starts a core
-# without this environment.
-gone() { ! ps -p "${1// /,}" > /dev/null 2>&1; }
+# A start that meets the killed core still going down hangs about 10 s and
+# fails, and the next hc command then starts a core without this environment.
 removed() { T rm "$1" > /dev/null 2>&1; }
 start_core() { START_OUT=$(T server start 2>&1); }
 lose() {  # a reboot, as far as this core can tell
@@ -503,6 +539,8 @@ check "s2 실패해 지운 기록은 다시 시도하지 않습니다" 1 "$(coun
 fresh o
 check "s3 0 으로 끝난 다시 연 세션은 두 번째 손실에 열지 않습니다" 1 "$(count "opencode --session S-O")"
 
+trap - EXIT
+WAKE=1 cleanup
 echo
 if (( fails == 0 )); then echo "전부 통과"; else echo "${fails}건 실패"; fi
 exit $(( fails > 0 ))
