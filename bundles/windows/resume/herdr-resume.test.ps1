@@ -301,7 +301,7 @@ function Sweep {
 
 Sweep
 if (CoreTree) {
-    Write-Host "FATAL: 코어 $Session 이 이미 떠 있습니다. 테스트는 자기가 띄운 코어에서만 돕니다"
+    Write-Host "FATAL: 코어 $Session 이 이미 떠 있습니다. 테스트는 자기가 띄운 코어에서만 돌아갑니다"
     Remove-Item -Recurse -Force -LiteralPath $D -ErrorAction SilentlyContinue
     if (Test-Path -LiteralPath $D) { Write-Host "테스트 폴더를 지우지 못했습니다: $D" }
     exit 99
