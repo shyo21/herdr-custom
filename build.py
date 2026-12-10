@@ -40,6 +40,12 @@ SHARED = entries(
     "tabbar/sheet-tabs-custom/foot-left.svg",
     "tabbar/sheet-tabs-custom/foot-right.svg",
     "tabbar/sheet-tabs-custom/preview.svg",
+    "sidebar/sheet-side-custom/agents.js",
+    "sidebar/sheet-side-custom/main.js",
+    "sidebar/sheet-side-custom/menus.js",
+    "sidebar/sheet-side-custom/mod.json",
+    "sidebar/sheet-side-custom/sidebar.js",
+    "sidebar/sheet-side-custom/spaces.js",
 )
 
 
