@@ -132,14 +132,14 @@ tell the person, and that a new tab, or one reboot, ends it.
    - **cleanup**: what earlier copies left that is no longer used.
 
 6. **Tell the person about the skill's extra rules.**
-   - One space per repository, named after it. An agent opens a tab in the
-     space of the repository the tab starts in (a worktree counts as its
-     repository), creating that space when it is missing. It opens the tab
-     without moving the person's view (`--focus false`) and says which space
-     and tab number it is. The view moves only when the person, in their own
-     message, asked to see the new tab right away. Tabs stay unnamed and show
-     their number. The app manual says to name every space and tab; this
-     rule overrides it.
+   - New tabs go in the agent's own space, the one its own tab is in, with
+     the folder the work needs. Another space only when the person names
+     one, for that tab only; a space that does not exist is made only on
+     their yes. It opens the tab without moving the person's view
+     (`--focus false`) and says which space and tab number it is. The view
+     moves only when the person, in their own message, asked to see the new
+     tab right away. Tabs stay unnamed and show their number. The app manual
+     says to name every space and tab; this rule overrides it.
    - Groups. When an agent opens a new session tab, it looks for related
      sessions in that space, its own included, and proposes putting them in
      a group, which it does only on the person's yes. Asked to group
