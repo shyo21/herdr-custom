@@ -17,14 +17,18 @@ const { TabKeeper } = await import("./sheet-side-custom/live.js");
 
 // emptyFirst: an empty space R listed before S.
 // parents: terminal -> its parent; ended: terminals that have finished.
-function world({ tabs = ["a", "b", "c"], machine = null, layout = "ready", store = {}, emptyFirst = false, parents = {}, ended = [] } = {}) {
+// shared: more agent sessions, terminal -> the tab they share, listed after the tabs' own.
+function world({ tabs = ["a", "b", "c"], machine = null, layout = "ready", store = {}, emptyFirst = false, parents = {}, ended = [],
+  shared = {} } = {}) {
+  const own = () => h.order.map(tab => ({ address: `t${tabs.indexOf(tab) + 1}`, tab }));
+  const more = Object.entries(shared).map(([address, tab]) => ({ address, tab }));
   const h = {
     order: [...tabs], runs: [], notes: [], record: { "sheet-side-custom.groups": store },
     spaces: () => [...(emptyFirst ? [{ id: "R", name: "other", machine: null, tabs: [] }] : []),
       { id: "S", name: "repo", machine, tabs: h.order.map((id, i) => ({ id, index: i + 1 })) }],
-    agents: () => h.order.map(tab => ({ address: `t${tabs.indexOf(tab) + 1}`, tab, space: "S" })),
-    panes: () => h.order.map(tab => ({ terminal: `t${tabs.indexOf(tab) + 1}`, tab })),
-    terminals: () => tabs.map((_tab, i) => `t${i + 1}`)
+    agents: () => [...own(), ...more].map(a => ({ ...a, space: "S" })),
+    panes: () => [...own(), ...more].map(a => ({ terminal: a.address, tab: a.tab })),
+    terminals: () => [...tabs.map((_tab, i) => `t${i + 1}`), ...Object.keys(shared)]
       .map(address => ({ address, state: ended.includes(address) ? "finished" : "live", parent: parents[address] ?? null })),
     machines: () => machine ? [{ name: machine, layout }] : [],
     run: (name, args) => { h.runs.push([name, args]); return null; },
@@ -181,4 +185,78 @@ test("while this computer's layout is still loading, no space counts as closed",
   globalThis.herdr.machines = () => [{ name: null, layout: "loading" }];
   new TabKeeper().keep(h.store(), 0);
   assert.deepEqual(Object.keys(h.store()), ["S", "X"]);
+});
+
+const queue = (h, ...drops) => { h.record["sheet-side-custom.drops"] = drops.map((d, i) => ({ id: `d${i}`, at: 0, space: "S", ...d })); };
+
+test("a drop made in the tab bar is carried out once: the tab joins the group it lands in", () => {
+  const h = world({ store: { S: [group("G", ["t1"])] } });
+  queue(h, { kind: "tab", tab: "c", before: "a" });
+  const keeper = new TabKeeper();
+  keeper.keep(h.store(), 100);
+  assert.deepEqual(h.store().S[0].members, ["t3", "t1"]);
+  assert.deepEqual(h.record["sheet-side-custom.drops"], []);
+  h.land();
+  assert.deepEqual(h.order, ["c", "a", "b"]);
+  keeper.keep(h.store(), 200);
+  assert.deepEqual([h.runs, h.notes], [[], []]);
+});
+
+test("a tab dropped among the other tabs leaves its group and lands where it was dropped", () => {
+  const h = world({ tabs: ["a", "b", "c", "d"], store: { S: [group("G", ["t1", "t2"])] } });
+  queue(h, { kind: "tab", tab: "a", after: "c" });
+  new TabKeeper().keep(h.store(), 100);
+  h.land();
+  assert.deepEqual(h.store().S[0].members, ["t2"]);
+  assert.deepEqual(h.order, ["b", "c", "a", "d"]);
+});
+
+test("a group dragged in the tab bar takes its new place, and its tabs follow", () => {
+  const h = world({ store: { S: [group("G", ["t1"]), group("H", ["t3"])] } });
+  queue(h, { kind: "group", name: "H", before: "G" });
+  new TabKeeper().keep(h.store(), 100);
+  h.land();
+  assert.deepEqual(h.store().S.map(g => g.name), ["H", "G"]);
+  assert.deepEqual(h.order, ["c", "a", "b"]);
+});
+
+test("a drop the rules refuse, or one left waiting too long, changes nothing and is told", () => {
+  const h = world({ store: { S: [group("G", ["t1"])] } });
+  queue(h, { kind: "tab", tab: "b", into: "K" }, { kind: "tab", tab: "b", before: "a", at: -20000 });
+  new TabKeeper().keep(h.store(), 100);
+  assert.deepEqual(h.store().S[0].members, ["t1"]);
+  assert.deepEqual(h.notes.map(n => n.title), ["Tab not moved", "Tab not moved"]);
+  assert.match(h.notes[0].body, /no group "K"/);
+  assert.match(h.notes[1].body, /waited more than 10 s/);
+});
+
+test("a tab's sessions are gathered into its first one's group, and a move out of another is told", () => {
+  const h = world({ shared: { t4: "a" }, store: { S: [group("G", ["t1"]), group("H", ["t4", "t2"])] } });
+  new TabKeeper().keep(h.store(), 0);
+  assert.deepEqual(h.store().S.map(g => g.members), [["t1", "t4"], ["t2"]]);
+  assert.equal(h.notes.length, 1);
+  assert.match(h.notes[0].body, /t4 left H for G, where t1 is/);
+});
+
+test("a session that appears in a grouped tab joins the group without a word", () => {
+  const h = world({ shared: { t4: "b" }, store: { S: [group("G", ["t2"])] } });
+  new TabKeeper().keep(h.store(), 0);
+  assert.deepEqual(h.store().S[0].members, ["t2", "t4"]);
+  assert.deepEqual(h.notes, []);
+});
+
+test("the tab bar is told each tab's group and kind, and only when that changes", () => {
+  const h = world({ store: { S: [group("G", ["t2"])] } });
+  const keeper = new TabKeeper();
+  keeper.keep(h.store(), 0);
+  assert.deepEqual(h.record["sheet-side-custom.tabs"], { S: { groups: [{ name: "G", color: "ansi6" }],
+    tabs: { a: { group: -1, kind: "agent" }, b: { group: 0, kind: "agent" }, c: { group: -1, kind: "agent" } } } });
+  let writes = 0;
+  const set = globalThis.herdr.setShared;
+  globalThis.herdr.setShared = (key, value) => { if (key === "sheet-side-custom.tabs") writes++; return set(key, value); };
+  h.land();
+  keeper.keep(h.store(), 100);
+  assert.equal(writes, 0);
+  keeper.unreadable();
+  assert.deepEqual(h.record["sheet-side-custom.tabs"], {});
 });

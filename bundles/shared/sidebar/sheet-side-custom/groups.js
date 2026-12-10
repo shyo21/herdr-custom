@@ -4,6 +4,11 @@
 // apply(). No Herdr imports: groups.test.mjs runs this file under node.
 
 export const STORE_KEY = "sheet-side-custom.groups";
+// What the tab bar shows of each space's groups, written by the keeper (live.js) from tabView(), and
+// the drops the person makes in the tab bar, queued there for the keeper as dropPlan() reads them.
+// sheet-tabs-custom/main.js names both keys too.
+export const VIEW_KEY = "sheet-side-custom.tabs";
+export const DROP_KEY = "sheet-side-custom.drops";
 // This mod's folder name, for the menus it opens over itself.
 export const SELF = "sheet-side-custom";
 // The space colors' theme tokens, in the order the space menu shows them (spaces.js PALETTE).
@@ -100,8 +105,9 @@ export function arrange(items, groups, addressOf) {
 }
 
 // The tab bar follows the sidebar. tabs: one space's tab ids in their order. sessions: { terminal,
-// tab, parent } in pane order, parent being a running parent's address or null. A tab goes with its
-// first session: right after its parent's tab when that runs in this space, else with its group.
+// tab, parent, agent } in pane order, agents first, parent being a running parent's address or null
+// and agent whether the sidebar lists it. A tab goes with its first session: right after its
+// parent's tab when that runs in this space, else with its group.
 function tabTree(tabs, sessions, groups) {
   const pos = new Map(tabs.map((tab, i) => [tab, i]));
   const first = new Map();
@@ -128,8 +134,13 @@ function tabTree(tabs, sessions, groups) {
     return [...roots.flatMap(walk), ...tabs.filter(tab => !placed.has(tab)).flatMap(walk)];
   };
   const below = tab => walker().walk(tab).slice(1);
-  return { pos, top, groupOfTab, rank, below, emit, tabOf };
+  // The top tab each tab sits under, itself for a top tab; absent for tabs under no top tab.
+  const topOf = new Map(top.flatMap(t => [t, ...below(t)].map(tab => [tab, t])));
+  return { pos, first, top, topOf, groupOfTab, rank, below, emit, tabOf };
 }
+
+// The sessions of a tab a group holds: the agents the sidebar lists that run under no running parent.
+const unitOf = (sessions, tab) => sessions.filter(s => s.tab === tab && s.agent && s.parent === null).map(s => s.terminal);
 
 // place: { tab, before | after: tab } or { tab, end: true } moves one ungrouped tab among the others.
 export function tabOrder(tabs, sessions, groups, place = null) {
@@ -157,6 +168,105 @@ export function adoptTabOrder(tabs, sessions, groups) {
   });
 }
 
+// Groups hold tabs: the sessions of one tab a group may hold share the group of the tab's first
+// one, or none, and sit together in it in the tab's order. Returns the space's groups made so (the
+// same array when nothing changes) and each session that had to leave another group for it; one
+// that was in no group joins without a word.
+export function gatherTabs(groups, sessions) {
+  const work = groups.map(g => ({ ...g, members: [...g.members] }));
+  const moved = [];
+  for (const tab of new Set(sessions.map(s => s.tab))) {
+    const unit = unitOf(sessions, tab);
+    if (unit.length < 2) continue;
+    const home = work.find(g => g.members.includes(unit[0])) ?? null;
+    for (const t of unit.slice(1)) {
+      const from = work.find(g => g.members.includes(t));
+      if (from && from !== home) moved.push({ terminal: t, from: from.name, to: home?.name ?? null, lead: unit[0] });
+    }
+    for (const g of work) if (g !== home) g.members = g.members.filter(m => !unit.includes(m));
+    if (!home) continue;
+    const at = home.members.findIndex(m => unit.includes(m));
+    const rest = home.members.filter(m => !unit.includes(m));
+    home.members = [...rest.slice(0, at), ...unit, ...rest.slice(at)];
+  }
+  return { groups: JSON.stringify(work) === JSON.stringify(groups) ? groups : work, moved };
+}
+
+// What the tab bar shows of one space: the groups in order, and for each tab the index of the group
+// it sits in (-1 for none; a tab under another sits in that one's) and its kind: "child" for a tab
+// that sits under another and goes where that one goes, "agent" when its first session may join a
+// group, "plain" for any other tab, which moves only among the tabs in no group.
+export function tabView(tabs, sessions, groups) {
+  const { first, top, topOf, groupOfTab, below } = tabTree(tabs, sessions, groups);
+  const kind = tab => {
+    const s = first.get(tab);
+    return topOf.get(tab) !== tab ? "child" : s?.agent && s.parent === null ? "agent" : "plain";
+  };
+  const view = { groups: groups.map(g => ({ name: g.name, color: g.color })), tabs: {} };
+  // Keyed in a fixed order, so a reorder alone leaves the view as it was.
+  for (const tab of [...tabs].sort()) view.tabs[tab] = { group: -1, kind: kind(tab) };
+  for (const t of top) {
+    const g = groupOfTab(t);
+    for (const tab of [t, ...below(t)]) view.tabs[tab].group = g;
+  }
+  return view;
+}
+
+// Where a tab's sessions (moving) land among a group's members by another tab's (by): before the
+// first of those or after the last, counted after moving has left, as apply()'s move takes it.
+export function placeBy(members, moving, by, side) {
+  const rest = members.filter(m => !moving.includes(m));
+  const own = rest.filter(m => by.includes(m));
+  if (!own.length) throw new Error("the session it was dropped by is not in that group");
+  return side === "after" ? rest.indexOf(own.at(-1)) + 1 : rest.indexOf(own[0]);
+}
+
+// A drop the person made in the tab bar, as the changes it asks for: { ops, place }, ops being
+// apply() operations without their space, place tabOrder's or null. drop is
+// { kind: "tab", tab, before | after: tab }, { kind: "tab", tab, end: true },
+// { kind: "tab", tab, into: group name }, { kind: "group", name, before | after: group name } or
+// { kind: "group", name, end: true }. A tab joins the group of the tab it lands by, or leaves its
+// own among the other tabs; landing by a tab under another is landing after that one's top tab.
+// Throws with the reason when the rules refuse it.
+export function dropPlan(tabs, sessions, groups, drop) {
+  const none = { ops: [], place: null };
+  if (drop.kind === "group") {
+    const others = groups.filter(g => g.name !== drop.name);
+    if (others.length === groups.length) throw new Error(`no group "${drop.name}" in this space`);
+    if (drop.end) return { ops: [{ op: "order", name: drop.name, index: others.length }], place: null };
+    const target = drop.before ?? drop.after;
+    if (target === drop.name) return none;
+    const i = others.findIndex(g => g.name === target);
+    if (i < 0) throw new Error(`no group "${target}" in this space`);
+    return { ops: [{ op: "order", name: drop.name, index: i + (drop.after === undefined ? 0 : 1) }], place: null };
+  }
+  if (drop.kind !== "tab") throw new Error(`unknown drop "${drop.kind}"`);
+  const { pos, topOf, groupOfTab, tabOf } = tabTree(tabs, sessions, groups);
+  if (!pos.has(drop.tab)) throw new Error("the dragged tab is no longer in this space");
+  if (topOf.get(drop.tab) !== drop.tab) throw new Error("a tab under its running parent's goes where that one goes");
+  const unit = unitOf(sessions, drop.tab);
+  const joined = unit.find(t => groups.some(g => g.members.includes(t)));
+  const leave = joined === undefined ? [] : [{ op: "remove", terminals: [joined] }];
+  const join = (group, index) => {
+    if (!unit.length) throw new Error("a tab without an agent session joins no group");
+    return { ops: [{ op: "move", group, terminals: [unit[0]], ...(index === undefined ? {} : { index }) }], place: null };
+  };
+  if (drop.end) return { ops: leave, place: { tab: drop.tab, end: true } };
+  if (drop.into !== undefined) {
+    if (!groups.some(g => g.name === drop.into)) throw new Error(`no group "${drop.into}" in this space`);
+    return join(drop.into);
+  }
+  const by = drop.before ?? drop.after;
+  if (!pos.has(by)) throw new Error("the tab it was dropped by is no longer in this space");
+  const anchor = topOf.get(by) ?? by;
+  if (anchor === drop.tab) return none;
+  const after = drop.after !== undefined || anchor !== by;
+  const g = groupOfTab(anchor);
+  if (g < 0) return { ops: leave, place: { tab: drop.tab, [after ? "after" : "before"]: anchor } };
+  const beside = groups[g].members.filter(m => tabOf.get(m) === anchor);
+  return join(groups[g].name, placeBy(groups[g].members, unit, beside, after ? "after" : "before"));
+}
+
 // tab.move steps (index from 1) that turn order `from` into `to`.
 export function tabMoves(from, to) {
   if ([...from].sort().join("\n") !== [...to].sort().join("\n")) {
@@ -172,8 +282,11 @@ export function tabMoves(from, to) {
   return moves;
 }
 
-// env: spaceOf(address) -> space id or null (no tab), parentRunning(address), isAgent(address).
-// Returns a new record; throws an Error naming what is wrong, and then nothing changes.
+// env: spaceOf(address) -> space id or null (no tab), parentRunning(address), isAgent(address),
+// tabMates(address) -> the sessions of its tab a group may hold, in the tab's order, address among
+// them ([address] when it is not one of them). Groups hold tabs: joining or leaving takes the whole
+// tab's sessions. Returns a new record; throws an Error naming what is wrong, and then nothing
+// changes.
 export function apply(store, op, env) {
   const next = Object.fromEntries(Object.entries(store).map(([s, gs]) => [s, gs.map(g => ({ ...g, members: [...g.members] }))]));
   const list = space => (next[space] ??= []);
@@ -196,7 +309,8 @@ export function apply(store, op, env) {
     return space;
   };
   const leave = address => { for (const gs of Object.values(next)) for (const g of gs) g.members = g.members.filter(m => m !== address); };
-  const terminals = op.terminals ?? [];
+  const asked = op.terminals ?? [];
+  const terminals = [...new Set(asked.flatMap(t => env.tabMates(t)))];
   const position = (index, size, where) => {
     if (!Number.isInteger(index) || index < 0 || index > size) throw new Error(`position ${index} is outside ${where}`);
     return index;
@@ -213,12 +327,13 @@ export function apply(store, op, env) {
     }
     case "move": {
       // index: where in the group, counted after the terminals leave; none puts them last.
+      for (const t of terminals) {
+        if (!list(check(t)).some(g => g.name === op.group)) throw new Error(`no group "${op.group}" in this terminal's space`);
+      }
+      terminals.forEach(leave);
       let at = op.index;
       for (const t of terminals) {
-        const space = check(t);
-        if (!list(space).some(g => g.name === op.group)) throw new Error(`no group "${op.group}" in this terminal's space`);
-        leave(t);
-        const members = find(space, op.group).members;
+        const members = find(env.spaceOf(t), op.group).members;
         if (at === undefined) members.push(t);
         else members.splice(position(at++, members.length, `group "${op.group}"`), 0, t);
       }
@@ -241,10 +356,9 @@ export function apply(store, op, env) {
       return next;
     }
     case "remove": {
-      for (const t of terminals) {
-        if (!Object.values(next).some(gs => gs.some(g => g.members.includes(t)))) throw new Error(`${t} is in no group`);
-        leave(t);
-      }
+      const grouped = t => Object.values(next).some(gs => gs.some(g => g.members.includes(t)));
+      for (const t of asked) if (!env.tabMates(t).some(grouped)) throw new Error(`${t} is in no group`);
+      terminals.forEach(leave);
       return next;
     }
     case "rename": {
