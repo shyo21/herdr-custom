@@ -21,6 +21,9 @@ Tell them, then follow the "Updating an earlier install" section of
   sessions, it shows the list first unless the person named every member
   and name. It groups nothing without the person's yes. The installer adds
   the mod in its tabbar step; `-Yes sidebar` replaces an edited copy.
+  The layout's four sidebar blocks change, so an update stops once at the
+  layout: an earlier layout nobody edited differs from the shipped one only
+  in those four `"mod"` lines, and `-Yes layout` is then safe.
 - **Children with a tab reopen after a reboot (changed).** Auto-resume left
   every `hc run` child to its parent, so a child came back as an empty
   shell. A child with a tab (a `herdr.space` label) now reopens its own
