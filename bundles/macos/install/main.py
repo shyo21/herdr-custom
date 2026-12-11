@@ -28,11 +28,13 @@ CONSENTS = {
     "resume-script": "replace an edited ~/.claude/herdr-resume/herdr-resume.py",
     "resume-shell": "replace an edited shell file of auto-resume",
     "opencode-plugin": "replace an edited opencode plugin",
+    "agy-hook": "replace an edited ~/.claude/herdr-resume/herdr-resume-agy.sh",
     "toast-mod": "replace an edited toast-custom mod",
     "tabbar": "replace an edited sheet-tabs-custom mod",
     "sidebar": "replace an edited sheet-side-custom mod",
     "layout": "replace a Herdr-Custom layout that differs from the shipped one",
     "skill": "replace an edited file of a skill this bundle installs",
+    "skill-link": "replace a link at a skill folder this bundle installs with a folder of its own",
     "old-pieces": "delete the mods and layout earlier copies left",
     "ported-shell": "the agent ported auto-resume's shell side to a login shell this bundle has no build for, "
                     "and the person agreed",

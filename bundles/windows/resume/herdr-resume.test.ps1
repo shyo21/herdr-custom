@@ -44,6 +44,7 @@ $logFn = 'function __L($s) { for ($i = 0; $i -lt 100; $i++) { try { [IO.File]::A
 # Test profile.ps1: the stub claude and logging lines around the real profile.ps1.
 # claude is started as a script, shaped like npm's claude.ps1, as the real one is. A function receives arguments differently and hides the bug.
 $stub = Join-Path $D 'stubs\claude.ps1'
+$agyExe = Join-Path $D 'stubs\agy.exe'
 $launcher = Join-Path $D 'stubs\claude-launcher.ps1'
 $ostub = Join-Path $D 'stubs\opencode.ps1'
 $olauncher = Join-Path $D 'stubs\opencode-launcher.ps1'
@@ -59,6 +60,7 @@ exit `$LASTEXITCODE
 $logFn
 Set-Alias -Name claude -Value '$launcher' -Scope Global
 Set-Alias -Name opencode -Value '$olauncher' -Scope Global
+Set-Alias -Name agy -Value '$agyExe' -Scope Global
 try { Set-PSReadLineOption -HistorySaveStyle SaveNothing } catch {}
 "@ + "`r`n" + (Get-Content -LiteralPath (Join-Path $Dir 'profile.ps1') -Raw) + "`r`n" + @'
 # A program running after this line in a profile (oh-my-posh init and the like) changes $LASTEXITCODE.
@@ -91,6 +93,8 @@ if (-not $env:STUB_NOMARK) {
     if ($LASTEXITCODE -ne 0) { __L "mark-failed $sid" }
 }
 if ($env:STUB_INNER) { Start-Process pwsh -ArgumentList '-NoProfile', '-NoLogo', '-File', "$PSScriptRoot\inner.ps1" -NoNewWindow }
+# An agy -p this session runs: not started by the terminal's top shell.
+if ($env:STUB_INNER_AGY) { $env:STUB_SID = $env:STUB_INNER_AGY; $env:STUB_ONESHOT = '1'; & "$PSScriptRoot\agy.exe"; $env:STUB_SID = $sid; Remove-Item Env:STUB_ONESHOT }
 __L "running $sid $PID"
 while ($true) {
     $k = [Console]::ReadKey($true)
@@ -125,6 +129,87 @@ $start = (Get-Process -Id $PID).StartTime.ToFileTimeUtc()
 '{"session_id":"S-INNER","cwd":"C:\\","source":"startup"}' | & $env:HRT_MARK mark claude
 __L "inner-done $LASTEXITCODE"
 '@ | Set-Content -LiteralPath (Join-Path $D 'stubs\inner.ps1') -Encoding utf8
+
+# Stub agy: a compiled agy.exe, since herdr-resume.exe looks for a parent named agy.exe. Before each "model call" it runs the
+# PreInvocation hook as agy does, through cmd.exe /c, with the hook JSON on stdin. Keys: Ctrl+C or Ctrl+D exit 0, n calls the model
+# for the conversation in agy-next, i runs the stub as an agy -p (one call) for the conversation in agy-inner, x exits 3 (a crash).
+# Reopened (-r) with a file agy-idle-<id>, it makes no call; STUB_ONESHOT makes one call and exits 0, like an agy -p another agent
+# runs. agy-raw replaces the hook JSON.
+$agySrc = Join-Path $D 'stubs\agy.cs'
+@'
+using System;
+using System.Diagnostics;
+using System.IO;
+using System.Text;
+using System.Threading;
+
+static class AgyStub
+{
+    static readonly string LogPath = Environment.GetEnvironmentVariable("HRT_LOG");
+    static readonly string Dir = Path.GetDirectoryName(LogPath);
+
+    static void L(string s)
+    {
+        for (int i = 0; i < 100; i++)
+        {
+            try { File.AppendAllText(LogPath, s + "\r\n", new UTF8Encoding(false)); return; }
+            catch (IOException) { Thread.Sleep(20); }
+        }
+    }
+
+    static void Call(string sid)
+    {
+        string raw = Path.Combine(Dir, "agy-raw");
+        string json = File.Exists(raw) ? File.ReadAllText(raw)
+            : "{\"conversationId\":\"" + sid + "-sub\",\"rootConversationId\":\"" + sid + "\",\"cwd\":\"" +
+              Directory.GetCurrentDirectory().Replace("\\", "\\\\") + "\",\"hookEventName\":\"PreInvocation\"}";
+        var psi = new ProcessStartInfo("cmd.exe", "/c call \"" + Environment.GetEnvironmentVariable("HRT_MARK") + "\" mark agy")
+        {
+            UseShellExecute = false, RedirectStandardInput = true,
+        };
+        using (Process p = Process.Start(psi))
+        {
+            p.StandardInput.Write(json);
+            p.StandardInput.Close();
+            p.WaitForExit();
+            if (p.ExitCode != 0) L("mark-failed " + sid);
+        }
+        L("called " + sid + " " + Process.GetCurrentProcess().Id);
+    }
+
+    static void Inner(string sid)
+    {
+        var psi = new ProcessStartInfo(Process.GetCurrentProcess().MainModule.FileName) { UseShellExecute = false };
+        psi.EnvironmentVariables["STUB_SID"] = sid;
+        psi.EnvironmentVariables["STUB_ONESHOT"] = "1";
+        using (Process p = Process.Start(psi)) p.WaitForExit();
+    }
+
+    static int Main(string[] a)
+    {
+        string sid = Environment.GetEnvironmentVariable("STUB_SID");
+        bool reopen = a.Length >= 2 && a[0] == "-r";
+        if (reopen) sid = a[1];
+        L("agy " + string.Join(" ", a) + " | " + Directory.GetCurrentDirectory());
+        // Before the call: a Ctrl+C sent once the label shows would otherwise end the stub as a signal (0xC000013A), not as a key.
+        Console.TreatControlCAsInput = true;
+        if (!(reopen && File.Exists(Path.Combine(Dir, "agy-idle-" + sid))) && string.IsNullOrEmpty(Environment.GetEnvironmentVariable("STUB_NOCALL")))
+            Call(sid);
+        if (!string.IsNullOrEmpty(Environment.GetEnvironmentVariable("STUB_ONESHOT"))) return 0;
+        L("running " + sid + " " + Process.GetCurrentProcess().Id);
+        while (true)
+        {
+            ConsoleKeyInfo k = Console.ReadKey(true);
+            if ((k.Modifiers & ConsoleModifiers.Control) != 0 && (k.Key == ConsoleKey.C || k.Key == ConsoleKey.D)) return 0;
+            if (k.KeyChar == 'n') Call(File.ReadAllText(Path.Combine(Dir, "agy-next")).Trim());
+            if (k.KeyChar == 'i') Inner(File.ReadAllText(Path.Combine(Dir, "agy-inner")).Trim());
+            if (k.KeyChar == 'x') return 3;
+        }
+    }
+}
+'@ | Set-Content -LiteralPath $agySrc -Encoding ascii
+& "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /out:$agyExe $agySrc | Out-Null
+if ($LASTEXITCODE -ne 0) { Write-Host 'FATAL: agy 스텁을 컴파일하지 못했습니다'; exit 99 }
 
 foreach ($n in 'HC_TERMINAL_ID', 'HC_TERMINAL_SOCKET', 'HC_SCOPE') { Remove-Item "Env:$n" -ErrorAction SilentlyContinue }
 $env:HC_SESSION = $Session
@@ -182,13 +267,16 @@ function Shell([string]$name, [string[]]$opts = @()) {
 }
 function Claude([string]$t, [string]$sid, [string]$extra = '') { Send $t "`$env:STUB_SID='$sid'; $extra claude" }
 function Opencode([string]$t, [string]$sid) { Send $t "`$env:STUB_SID='$sid'; opencode" }
+function Agy([string]$t, [string]$sid) { Send $t "`$env:STUB_SID='$sid'; agy" }
+# The next model call of the stub agy in that terminal, for that conversation.
+function AgyCall([string]$t, [string]$sid) { [IO.File]::WriteAllText((Join-Path $D 'agy-next'), $sid); Keys $t n }
 
 # Runs the script outside a terminal, or as if it belonged to -Term. The person's HC_* are not passed.
 function TP([string]$Term, [string]$Stdin, [string[]]$Argv) {
-    $env:HC_TERMINAL_SOCKET = $script:SOCK
+    $env:HC_TERMINAL_SOCKET = if ($script:TPSOCK) { $script:TPSOCK } else { $script:SOCK }
     if ($Term) { $env:HC_TERMINAL_ID = $Term } else { Remove-Item Env:HC_TERMINAL_ID -ErrorAction SilentlyContinue }
     try {
-        $out = if ($Argv[0] -eq 'mark') { $Stdin | & $MARK @Argv 2>&1 }
+        $out = if ($Argv[0] -in 'mark', 'later') { $Stdin | & $MARK @Argv 2>&1 }
                elseif ($Stdin) { $Stdin | pwsh -NoProfile -NoLogo -File $SCRIPT @Argv 2>&1 } else { pwsh -NoProfile -NoLogo -File $SCRIPT @Argv 2>&1 }
         [pscustomobject]@{ Code = $LASTEXITCODE; Out = (($out | ForEach-Object { "$_" }) -join "`n").Trim() }
     } finally { Remove-Item Env:HC_TERMINAL_ID, Env:HC_TERMINAL_SOCKET -ErrorAction SilentlyContinue }
@@ -218,9 +306,20 @@ function Fatal([string]$why) { Write-Host "FATAL: $why"; $script:fails++; exit 1
 # Then the core is ended and started again. -Tree force-ends all three at once.
 # The core is started only once every killed process is gone: on herdr-core 0.1.23 (macOS) a start right after the kill hung
 # about 10 s and failed, and the next hc command then started a core without the suite's environment.
-function Lose([switch]$Tree) {
+# The delayed clears an agy exit starts (herdr-resume.exe later): a stopped core does not end them on Windows either.
+function LaterJobs { @(Get-CimInstance Win32_Process -Filter "Name='herdr-resume.exe'" -Property ProcessId, CommandLine | Where-Object { "$($_.CommandLine)".Contains($R) -and "$($_.CommandLine)" -match ' later ' } | ForEach-Object { [int]$_.ProcessId }) }
+Add-Type -Namespace Hrt -Name Pipe -MemberDefinition '[DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)] public static extern bool WaitNamedPipeW(string name, uint timeout);'
+# Whether the test core's pipe answers, asked without hc, which would start a stopped core.
+function PipeUp { if ([Hrt.Pipe]::WaitNamedPipeW($script:SOCK, 500)) { return $true }; [Runtime.InteropServices.Marshal]::GetLastWin32Error() -eq 121 }
+# -Down keeps the core down that many seconds before starting it, and records in $script:downWoke whether its pipe came back
+# meanwhile. A delayed clear outlives the loss, as it does a core crash.
+function Lose([switch]$Tree, [int]$Down = 0) {
     $st = T server status --json 2>$null | ConvertFrom-Json
     $procs = TreeProcs
+    # A job started with no window has a console host of its own, which lives as long as the job.
+    $jobs = LaterJobs
+    foreach ($p in Get-CimInstance Win32_Process -Property ProcessId, ParentProcessId) { if ($jobs -contains [int]$p.ParentProcessId) { $procs.Remove([int]$p.ProcessId) } }
+    foreach ($j in $jobs) { $procs.Remove($j) }
     # -Tree ends the core on its own first, then each holder with everything under it. taskkill /T ends a tree leaves first, so
     # with the core in the tree it outlived the shells under its holder and recorded them as exited (code 1), not lost: they
     # did not come back.
@@ -233,16 +332,50 @@ function Lose([switch]$Tree) {
         Start-Sleep -Milliseconds 300
         taskkill /F /T /PID $st.pid 2>&1 | Out-Null
     }
-    if (-not (WaitFor 20 { (StillAlive $procs).Count -eq 0 })) { Fatal "끝낸 프로세스가 사라지지 않았습니다: $((StillAlive $procs) -join ', ')" }
+    if (-not (WaitFor 20 { (StillAlive $procs).Count -eq 0 })) { Fatal "끝낸 프로세스가 사라지지 않았습니다: $(Describe (StillAlive $procs)) ($(@(StillAlive $procs | ForEach-Object { (Get-CimInstance Win32_Process -Filter "ProcessId=$_").CommandLine }) -join ' / '))" }
     $script:leftAtStart = (StillAlive $procs).Count
+    if ($Down) { Start-Sleep -Seconds $Down; $script:downWoke = PipeUp }
     if (-not (WaitFor 20 { StartCore })) { Fatal "코어를 다시 띄우지 못했습니다: $script:startOut" }
 }
-# Everything a run left: the core in HC_SESSION with its holders and all under them, and every process whose command line
-# holds $Prefix (the stub agents and herdr-resume.exe run from the test folder), as pid -> start time.
+# A process's current folder, read from its PEB (64-bit layout), or $null when it cannot be read: another user's, or ended.
+Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+using System.Text;
+namespace Hrt {
+    public static class Cwd {
+        [DllImport("ntdll.dll")] static extern int NtQueryInformationProcess(IntPtr h, int c, byte[] info, int len, out int ret);
+        [DllImport("kernel32.dll")] static extern IntPtr OpenProcess(int access, bool inherit, int pid);
+        [DllImport("kernel32.dll")] static extern bool ReadProcessMemory(IntPtr h, IntPtr addr, byte[] buf, IntPtr size, out IntPtr read);
+        [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr h);
+        static byte[] Read(IntPtr h, long at, int n) { var b = new byte[n]; IntPtr r; return ReadProcessMemory(h, (IntPtr)at, b, (IntPtr)n, out r) ? b : null; }
+        public static string Of(int pid) {
+            IntPtr h = OpenProcess(0x0410, false, pid);  // PROCESS_QUERY_INFORMATION | PROCESS_VM_READ
+            if (h == IntPtr.Zero) return null;
+            try {
+                var pbi = new byte[48]; int ret;
+                if (NtQueryInformationProcess(h, 0, pbi, pbi.Length, out ret) != 0) return null;
+                byte[] pp = Read(h, BitConverter.ToInt64(pbi, 8) + 0x20, 8);  // PEB.ProcessParameters
+                if (pp == null) return null;
+                byte[] p = Read(h, BitConverter.ToInt64(pp, 0), 0x48);  // RTL_USER_PROCESS_PARAMETERS up to CurrentDirectory.DosPath
+                if (p == null) return null;
+                byte[] s = Read(h, BitConverter.ToInt64(p, 0x40), BitConverter.ToUInt16(p, 0x38));
+                return s == null ? null : Encoding.Unicode.GetString(s);
+            } finally { CloseHandle(h); }
+        }
+    }
+}
+'@
+# Everything a run left: the core in HC_SESSION with its holders and all under them, every process whose command line
+# holds $Prefix (the stub agents and herdr-resume.exe run from the test folder), and every process whose current folder is
+# under $Prefix. A process a shell starts while the cleanup ends it (the profile's cmd /c exit 0, an hc call from a prompt)
+# can miss taskkill /T, and with its console gone it never ends, holding its folder under w\. As pid -> start time.
 function RunProcs([string]$Prefix) {
     $t = TreeProcs
     foreach ($p in Get-CimInstance Win32_Process -Property ProcessId, CommandLine, CreationDate) {
-        if ("$($p.CommandLine)".Contains($Prefix)) { $t[[int]$p.ProcessId] = $p.CreationDate }
+        if ("$($p.CommandLine)".Contains($Prefix) -or "$([Hrt.Cwd]::Of([int]$p.ProcessId))".StartsWith($Prefix, [StringComparison]::OrdinalIgnoreCase)) {
+            $t[[int]$p.ProcessId] = $p.CreationDate
+        }
     }
     $t
 }
@@ -288,6 +421,10 @@ function Cleanup {
         Check 'e1 정리 중 다시 뜬 코어까지 끝내 아무것도 남기지 않습니다' '0::끝남' "$($r.Woke):$(LeftNote $r.Left):$fate"
     }
     elseif ($r.Left) { Write-Host "FAIL 테스트 프로세스가 남았습니다: $(LeftNote $r.Left)"; $script:fails++ }
+    if ($script:stray) {
+        Check 'e2 테스트 폴더 안을 작업 폴더로 쓰는 프로세스도 정리할 때 끝냅니다' ok (OkIf $script:stray.HasExited)
+        if (-not $script:stray.HasExited) { $script:stray.Kill($true) }
+    }
     foreach ($dir in $D, $state) {
         Remove-Item -Recurse -Force $dir -ErrorAction SilentlyContinue
         if (Test-Path -LiteralPath $dir) { Write-Host "FAIL 테스트 폴더를 지우지 못했습니다: $dir"; $script:fails++ }
@@ -346,6 +483,7 @@ try {
     $null = WaitFor 20 { LabelIs b session S-B }
     Keys b ctrl+c
     Check 'b1 사람이 끝내면(코드 0) 프롬프트에서 기록이 지워집니다' ok (OkIf (WaitFor 20 { LabelIs b session '' }))
+    Check '  b2 agy 가 아니면 지우기를 늦추지 않습니다' 0 (DataCount 'agy exited 0: clear later')
 
     Shell c @('--parent', 'a')
     Claude c S-C
@@ -472,6 +610,20 @@ try {
     T label q resume.agent= resume.session= resume.cwd= resume.pid= resume.shell= resume.at= | Out-Null
     Remove-Item -LiteralPath $qflag -ErrorAction SilentlyContinue
 
+    # Two lost terminals with the same conversation: start in p lists both, then rereads each. The hc in front of the script
+    # relabels q to another conversation right after the list, as a start in q may clear it and its agent record anew.
+    $race = Join-Path $D 'stubs\race'
+    New-Item -ItemType Directory -Force $race | Out-Null
+    "@echo off`r`n`"$hcExe`" %*`r`nset rc=%ERRORLEVEL%`r`nif `"%1`"==`"ls`" `"$hcExe`" label $Q resume.session=S-R2 resume.at=9999999999999 >nul`r`nexit /b %rc%`r`n" |
+        Set-Content -LiteralPath (Join-Path $race 'hc.cmd') -Encoding ascii -NoNewline
+    T label p resume.agent=claude resume.session=S-R "resume.cwd=$D\w\p" resume.pid=0 resume.shell=1@1 resume.at=1 | Out-Null
+    T label q resume.agent=claude resume.session=S-R "resume.cwd=$D\w\q" resume.pid=0 resume.shell=1@1 resume.at=2 | Out-Null
+    $path = $env:PATH; $env:PATH = "$race;$path"
+    try { $res = TP $P '' @('start', $pTop) } finally { $env:PATH = $path }
+    Check 'p3 목록을 받은 뒤 다른 대화로 바뀐 터미널에는 이 대화를 넘기지 않습니다' '0:S-R:S-R2' "$($res.Code):$(Label p session):$(Label q session)"
+    foreach ($t in 'p', 'q') { T label $t resume.agent= resume.session= resume.cwd= resume.pid= resume.shell= resume.at= | Out-Null }
+    Remove-Item -LiteralPath $pflag -ErrorAction SilentlyContinue
+
     # A tab closed while its agent runs keeps no shell to delete its marker; the next agent recorded in the same core deletes it.
     # A finished terminal is still listed, and another core is not asked.
     $sockName = $script:SOCK -replace '[\\/:*?"<>|]', '%'
@@ -490,6 +642,7 @@ try {
     $other = Join-Path $R ("data\{0}q-{1}" -f $sockName.Substring(0, $sockName.Length - 1), $J1)
     $longer = FlagOf "2%hrt.sock-$J1"
     Set-Content -LiteralPath $other -Value '0' -NoNewline; Set-Content -LiteralPath $longer -Value '0' -NoNewline
+    Set-Content -LiteralPath "$(FlagOf $J1).agy" -Value '1@1 S-J' -NoNewline; Set-Content -LiteralPath "$(FlagOf $J1).ending" -Value '1' -NoNewline
     Check '  j2 닫은 탭의 마커는 다음 기록 전까지 남아 있습니다' 있음 (Exists (FlagOf $J1))
     Shell j2
     Claude j2 S-J2; $null = WaitFor 20 { InLog 'running S-J2 ' }
@@ -498,6 +651,7 @@ try {
     Check '  j5 끝난 터미널의 마커도 남습니다' 있음 (Exists (FlagOf $JF))
     Check '  j6 다른 코어의 마커는 남습니다' 있음 (Exists $other)
     Check '  j7 이 코어의 이름으로 시작하는 다른 코어의 마커도 남습니다' 있음 (Exists $longer)
+    Check '  j9 닫은 탭의 agy 기록 파일과 지우기 대기 파일도 지워집니다' '없음:없음' "$(Exists "$(FlagOf $J1).agy"):$(Exists "$(FlagOf $J1).ending")"
     # A marker that cannot be deleted: the record is still made, the same conversation's ended record in another terminal is
     # still cleared, and the failure shows.
     Shell jq
@@ -516,12 +670,146 @@ try {
     Remove-Item -LiteralPath $other, $longer, (FlagOf $JF) -ErrorAction SilentlyContinue
     T kill j2 | Out-Null; $null = WaitFor 10 { T rm j2 *> $null; $LASTEXITCODE -eq 0 }; T rm jf | Out-Null
 
+    # --- agy -----------------------------------------------------------------------
+
+    $res = TP '' '{"rootConversationId":"x","cwd":"C:\\"}' @('mark', 'agy')
+    Check 'h2 Herdr 밖에서는 agy 훅도 아무것도 하지 않고 0 으로 끝납니다' '0:' "$($res.Code):$($res.Out)"
+    $env:HC_TERMINAL_ID = $A
+    try { $o = '{"rootConversationId":"x","cwd":"C:\\"}' | & $MARK mark agy 2>&1; $c = $LASTEXITCODE } finally { Remove-Item Env:HC_TERMINAL_ID }
+    Check '  h3 코어 소켓을 모르는 터미널에서도 그렇습니다' '0:' "$($c):$((@($o | ForEach-Object { "$_" }) -join ' ').Trim())"
+
+    Shell ag
+    Agy ag Y-G
+    Check 'ag1 agy 대화가 뿌리 대화 ID 로 기록됩니다' ok (OkIf (WaitFor 20 { LabelIs ag session Y-G }))
+    Check '  ag2 에이전트 종류는 agy 입니다' agy (Label ag agent)
+    $null = WaitFor 20 { InLog 'running Y-G ' }
+    Check '  ag3 agy 를 pid@시작시각으로 기록합니다' ok (OkIf ((Label ag pid) -match "^$(StubPid Y-G)@\d+$"))
+    $at = Label ag at
+    AgyCall ag Y-G
+    $null = WaitFor 20 { (Count 'called Y-G ') -ge 2 }
+    Check 'ag4 같은 대화의 다음 모델 호출은 기록을 다시 쓰지 않습니다' $at (Label ag at)
+    AgyCall ag Y-G2
+    Check 'ag5 다른 대화로 바꾸면 다음 모델 호출에 그 대화를 기록합니다' ok (OkIf (WaitFor 20 { LabelIs ag session Y-G2 }))
+    [IO.File]::WriteAllText((Join-Path $D 'agy-raw'), '{"conversationId":"Y-R","cwd":"C:\\"}')
+    AgyCall ag Y-R
+    Check 'ag8 훅 입력에 뿌리 대화 ID 가 없으면 실패하고 기록은 그대로 둡니다' 'ok:Y-G2' "$(OkIf (WaitFor 20 { InLog 'mark-failed Y-R' })):$(Label ag session)"
+    Check '  ag9 무엇이 없는지 로그에 남깁니다' ok (OkIf ((DataCount 'rootConversationId') -ge 1))
+    [IO.File]::WriteAllText((Join-Path $D 'agy-raw'), '{"conversationId":"Y-B","rootConversationId":"","cwd":"C:\\"}')
+    AgyCall ag Y-B
+    Check '  ag10 뿌리 대화 ID 가 비어 있어도 실패하고 기록은 그대로 둡니다' 'ok:Y-G2' "$(OkIf (WaitFor 20 { InLog 'mark-failed Y-B' })):$(Label ag session)"
+    Remove-Item -LiteralPath (Join-Path $D 'agy-raw')
+    [IO.File]::WriteAllText((Join-Path $D 'agy-inner'), 'Y-Q')
+    Keys ag i
+    $null = WaitFor 20 { InLog 'called Y-Q ' }
+    Check 'aq1 agy 가 띄운 agy -p 는 기록하지 않습니다' Y-G2 (Label ag session)
+
+    $res = TP $A '{"rootConversationId":"Y-V","cwd":"C:\\"}' @('mark', 'agy')
+    Check 'av1 훅 위에 agy 가 없으면 0 이 아닌 코드로 끝납니다' 비0 $(if ($res.Code -ne 0) { '비0' } else { '0' })
+    Check '  av2 무엇을 못 찾았는지 말합니다' 나옴 (Has $res.Out 'agy 프로세스를 찾지 못했습니다')
+    Check '  av3 기록을 건드리지 않습니다' S-A (Label a session)
+
+    Shell ap
+    Claude ap Y-PC "`$env:STUB_INNER_AGY='Y-P';"
+    $null = WaitFor 20 { InLog 'called Y-P ' }
+    $null = WaitFor 20 { InLog 'running Y-PC ' }
+    Check 'ap1 다른 에이전트가 띄운 agy 는 기록하지 않습니다' Y-PC (Label ap session)
+
+    Shell ah
+    Send ah "`$env:HERDR_RESUME_LATER_S='5'"
+    Agy ah Y-H; $null = WaitFor 20 { LabelIs ah session Y-H }
+    $n = DataCount 'agy exited 0: clear later'
+    Keys ah ctrl+c
+    $null = WaitFor 20 { (DataCount 'agy exited 0: clear later') -gt $n }
+    Check 'ah1 agy 가 0 으로 끝나도 프롬프트에서 바로 지우지 않습니다' Y-H (Label ah session)
+    Keys ah enter; Start-Sleep -Seconds 1
+    Check '  ah2 프롬프트가 다시 떠도 지우는 작업은 하나만 띄웁니다' 1 ((DataCount 'agy exited 0: clear later') - $n)
+    Check '  ah3 몇 초 뒤에 지웁니다' ok (OkIf (WaitFor 20 { LabelIs ah session '' }))
+    $AH = Addr ah; $null = WaitFor 10 { (DataCount "/$AH clear: agy exited 0") -ge 1 }
+    Check '  ah4 그때 agy 기록 파일과 대기 파일도 함께 지웁니다' '없음:없음' "$(Exists "$(FlagOf $AH).agy"):$(Exists "$(FlagOf $AH).ending")"
+
+    Shell ac
+    Send ac "`$env:HERDR_RESUME_LATER_S='60'"
+    Agy ac Y-C; $null = WaitFor 20 { LabelIs ac session Y-C }
+    $n = DataCount 'agy exited 0: clear later'
+    Keys ac ctrl+c; $null = WaitFor 20 { (DataCount 'agy exited 0: clear later') -gt $n }
+    Send ac 'Get-Date | Out-Null'
+    Check 'ac1 agy 가 끝난 뒤 명령을 실행하면 바로 지웁니다' ok (OkIf (WaitFor 20 { LabelIs ac session '' }))
+    Check '  ac2 지울 때 agy 기록 파일도 함께 지웁니다' 없음 (Exists "$(FlagOf (Addr ac)).agy")
+
+    Shell ae
+    Send ae "`$env:HERDR_RESUME_LATER_S='1'"
+    Agy ae Y-E; $null = WaitFor 20 { LabelIs ae session Y-E }; $null = WaitFor 20 { InLog 'running Y-E ' }
+    Keys ae x; Start-Sleep -Seconds 4
+    Check 'ae1 agy 가 0 이 아닌 코드로 끝나면 기록이 남습니다' Y-E (Label ae session)
+    Send ae 'Get-Date | Out-Null'; $null = WaitFor 20 { LabelIs ae session '' }
+
+    Shell aj; $AJ = Addr aj
+    Send aj "`$env:HERDR_RESUME_LATER_S='4'"
+    Agy aj Y-J; $null = WaitFor 20 { LabelIs aj session Y-J }
+    $n = DataCount 'agy exited 0: clear later'
+    Keys aj ctrl+c; $null = WaitFor 20 { (DataCount 'agy exited 0: clear later') -gt $n }
+    Agy aj Y-J2; $null = WaitFor 20 { LabelIs aj session Y-J2 }; Start-Sleep -Seconds 6
+    Check 'aj1 지우기 전에 agy 를 다시 띄우면 새 기록은 남습니다' Y-J2 (Label aj session)
+    # A wait file an earlier record left (its job met a stopped core, say) does not hold back this record's clear.
+    Set-Content -LiteralPath "$(FlagOf $AJ).ending" -Value '1' -NoNewline
+    Keys aj ctrl+c
+    Check '  aj2 앞 기록의 대기 파일이 남아 있어도 몇 초 뒤에 지웁니다' ok (OkIf (WaitFor 20 { LabelIs aj session '' }))
+
+    Shell ax; $AX = Addr ax
+    Send ax "`$env:HERDR_RESUME_LATER_S='3'"
+    Agy ax Y-X; $null = WaitFor 20 { LabelIs ax session Y-X }
+    $n = DataCount 'agy exited 0: clear later'
+    Keys ax ctrl+c; $null = WaitFor 20 { (DataCount 'agy exited 0: clear later') -gt $n }
+    T kill ax | Out-Null; $null = WaitFor 10 { T rm ax *> $null; $LASTEXITCODE -eq 0 }; Start-Sleep -Seconds 4
+    Check 'ax1 지우기 전에 탭을 닫아도 지우는 작업이 오류를 남기지 않습니다' 0 (DataCount 'error: later')
+
+    Shell az1; Shell az2
+    Agy az1 Y-Z; $null = WaitFor 20 { LabelIs az1 session Y-Z }; $null = WaitFor 20 { InLog 'running Y-Z ' }
+    $k = DataCount 'keep: agent ended with 3'
+    Keys az1 x; $null = WaitFor 20 { (DataCount 'keep: agent ended with 3') -gt $k }
+    Agy az2 Y-Z; $null = WaitFor 20 { LabelIs az2 session Y-Z }
+    Check 'az1 같은 agy 대화를 다른 터미널이 기록하면 agy 가 끝난 앞 기록은 지워집니다' ok (OkIf (WaitFor 10 { LabelIs az1 session '' }))
+    # ax's tab closed before its delayed clear, which left its files; the next agy record removes them.
+    Check '  az2 agy 를 기록할 때 닫은 탭의 기록 파일도 지웁니다' '없음:없음' "$(Exists (FlagOf $AX)):$(Exists "$(FlagOf $AX).ending")"
+    foreach ($t in 'az1', 'az2') { T kill $t | Out-Null; $null = WaitFor 10 { T rm $t *> $null; $LASTEXITCODE -eq 0 } }
+
+    # The delayed clear asks the core's pipe alone: with no such pipe the record stays. Here hc would answer, from the test core.
+    $aat = Label a at; $ash = Label a shell; $err0 = DataCount 'error: later'
+    $env:HERDR_RESUME_LATER_S = '0'
+    try {
+        $script:TPSOCK = '\\.\pipe\herdr-core-hrt-none.sock'; $res = TP $A '' @('later', $A, $aat, $ash)
+        Check 'kc1 코어 파이프가 없으면 지우는 작업이 기록을 두고 0 으로 끝납니다' '0::S-A' "$($res.Code):$($res.Out):$(Label a session)"
+        $script:TPSOCK = 'C:\no-pipe.sock'; $res = TP $A '' @('later', $A, $aat, $ash)
+        Check '  kc2 파이프가 아닌 소켓이면 0 이 아닌 코드로 끝나고 기록을 둡니다' '비0:나옴:S-A' "$(if ($res.Code -ne 0) { '비0' } else { '0' }):$(Has $res.Out '파이프가 아닙니다'):$(Label a session)"
+        Check '  kc3 그 실패는 아무도 읽지 않는 stderr 말고 로그에도 남습니다' 1 ((DataCount 'error: later') - $err0)
+    } finally { $script:TPSOCK = $null; Remove-Item Env:HERDR_RESUME_LATER_S }
+    foreach ($argv in @(@('mark', 'agy', 'x'), @('later', 't1', '1'))) {
+        $res = TP '' '' $argv
+        Check "u4 '$($argv -join ' ')' 처럼 맞지 않게 부르면 알 수 없는 사용법이라고 말합니다" '비0:나옴' "$(if ($res.Code -ne 0) { '비0' } else { '0' }):$(Has $res.Out "알 수 없는 사용법입니다: $($argv -join ' ')")"
+    }
+
+    # kc2 and u4 left their errors on purpose.
+    $err1 = DataCount 'error: later'
+
+    # Reopened after the first loss, this one makes no model call (agy-idle) until the second.
+    Shell ai
+    Agy ai Y-I; $null = WaitFor 20 { LabelIs ai session Y-I }
+    New-Item -ItemType File (Join-Path $D 'agy-idle-Y-I') | Out-Null
+
+    # Ended by the person just before a core crash that keeps the core down past the delay.
+    Shell ak
+    Send ak "`$env:HERDR_RESUME_LATER_S='3'"
+    Agy ak Y-K; $null = WaitFor 20 { LabelIs ak session Y-K }
+    $n = DataCount 'agy exited 0: clear later'
+    Keys ak ctrl+c; $null = WaitFor 20 { (DataCount 'agy exited 0: clear later') -gt $n }
+
     # --- first loss: the console closes -------------------------------------------
 
     $names = 'a', 'b', 'c', 'ct', 'co', 'cq', 'd1', 'd2', 'e', 'f', 'g', 'n', 'x', 'w', 'z1', 'z2', 'k', 'o'
     $old = @{}; foreach ($t in $names) { $old[$t] = Top $t }
     $clears0 = DataCount 'clear: agent exited 0'
-    Lose
+    # The core stays down past ak's delayed clear, as after a crash.
+    Lose -Down 6
     Check 'l1 코어를 다시 띄우기 전에 끝낸 프로세스가 모두 사라졌습니다' 0 $script:leftAtStart
     function Fresh([string]$t) { $null = WaitFor 30 { RcAgain (Addr $t) $old[$t] } }
     foreach ($t in 'b', 'c', 'd1', 'f', 'n', 'x', 'z1') { Fresh $t }
@@ -535,6 +823,8 @@ try {
     Check 'r4b 탭이 있는 hc 자식은 스스로 다시 엽니다' ok (OkIf (WaitFor 20 { InLog "claude --resume S-H1 | $D\w\ct" }))
     Check 'r4c 부모가 먼저 끝난 탭 자식도 다시 엽니다' ok (OkIf (WaitFor 20 { InLog "claude --resume S-H2 | $D\w\co" }))
     Fresh cq
+    # cq's record went at its prompt (c3), so Invoke-Start never reads it: r4d holds whatever Invoke-Start does with a tab.
+    # r4, r4b and r4c hold that rule.
     Check 'r4d 사람이 끝낸 탭 자식은 다시 열지 않습니다' 0 (Count '--resume S-H3')
     $null = WaitFor 20 { InLog 'claude --resume S-D' }
     Check 'r6 같은 대화가 두 곳에 있으면 한 곳에서만 엽니다' 1 (Count '--resume S-D')
@@ -556,6 +846,15 @@ try {
     Check 'r19 opencode 는 opencode --session 으로 그 폴더에서 엽니다' ok (OkIf (WaitFor 20 { InLog "opencode --session S-O | $D\w\o" }))
     Check 'r18 다시 연 에이전트가 자기를 다시 기록합니다' ok (OkIf (WaitFor 20 { (Count 'running S-A') -eq 2 -and (Label a pid) -ne '0' }))
 
+    Check 'rg1 돌던 agy 를 같은 폴더에서 agy -r 로 다시 엽니다' ok (OkIf (WaitFor 60 { InLog "agy -r Y-G2 | $D\w\ag" }))
+    $null = WaitFor 20 { InLog 'running Y-G2 ' }
+    Check '  rg2 다시 연 agy 가 모델을 부르면 자기 pid 로 다시 기록합니다' ok (OkIf (WaitFor 20 { (Label ag pid) -match "^$(StubPid Y-G2)@" }))
+    Check 'rg3 사람이 끝내고 몇 초 지난 agy 는 다시 열지 않습니다' 0 (Count 'agy -r Y-H')
+    Check 'rg4 끝난 뒤 명령으로 지운 agy 는 다시 열지 않습니다' 0 (Count 'agy -r Y-C')
+    Check 'ak1 지우기 전에 코어가 멈추면 기록이 남아 그 대화를 다시 엽니다' ok (OkIf (WaitFor 60 { InLog "agy -r Y-K | $D\w\ak" }))
+    Check '  ak2 지우는 작업은 멈춘 코어를 깨우지 않습니다' False $script:downWoke
+    Check '  ak3 지우는 작업이 오류를 남기지 않습니다' 0 ((DataCount 'error: later') - $err1)
+
     # The reopened agent: force-ended, it stays even through an empty Enter; quit by the person, it is cleared.
     $null = WaitFor 20 { (Count 'running S-W') -eq 2 -and (Label w pid) -ne '0' }
     $keeps = DataCount 'keep: agent ended with 1'
@@ -568,6 +867,16 @@ try {
     Keys k ctrl+c
     Check 'y2 다시 연 에이전트를 사람이 끝내면 기록이 지워집니다' ok (OkIf (WaitFor 20 { LabelIs k session '' }))
 
+    # A reopened agy that has not called its model yet, quit with 0: its delayed clear outlives the next loss.
+    $null = WaitFor 60 { InLog "agy -r Y-I | $D\w\ai" }
+    $null = WaitFor 20 { (Count 'running Y-I ') -ge 2 }
+    Check 'ai1 다시 연 agy 는 모델을 부르기 전까지 자리 표시 기록(pid 0)을 둡니다' 0 (Label ai pid)
+    $n = DataCount 'agy exited 0: clear later'
+    Keys ai ctrl+c; $null = WaitFor 20 { (DataCount 'agy exited 0: clear later') -gt $n }
+    Check '  ai2 그 agy 가 0 으로 끝나도 기록을 바로 지우지 않습니다' Y-I (Label ai session)
+    # s9 sends a clear naming this shell once the next start has taken the record over, as one started now would.
+    $AI = Addr ai; $aish = Label ai shell
+
     # --- second loss: everything force-ended at once --------------------------------
 
     foreach ($t in 'a', 'e', 'w', 'k') { $old[$t] = Top $t }
@@ -579,9 +888,22 @@ try {
     Check 's2 실패해 지운 기록은 다시 시도하지 않습니다' 1 (Count '--resume gone-E')
     Check 's3 강제로 끝나 남은 다시 연 세션도 다시 엽니다' ok (OkIf (WaitFor 20 { (Count 'claude --resume S-W') -eq 2 }))
     Check 's4 사람이 끝낸 다시 연 세션은 다시 열지 않습니다' 1 (Count 'claude --resume S-K')
-    # j8 fails one mark on purpose.
-    Check 's5 기록 중 실패(mark-failed)가 없습니다' 0 ((Count 'mark-failed') - (Count 'mark-failed S-J3'))
+    # j8, ag8 and ag10 fail a mark on purpose.
+    Check 's5 기록 중 실패(mark-failed)가 없습니다' 0 ((Count 'mark-failed') - (Count 'mark-failed S-J3') - (Count 'mark-failed Y-R') - (Count 'mark-failed Y-B'))
     Check 's6 다시 열 때 인자가 하나로 붙지 않습니다' 0 (Count 'bad-args')
+    Check 's7 지우는 작업이 끝나기 전에 코어를 잃으면 그 agy 를 다시 엽니다' ok (OkIf (WaitFor 60 { (Count 'agy -r Y-I | ') -eq 2 }))
+    $null = WaitFor 30 { -not (LaterJobs) }
+    Check '  s8 그 작업은 다시 열려고 넘겨받은 기록을 지우지 않습니다' Y-I (Label ai session)
+    $env:HERDR_RESUME_LATER_S = '0'
+    try { $res = TP $AI '' @('later', $AI, (Label ai at), $aish) } finally { Remove-Item Env:HERDR_RESUME_LATER_S }
+    Check '  s9 손실 전 셸을 가리키는 지우는 작업도 넘겨받은 기록을 지우지 않습니다' '0:Y-I' "$($res.Code):$(Label ai session)"
+    $null = WaitFor 20 { (Count 'running Y-I ') -ge 3 }
+    Keys ai ctrl+c
+    Check '  s10 다시 연 agy 를 사람이 끝내면 몇 초 뒤에 지웁니다' ok (OkIf (WaitFor 30 { LabelIs ai session '' }))
+    # For e2: outside the core's tree and with no test path in its command line, it is known to the run only by its folder.
+    $psi = [Diagnostics.ProcessStartInfo]::new('cmd.exe', '/c ping -n 300 127.0.0.1 >nul')
+    $psi.WorkingDirectory = Join-Path $D 'w\a'; $psi.UseShellExecute = $false; $psi.CreateNoWindow = $true
+    $script:stray = [Diagnostics.Process]::Start($psi)
     $script:wake = $true
 } finally {
     Cleanup

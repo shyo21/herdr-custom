@@ -55,7 +55,8 @@ only when the release differs.
 1. **Move running work.** The app and the TUI do not share agents, and there
    is no session transfer. Conversations stay on disk: the person ends a TUI
    session, opens an app tab in the same folder, and runs
-   `claude --resume <session id>` (or `opencode --session <id>`). Walk them
+   `claude --resume <session id>` (or `opencode --session <id>`,
+   `agy -r <id>`, `codex resume <id>`). Walk them
    through it once the app is installed (step 5); do not end their sessions
    yourself. This conversation too: if it runs inside the TUI, ask the person
    to end it and resume it in an app tab, in this folder. Only in an app tab
@@ -63,12 +64,15 @@ only when the release differs.
 
 2. **Clean up the TUI**, if the person used it. Ask first; the app does not
    use the TUI's program or config.
-   - `herdr integration status`, then `herdr integration uninstall claude`
-     (and `opencode` if installed) while the `herdr` binary still exists.
-     Afterwards check `~/.claude/settings.json`: no hook may point at a
-     deleted script, or every session start reports a hook error.
-   - The TUI's skill at `~/.claude/skills/herdr` is replaced by
-     `install.ps1`, which stops first and asks for `-Yes tui-skill`.
+   - `herdr integration status`, then `herdr integration uninstall` for each
+     integration it lists (`claude`, `opencode`, `codex`,
+     `antigravity-cli`, ...) while the `herdr` binary still exists.
+     Afterwards check `~/.claude/settings.json`, `~/.codex/hooks.json` and
+     `~/.gemini/config/hooks.json`: no hook may point at a deleted script,
+     or every session start reports a hook error.
+   - The TUI's skill (`~/.agents/skills/herdr`, linked from
+     `~/.claude/skills/herdr`) is replaced by `install.ps1`, which stops
+     first and asks for `-Yes tui-skill`.
    - Uninstall the TUI program and its config folder only when the person
      says they no longer need it.
 
@@ -116,16 +120,16 @@ only when the release differs.
      wide; Windows registers it as `D2KodingLigature Nerd Font Mono`.
    - **settings**: merges `settings/settings-snippet.json` and the theme into
      the app's `settings.json`.
-   - **skill**: `skill/herdr/` to `~/.claude/skills/herdr/`, and the update
-     skill `skill/herdr-custom-update/` to both
-     `~/.claude/skills/herdr-custom-update/` and
-     `~/.agents/skills/herdr-custom-update/`, the folder Codex and
-     Antigravity CLI read skills from.
+   - **skill**: `skill/herdr/` and the update skill
+     `skill/herdr-custom-update/` each to `~/.claude/skills/<name>/` and
+     `~/.agents/skills/<name>/`, the folder Codex and Antigravity CLI read
+     skills from, as real copies.
    - **resume**: auto-resume after a reboot (`resume/DESIGN.md`): the scripts
      and the compiled record program in `~/.claude/herdr-resume/`, the last
      lines of the PowerShell 7 profile, the Claude Code hook, the opencode
-     plugin for opencode 2.x, then the test suite on the installed copies
-     and the backfill of sessions already running.
+     plugin for opencode 2.x, the agy hook when `agy` is installed, then the
+     test suite on the installed copies and the backfill of sessions already
+     running. Codex sessions are not reopened (`resume/DESIGN.md`, "Codex").
    - **notify**: Windows notifications instead of the in-window toast
      (`notify/DESIGN.md`): compiles `herdr-toast.exe`, saves Herdr's icon from
      the installed app, writes the HKCU registry values (with the person's
@@ -160,6 +164,16 @@ only when the release differs.
      whole tabs: sessions split into one tab move together.
    - After a reboot, a parent reopens its `hc run` children without a tab
      from the `resume.*` labels auto-resume writes.
+   - opencode runs an agent's commands in its server, outside the agent's
+     terminal, so the agent finds its terminal by its session ID. Codex on
+     its shared app-server (its default) does the same and keeps no record,
+     so there it starts no agent and sends no message through `hc`, and says
+     that `codex --no-daemon` lets it.
+   - Codex's sandbox. On the Windows 11 test machine, Codex 0.177 with its
+     non-admin sandbox ran no command at all in a Herdr terminal
+     (`CreateProcessAsUserW failed: 5`), so it could not read the skill or
+     run `hc`; choosing Full Access in `/permissions` made both work. If the
+     person uses Codex in Herdr, tell them so.
    - The skill lists both the POSIX (`env -u HC_TERMINAL_ID hc send …`) and
      PowerShell (`& { $k = $env:HC_TERMINAL_ID; … }`) forms for unwrapped
      `hc send`.
@@ -209,6 +223,11 @@ defect (`FEEDBACK.md`), do not work around it.
   the run and tell the person it now differs from the shipped file.
 - **A layout that differs** (`-Yes layout`): the same, for the person's own
   blocks in the app home's `layouts\Herdr-Custom.json`.
+- **A skill folder that is a link** (`-Yes skill-link`): the person (or a
+  tool of theirs) pointed `~/.claude/skills/<name>` or
+  `~/.agents/skills/<name>` elsewhere (a symbolic link or a junction). Say
+  where it points; with the key it becomes a folder of its own and the
+  place it pointed at is left as it was.
 - **Ctrl+V set by the person** in `keys.json`: ask what Ctrl+V should do
   before touching it.
 - **Every replaced or deleted file is backed up** first in

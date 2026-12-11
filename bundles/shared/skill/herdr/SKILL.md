@@ -1,6 +1,6 @@
 ---
 name: herdr
-description: "Use whenever the request involves a session, terminal or agent other than this one, whether or not Herdr or hc is named, and before opening or renaming a Herdr tab or space. Settles where the current Herdr manuals are, which space a new tab goes in, whether the person's view moves to it and what gets a name (this beats the app manual), when to propose grouping sessions in the sidebar and how to group them, and how a parent reopens its tab-less hc children after a reboot from the labels each session leaves."
+description: "Use whenever the request involves a session, terminal or agent other than this one, whether or not Herdr or hc is named, and before opening or renaming a Herdr tab or space. Settles where the current Herdr manuals are, which terminal is your own when your harness runs commands elsewhere (opencode, Codex), which space a new tab goes in, whether the person's view moves to it and what gets a name (this beats the app manual), when to propose grouping sessions in the sidebar and how to group them, and how a parent reopens its tab-less hc children after a reboot from the labels each session leaves."
 ---
 
 # herdr
@@ -15,6 +15,58 @@ before acting, every time, since it moves with each release:
 
 The `herdr` TUI and its `herdr agent …`/`herdr pane …` commands are not this
 setup. Their advice does not carry over.
+
+## Your own terminal
+
+`$HC_TERMINAL_ID` names the terminal your commands run in, and that is not
+always yours: opencode runs them in its server, and Codex in its shared
+app-server, each started from some other terminal. Find yours before
+anything that uses it: `hc run` makes it the parent, `hc send` signs with it
+and the answer comes back to it, children are listed by `parent`, and
+`herdr-group` without `--space` takes its space.
+
+1. Your session ID: Claude Code `$CLAUDE_CODE_SESSION_ID`, opencode
+   `$OPENCODE_SESSION_ID`, agy the `rootConversationId` in the JSON of
+   `$ANTIGRAVITY_SOURCE_METADATA`. Codex: step 4.
+2. Auto-resume records each session on the terminal it runs in:
+   `hc ls --all --json --label resume.session=<ID>`. A live terminal there is
+   yours; with two (the same conversation open twice), the one that is
+   `$HC_TERMINAL_ID`, else ask the person. Set `HC_TERMINAL_ID=<it>` on every
+   `hc` and `herdr-group` command (PowerShell: `$env:HC_TERMINAL_ID = '<it>'`
+   first).
+3. None found: Claude Code and agy run your commands in your own terminal, so
+   `$HC_TERMINAL_ID` is yours. In opencode, a sub-agent's session is not
+   recorded: `opencode session export <ID>` prints its `info.parentID`; look
+   that up the same way, up to the root. Still none: you cannot tell your
+   terminal. Say so, and start no child and send nothing that expects an
+   answer.
+4. Codex records nothing. When `codex app-server` is among your command's
+   parent processes, Codex runs it in its shared server and
+   `$HC_TERMINAL_ID` belongs to whichever terminal started that server:
+
+   ```sh
+   p=$$; while [ "$p" -gt 1 ]; do [ "$(basename "$(ps -o comm= -p "$p")")" = codex ] && ps -o args= -p "$p" | grep -q ' app-server' && echo shared; p=$(ps -o ppid= -p "$p" | tr -d ' '); done
+   ```
+
+   ```powershell
+   $p = $PID; while ($p) { $w = Get-CimInstance Win32_Process -Filter "ProcessId=$p"; if (-not $w) { break }; if ($w.Name -eq 'codex.exe' -and $w.CommandLine -match ' app-server') { 'shared'; break }; $p = $w.ParentProcessId }
+   ```
+
+   Both match only a process named codex: your own shell's command line
+   holds the words too.
+
+   Shared: do not `hc run` or `hc send`. Tell the person why, and that
+   starting Codex in this tab with `codex --no-daemon` (`codex resume
+   --no-daemon <thread>` to keep this conversation) gives Herdr its
+   terminal. Reading terminals and opening tabs need no terminal of yours and
+   go on. Not shared: `$HC_TERMINAL_ID` is yours.
+
+In Codex, the default sandbox blocks `hc` ("cannot open core start lock:
+Operation not permitted") and `herdr-app` ("Operation not permitted"), since
+both reach a socket. In a folder Codex trusts it asks the person to run them
+outside the sandbox: ask for that up front. In one it does not trust it
+cannot ask: tell the person why the command failed and that `/permissions`
+in Codex lets it run.
 
 ## Which space a tab goes in
 
@@ -119,9 +171,9 @@ delete a group, do as they say. Never change a group in any other way.
 ## After a reboot: reopening your children
 
 When the person opens the app after a reboot, the terminals they started reopen
-their own Claude Code and opencode sessions, idle, and so do children with a
-tab (a `herdr.space` label), whether or not their
-parent is still open. A finished one is a tab the person closed. Leave every
+their own Claude Code, opencode and agy sessions, idle, and so do children
+with a tab (a `herdr.space` label), whether or not their
+parent is still open. Codex sessions are not reopened. A finished one is a tab the person closed. Leave every
 child with a tab alone. Other children started with `hc run` do not reopen.
 A child without keep comes back as a finished record. A child with keep
 comes back as a plain shell. Each session leaves `resume.agent`,
@@ -131,7 +183,7 @@ finished record.
 When asked to pick your children back up:
 
 1. `hc ls --all --json`, keeping the entries of its `terminals` list whose
-   `parent` is `$HC_TERMINAL_ID`.
+   `parent` is your own terminal ("Your own terminal").
 2. `hc get <t> --json` for each. Drop every one with a `herdr.space` label:
    it reopened itself, or the person closed it. A child with no
    `resume.session` never recorded a session: say so, and do not pick one
@@ -143,6 +195,7 @@ When asked to pick your children back up:
    |---|---|
    | `claude` | `claude --resume <resume.session>` |
    | `opencode` | `opencode --session <resume.session>` |
+   | `agy` | `agy -r <resume.session>` |
 
    A finished child: `hc run --bg --name <its name> --cwd <resume.cwd> …` with
    that command. Carry over what it was started with: the flags in its `argv`

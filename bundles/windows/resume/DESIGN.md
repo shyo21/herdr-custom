@@ -1,8 +1,9 @@
 # Auto-resume after a reboot: design
 
 When a reboot or logout takes the Herdr terminals away and the person opens
-the app again, the Claude Code and opencode conversations that were running
-in their terminals reopen by themselves. This describes the behaviour, the PowerShell
+the app again, the Claude Code, opencode and agy (Antigravity CLI)
+conversations that were running in their terminals reopen by themselves.
+Codex is not covered: see "Codex" below. This describes the behaviour, the PowerShell
 build in this folder (`resume/`), which ran on a Windows 11 machine and is the
 one to install, and its wiring and test suite.
 
@@ -153,6 +154,44 @@ apart (`0` when the person quits; non-zero on a forced end).
 `herdr-resume.ps1 backfill` records sessions that were already running before
 the feature was installed.
 
+### agy
+
+agy (1.5.28) runs the PreInvocation hooks of `~\.gemini\config\hooks.json`
+before every model call, through `cmd.exe /c <command>`, and reads that file
+again each time. The macOS design's "agy" section holds what agy does and why
+its 0 is cleared later; on Windows:
+
+- **The hook** is `call "<...>\herdr-resume.exe" mark agy`: `call` keeps the
+  quotes `cmd.exe` would strip from a command that starts with one. The
+  program reads the input, finds agy by walking up its parents to the first
+  `agy.exe` (the hook's parent is `cmd.exe`), and compares
+  `<agy pid@start> <rootConversationId>` with `<marker>.agy`; when they match
+  it exits. That costs about 65 ms a model call (17 ms of it the `cmd.exe`
+  agy starts, the rest the .NET program's start) on the Windows 11 Pro
+  machine, where model calls came 6 to 13 s apart. Otherwise it records the
+  root conversation of an agy no other agent sits above (as for Claude: an
+  `agy -p` another agent runs is not recorded).
+- **Exit codes.** `/exit` and Ctrl+C twice give 0, `taskkill /F` 1. A closed
+  console ends the shell with agy, so no prompt runs. The 0 is cleared 10 s
+  later all the same, by the rule both systems share: `herdr-resume.ps1`
+  starts `herdr-resume.exe later <terminal> <at> <shell>`, which clears the
+  record if it still has that `resume.at` and `resume.shell`. A stopped or
+  crashed core does not end that process on Windows, so it first asks
+  `WaitNamedPipe` whether the core's pipe (`HC_TERMINAL_SOCKET`,
+  `\\.\pipe\herdr-core-<user>-<session>.sock`) exists, and leaves when it
+  does not: an `hc` command would start the core again. A core that crashed
+  and came straight back has reopened the conversation under a new
+  `resume.shell`, which the job leaves alone too. Its failures go to
+  `data\log.txt`, since nobody reads its stderr; agy keeps a hook's stderr in
+  its own log only.
+
+### Codex
+
+Codex runs its hooks and the commands it starts in a shared app-server by
+default, which keeps the environment of the terminal that started it first,
+so a hook cannot tell which terminal its conversation is in
+(openai/codex#48500). Codex is left out until Codex passes that terminal on.
+
 ## The Windows build
 
 The PowerShell files in this folder (`resume/`) ran on a Windows 11 machine
@@ -173,11 +212,11 @@ there against both.
 
 | File | Role |
 |---|---|
-| `resume/herdr-resume.cs` | `mark claude` (the SessionStart hook) and `mark opencode` (the TUI plugin); compiled into `herdr-resume.exe` |
+| `resume/herdr-resume.cs` | `mark claude` (the SessionStart hook), `mark opencode` (the TUI plugin), `mark agy` (agy's PreInvocation hook) and `later` (the delayed clear of an agy record); compiled into `herdr-resume.exe` |
 | `resume/herdr-resume.ps1` | the shell's decisions (`start`, `prompt`, `command`, `backfill`) |
 | `resume/profile.ps1` | the shell side: `prompt` wrapper, Enter key wrapper, the start step |
 | `resume/opencode/herdr-resume/tui.js` | the opencode 2.x TUI plugin that records the conversation it shows |
-| `resume/herdr-resume.test.ps1` | the suite, on an isolated core with stub `claude` and `opencode` |
+| `resume/herdr-resume.test.ps1` | the suite, on an isolated core with stub `claude`, `opencode` and `agy` (an `agy.exe` it compiles) |
 
 ## Install & wiring
 
@@ -223,6 +262,20 @@ space, `install.ps1` quotes it for the shell that will run it: `"<path>"` when
       "timeout": 10
     }
   ]
+}
+```
+
+### The named set `herdr-resume` in `~\.gemini\config\hooks.json`
+
+Only when `agy` is on PATH; other named sets in the file stay.
+
+```json
+{
+  "herdr-resume": {
+    "PreInvocation": [
+      { "type": "command", "command": "call \"<home>\\.claude\\herdr-resume\\herdr-resume.exe\" mark agy", "timeout": 10 }
+    ]
+  }
 }
 ```
 
@@ -294,7 +347,9 @@ again. It covers the scenarios listed by label in its code:
   terminal it filled, and leaves recorded terminals alone (k1-k3).
 - A nested shell does not reopen from a record its top shell did not make
   (p1), and running the profile again in a terminal that was not lost
-  reopens nothing (p2).
+  reopens nothing (p2). Of two lost terminals with the same conversation,
+  one whose record changed to another conversation after start listed them
+  is not chosen to open it (p3).
 - A tab closed while its agent runs keeps its marker (j1, j2) until the next
   agent is recorded in the same core, which deletes it (j3); markers of
   terminals that still exist, finished ones included, and of other cores
@@ -324,10 +379,41 @@ again. It covers the scenarios listed by label in its code:
   (l3), reopens running sessions and force-ended reopened ones but not quit
   ones, does not retry a cleared record, records without a failure, and
   passes the reopen arguments separately (s1-s6).
+- agy (a stub `agy.exe` that runs the hook through `cmd.exe` as agy does):
+  outside Herdr, or in a terminal that does not know its core's socket, the
+  hook does nothing (h2, h3), and a Claude Code quit is never delayed (b2);
+  it records the root
+  conversation, agent and `pid@start` (ag1-ag3), rewrites nothing on a
+  second call of the same conversation (ag4), records a switch at the next
+  call (ag5), fails with a message and keeps the record when the input has
+  no root or an empty one (ag8-ag10) or no `agy.exe` sits above it
+  (av1-av3), and does not
+  record an agy another agent ran (ap1) or an `agy -p` an agy ran (aq1). A 0
+  exit keeps the record at the prompt and clears it a few seconds later,
+  with its files, by one job however many prompts are drawn (ah1-ah4); a
+  command clears it at once with its files
+  (ac1, ac2); a non-zero exit keeps it (ae1); a record made again meanwhile
+  stays, and a leftover wait file does not stop the next clear (aj1, aj2); a
+  closed tab leaves no error (ax1); the same conversation recorded in
+  another terminal clears the earlier record whose agy ended, and that
+  record removes the files of the closed tab (az1, az2); the job leaves the
+  record when the pipe
+  is missing, and fails on a socket that is not a pipe, in the log as well
+  (kc1-kc3). Wrong
+  arguments are refused (u4). After the first loss, kept down past ak's
+  delay: a running agy reopens with `agy -r` and records its own pid again
+  (rg1, rg2), quit ones do not (rg3, rg4), and ak's record outlived its job,
+  which woke no core and logged nothing (ak1-ak3). A reopened agy with no
+  model call yet keeps a placeholder record and, quit with 0, keeps it at
+  the prompt (ai1, ai2); the second loss reopens it (s7, s8), a clear
+  naming the shell from before the loss leaves the record taken over (s9),
+  and quit with 0 again it is cleared a few seconds later (s10).
 - Cleanup also ends a core that an `hc` call started again after it ended
   the first, with every terminal that core brought back, and leaves nothing
-  (e1). At start the suite ends what earlier copies left under the old fixed
-  core name `hrt-test`.
+  (e1), and a process whose current directory is in the test folder, as a
+  shell's child is left when it misses `taskkill /T` and then never ends
+  without its console (e2). At start the suite ends what earlier copies
+  left under the old fixed core name `hrt-test`.
 
 The macOS suite was checked against itself: each decision in `start`, `prompt` and
 `mark` was removed in turn, and the scenario covering it failed. The same was
@@ -339,7 +425,15 @@ scenario for `start`'s "not lost" guard was added; so did five decisions of
 `herdr-resume.cs` after `mark` moved there. The marker clean-up was checked
 the same way: removing its call, moving it ahead of the rest of the record,
 dropping each of its three guards and hiding its failure each failed a
-scenario.
+scenario. The agy change was then swept on that machine: 62 mutants of
+`herdr-resume.cs` and `herdr-resume.ps1`, each condition it added forced
+both ways and each operand dropped, run against the whole suite. Every one
+failed a scenario but two the code cannot tell from the original: dropping
+`TryGetValue` from the root check, since a missing root reads as an empty
+one, and dropping `Test-Alive` from the prompt's agy branch, since the
+profile calls the prompt only once the agent in its marker is gone. h3,
+b2, aq1, ah4, az1, az2, s9, s10, ag10 and p3 were added for mutants that
+lived in earlier sweeps.
 
 ## Known limits
 
@@ -363,4 +457,5 @@ Two things are needed: a way for that agent to leave its session ID and
 folder in the same labels when a session starts (its hooks or plugins), and
 its resume command in the script's `$Commands` table. opencode was added
 this way through a TUI plugin (`opencode/herdr-resume/tui.js`, reopened with
-`opencode --session <ID>`).
+`opencode --session <ID>`), and agy through its PreInvocation hook
+(`agy -r <ID>`).

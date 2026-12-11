@@ -8,6 +8,34 @@ Tell them, then follow the "Updating an earlier install" section of
 
 ## 2026-12-11
 
+- **Auto-resume for agy, Antigravity CLI (new).** An agy conversation
+  running in a Herdr terminal now reopens after a reboot with
+  `agy -r <conversation ID>` in its folder, idle, like Claude Code and
+  opencode. When `agy` is on PATH the installer adds the named hook set
+  `herdr-resume` to `~/.gemini/config/hooks.json`, which runs
+  `herdr-resume.exe mark agy` before every model call (agy runs hooks
+  through `cmd.exe`, so about 65 ms a call); it records the conversation
+  only when it changed. agy reads that file again on each call, so one
+  already running is covered from its next message. A record whose agy
+  exited with 0 is cleared 10 s later rather than at the prompt, as on
+  macOS, where a shutdown also ends agy with 0 (`resume/DESIGN.md`, "agy").
+  Codex is not reopened: its shared app-server runs hooks with another
+  terminal's environment. Tell the person which agents reopen now.
+- **The herdr skill where Codex and agy read skills (changed).** The
+  installer puts the herdr skill in `~/.agents/skills/herdr/` too, a real
+  copy of the one in `<Claude config>/skills/`. A skill folder that is a
+  link (a symbolic link or a junction) stops for `-Yes skill-link` and
+  becomes a folder of its own; the herdr TUI's skill, now looked for in both
+  places, stops for `-Yes tui-skill` as before. The skill now tells an agent
+  how to find its own terminal when its harness runs commands elsewhere
+  (opencode's server, Codex's shared app-server), has Codex under that
+  shared app-server start no child and send no message, and says how
+  Codex's sandbox blocks `hc` and `herdr-app`.
+- **A conversation open in two terminals reopens after a reboot (fixed).**
+  When two terminals held the same conversation and both started at once
+  after a reboot, one could clear its record just as the other was choosing
+  where to reopen it, and the conversation then reopened in neither. The
+  terminal choosing now passes over a record cleared meanwhile.
 - **An update skill, `herdr-custom-update` (new).** Asked to update
   herdr-custom, an agent runs this skill: `fetch.ps1` reads the install
   record, asks GitHub for the latest release, downloads this OS's zip into a
@@ -33,7 +61,12 @@ Tell them, then follow the "Updating an earlier install" section of
   Each run now has a core name of its own; cleanup ends whatever comes back
   until nothing does, and fails naming what it could not end: the core with
   its live terminal count, then each process (check e1 makes such a call on
-  purpose). At start the test ends a core earlier copies left
+  purpose). It also ends a process whose current directory is in the test
+  folder: a shell can start one (the profile's `cmd /c exit 0`, an `hc`
+  call) just as cleanup ends it, and in 4 of 64 runs such a process escaped
+  `taskkill /T`, never ended without its console, and kept the folder
+  (check e2 leaves such a process on purpose). At start the test ends a
+  core earlier copies left
   under `hrt-test` and removes their `hrt-hrt-test-*` folders, and says so.
   Replace the installed `herdr-resume.test.ps1`.
 - **The auto-resume test no longer fails now and then on a Ctrl+C.** Checks

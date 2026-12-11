@@ -51,7 +51,8 @@ only when the release differs.
 1. **Move running work.** The app and the TUI do not share agents, and there
    is no session transfer. Conversations stay on disk: the person ends a TUI
    session, opens an app tab in the same folder, and runs
-   `claude --resume <session id>` (or `opencode --session <id>`). Walk them
+   `claude --resume <session id>` (or `opencode --session <id>`,
+   `agy -r <id>`, `codex resume <id>`). Walk them
    through it once the app is installed (step 4); do not end their sessions
    yourself. This conversation too: if it runs inside the TUI, ask the person
    to end it and resume it in an app tab, in this folder. Only in an app tab
@@ -59,12 +60,15 @@ only when the release differs.
 
 2. **Clean up the TUI**, if the person used it. Ask first; the app does not
    use the TUI's socket or config.
-   - `herdr integration status`, then `herdr integration uninstall claude`
-     (and `opencode` if installed) while the `herdr` binary still exists.
-     Afterwards check `~/.claude/settings.json`: no hook may point at a
-     deleted script, or every session start reports a hook error.
-   - The TUI's skill at `~/.claude/skills/herdr` is replaced by `install.sh`,
-     which stops first and asks for `--yes tui-skill`.
+   - `herdr integration status`, then `herdr integration uninstall` for each
+     integration it lists (`claude`, `opencode`, `codex`,
+     `antigravity-cli`, ...) while the `herdr` binary still exists.
+     Afterwards check `~/.claude/settings.json`, `~/.codex/hooks.json` and
+     `~/.gemini/config/hooks.json`: no hook may point at a deleted script,
+     or every session start reports a hook error.
+   - The TUI's skill (`~/.agents/skills/herdr`, linked from
+     `~/.claude/skills/herdr`) is replaced by `install.sh`, which stops first
+     and asks for `--yes tui-skill`.
    - When the person no longer needs the TUI: `brew uninstall herdr` and
      delete `~/.config/herdr` and `~/.local/state/herdr`.
 
@@ -94,15 +98,16 @@ only when the release differs.
    - **settings**: merges `settings/settings-snippet.json` and the theme into
      the app's `settings.json`, and turns macOS font smoothing off for the app
      (`defaults write dev.herdr.app AppleFontSmoothing -int 0`).
-   - **skill**: `skill/herdr/` to `~/.claude/skills/herdr/`, and the update
-     skill `skill/herdr-custom-update/` to both
-     `~/.claude/skills/herdr-custom-update/` and
-     `~/.agents/skills/herdr-custom-update/`, the folder Codex and
-     Antigravity CLI read skills from.
+   - **skill**: `skill/herdr/` and the update skill
+     `skill/herdr-custom-update/` each to `~/.claude/skills/<name>/` and
+     `~/.agents/skills/<name>/`, the folder Codex and Antigravity CLI read
+     skills from, as real copies.
    - **resume**: auto-resume after a reboot (`resume/DESIGN.md`) for zsh,
      bash or fish: the script, the shell file and its rc lines, the Claude
-     Code hook, the opencode plugin for opencode 2.x, then the test suite on
-     the installed copies and the backfill of sessions already running.
+     Code hook, the opencode plugin for opencode 2.x, the agy hook when `agy`
+     is installed, then the test suite on the installed copies and the
+     backfill of sessions already running. Codex sessions are not reopened
+     (`resume/DESIGN.md`, "Codex").
      Skipped whole under `--yes no-resume` (see "When install.sh stops").
    - **notify**: builds the Herdr Notifier app from `notify/herdr-notifier/`
      into `~/Applications`, posts a test banner (the first one asks the
@@ -134,6 +139,11 @@ only when the release differs.
      whole tabs: sessions split into one tab move together.
    - After a reboot, a parent reopens its `hc run` children without a tab
      from the `resume.*` labels auto-resume writes.
+   - opencode runs an agent's commands in its server, outside the agent's
+     terminal, so the agent finds its terminal by its session ID. Codex on
+     its shared app-server (its default) does the same and keeps no record,
+     so there it starts no agent and sends no message through `hc`, and says
+     that `codex --no-daemon` lets it.
    - Updates. Asking an agent to update herdr-custom (Claude Code, OpenCode,
      Codex or Antigravity CLI) runs `herdr-custom-update`: it installs the
      latest release only when it differs from this install, and says so
@@ -176,6 +186,10 @@ report it as a defect (`FEEDBACK.md`), do not work around it.
   the run and tell the person it now differs from the shipped file.
 - **A layout that differs** (`--yes layout`): the same, for the person's own
   blocks in `~/.config/herdr-app/layouts/Herdr-Custom.json`.
+- **A skill folder that is a link** (`--yes skill-link`): the person (or a
+  tool of theirs) pointed `~/.claude/skills/<name>` or
+  `~/.agents/skills/<name>` elsewhere. Say where it points; with the key it
+  becomes a folder of its own and the place it pointed at is left as it was.
 - **Every replaced or deleted file is backed up** first in
   `~/herdr-backup-<date>/`, mirroring its place under the home folder. A
   file changed twice in one day keeps the copy from before the first change.

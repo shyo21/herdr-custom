@@ -2,9 +2,10 @@
 # The record is the terminal's hc labels (resume.*). Each terminal also gets a marker file in data\ naming its agent, so the shell
 # reads only that file and never calls this script in a terminal with no record.
 #
-#  (mark claude, mark opencode: herdr-resume.exe, built from herdr-resume.cs, so an agent start runs no PowerShell)
+#  (mark claude, mark opencode, mark agy, later: herdr-resume.exe, built from herdr-resume.cs, so an agent start runs no PowerShell)
 #  start <shell pid>    called by the terminal's top shell at the end of the profile. Returns the conversation to reopen as an object
-#  prompt <exit code>   the prompt after an agent ended: code 0 (the person quit) clears the record
+#  prompt <exit code>   the prompt after an agent ended: code 0 (the person quit) clears the record; for agy, whose 0 a shutdown
+#                       gives too, herdr-resume.exe later clears it 10 s on unless the terminal ends first
 #  command              just before a command runs after an agent ended: clears the record
 #  backfill             once at install: records Claude sessions already running
 #
@@ -18,7 +19,7 @@ $ErrorActionPreference = 'Stop'
 
 $Prefix = 'resume.'
 $Keys = 'agent', 'session', 'cwd', 'pid', 'shell', 'at'
-$Commands = @{ claude = @('claude', '--resume'); opencode = @('opencode', '--session') }
+$Commands = @{ claude = @('claude', '--resume'); opencode = @('opencode', '--session'); agy = @('agy', '-r') }
 $DataDir = Join-Path $PSScriptRoot 'data'
 $Sessions = Join-Path $(if ($env:CLAUDE_CONFIG_DIR) { $env:CLAUDE_CONFIG_DIR } else { Join-Path $HOME '.claude' }) 'sessions'
 $Utf8 = [Text.UTF8Encoding]::new($false)
@@ -98,7 +99,12 @@ function Write-Flag([string]$T, [string]$Agent) {
     [IO.File]::WriteAllText($f, $Agent, $Utf8)
 }
 
-function Remove-Flag([string]$T) { Remove-Item -LiteralPath (Get-FlagPath $T) -ErrorAction SilentlyContinue }
+# The marker and the two files beside it: "<marker>.agy", the agy record herdr-resume.exe compares before recording again, and
+# "<marker>.ending", the record a delayed clear was started for.
+function Remove-Flag([string]$T) {
+    $f = Get-FlagPath $T
+    foreach ($p in $f, "$f.agy", "$f.ending") { Remove-Item -LiteralPath $p -ErrorAction SilentlyContinue }
+}
 
 function Write-Record([string]$T, [string]$Agent, [string]$Session, [string]$Cwd, [string]$AgentId, [string]$TopId) {
     $at = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
@@ -162,6 +168,8 @@ function Test-Current($Info, $Rec) {
 function Get-Winner([string]$Session) {
     $ranked = foreach ($item in (Hc ls --json --label "${Prefix}session=$Session" | ConvertFrom-Json).terminals) {
         $r = Get-Rec (Get-Term $item.address)
+        # Invoke-Start in that terminal may have cleared it since the list was taken, reopening at once after a loss.
+        if ($r.session -ne $Session) { continue }
         [pscustomobject]@{ At = [long]$r.at; Address = $item.address }
     }
     if (-not $ranked) { throw "${Prefix}session=$Session 를 단 터미널이 없습니다" }
@@ -191,6 +199,7 @@ function Invoke-Start([int]$Shell) {
     # First turn the record into this shell's, with no live agent. If the reopen fails back to the shell, the first prompt clears it;
     # if the agent starts, it records itself again.
     Hc label $t "${Prefix}pid=0" "${Prefix}shell=$(Get-Ident $Shell)" | Out-Null
+    Remove-Flag $t
     Write-Flag $t '0'
     Write-Log $t "reopen $($rec.agent) $($rec.session) in $($rec.cwd)"
     [pscustomobject]@{ Session = $rec.session; Cwd = $rec.cwd; Command = @($Commands[$rec.agent] + $rec.session) }
@@ -212,10 +221,24 @@ function Invoke-Prompt([long]$Code) {
     $t = Need HC_TERMINAL_ID
     $rec = Get-OwnRecord $t
     if (-not $rec) { return }
+    if ($rec.agent -eq 'agy' -and $Code -eq 0 -and -not (Test-Alive $rec.pid)) { Start-Later $t $rec; return }
     if ($rec.pid -eq '0') { Clear-Record $t 'reopen ended before the agent recorded itself'; return }
     if (Test-Alive $rec.pid) { return }
     # The person quitting gives 0. A forced end gives 1, and other abnormal ends are not 0 either: keep the record until the next command.
     if ($Code -eq 0) { Clear-Record $t 'agent exited 0' } else { Write-Log $t "keep: agent ended with $Code" }
+}
+
+function Start-Later([string]$T, $Rec) {
+    # Once per record: every prompt until then asks again.
+    $ending = "$(Get-FlagPath $T).ending"
+    if ((Test-Path -LiteralPath $ending) -and ([IO.File]::ReadAllText($ending, $Utf8) -eq $Rec.at)) { return }
+    [IO.File]::WriteAllText($ending, $Rec.at, $Utf8)
+    # A shutdown ends it with everything else, and it leaves the record when the core's pipe is gone.
+    $psi = [Diagnostics.ProcessStartInfo]::new((Join-Path $PSScriptRoot 'herdr-resume.exe'), "later $T $($Rec.at) $($Rec.shell)")
+    $psi.UseShellExecute = $false
+    $psi.CreateNoWindow = $true
+    [Diagnostics.Process]::Start($psi) | Out-Null
+    Write-Log $T "agy exited 0: clear later"
 }
 
 function Invoke-BeforeCommand {
