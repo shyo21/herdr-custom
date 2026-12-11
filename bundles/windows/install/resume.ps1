@@ -1,5 +1,6 @@
 # Auto-resume: the scripts, the compiled record program, the PowerShell 7 profile lines, the
-# Claude Code hook, the opencode plugin, the test suite on the installed copies, and the backfill. Dot-sourced by main.ps1.
+# Claude Code hook, the opencode plugin, the agy hook, the test suite on the installed copies, and the backfill. Dot-sourced by
+# main.ps1.
 
 function Install-Resume {
     foreach ($f in 'herdr-resume.cs', 'herdr-resume.ps1', 'profile.ps1', 'herdr-resume.test.ps1') {
@@ -19,6 +20,7 @@ function Install-Resume {
             'Remove-Variable __herdrResumeProfile')
     }
     Install-Hook $exe
+    Install-AgyHook $exe
     Say 'running the auto-resume test suite on the installed copies (a few minutes)'
     New-Item -ItemType Directory -Force -Path $script:StateDir | Out-Null
     $log = Join-Path $script:StateDir 'resume-test.log'
@@ -52,6 +54,22 @@ function Install-Hook([string]$Exe) {
     else { $data['hooks']['SessionStart'] = @($data['hooks']['SessionStart']) + @([ordered]@{ matcher = '*'; hooks = @([ordered]@{ type = 'command'; command = $command; timeout = 10 }) }) }
     Write-Json $path $data
     Changed "set the SessionStart hook in $path"
+}
+
+# agy's PreInvocation hook. agy reads ~\.gemini\config\hooks.json again before each model call, so an agy already running is
+# covered from its next message. agy runs the command through cmd.exe /c: "call" keeps the quotes cmd strips from a command that
+# starts with one.
+function Install-AgyHook([string]$Exe) {
+    if (-not (Get-Command agy -ErrorAction SilentlyContinue)) { Ok 'agy is not installed; its hook is skipped'; return }
+    $path = Join-Path $HOME '.gemini\config\hooks.json'
+    $data = if (Test-Path -LiteralPath $path) { Read-Json $path } else { [ordered]@{} }
+    $want = [ordered]@{ PreInvocation = @([ordered]@{ type = 'command'; command = "call `"$Exe`" mark agy"; timeout = 10 }) }
+    if ($data.Contains('herdr-resume') -and (($data['herdr-resume'] | ConvertTo-Json -Depth 10 -Compress) -eq ($want | ConvertTo-Json -Depth 10 -Compress))) {
+        Ok "$path has the agy hook"; return
+    }
+    $data['herdr-resume'] = $want
+    Write-Json $path $data
+    Changed "set the agy hook herdr-resume in $path"
 }
 
 function Install-OpencodePlugin {
