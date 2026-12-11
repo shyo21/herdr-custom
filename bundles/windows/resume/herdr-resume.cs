@@ -3,6 +3,10 @@
 //
 //  mark claude                             SessionStart hook. Reads the hook JSON from stdin
 //  mark opencode <session> <dir> <pid>     opencode TUI plugin (opencode\herdr-resume\tui.js); <pid> is the TUI's process
+//  mark agy                                agy's PreInvocation hook, before every model call. Reads the hook JSON from stdin, and
+//                                          leaves at once when "<marker>.agy" already names this agy and its conversation
+//  later <terminal> <at> <shell>           started by herdr-resume.ps1 when agy exits with 0: clears the record with those
+//                                          resume.at and resume.shell 10 s on
 //
 // Every rule matches herdr-resume.ps1: the labels (resume.*), the marker file in data\ beside this program, the log, and a process
 // identified as "pid@start time (FILETIME, UTC)", the value Claude's session file holds as procStart.
@@ -36,12 +40,18 @@ static class HerdrResume
             Sessions = Path.Combine(cfg, "sessions");
             if (args.Length == 2 && args[0] == "mark" && args[1] == "claude") MarkClaude();
             else if (args.Length == 5 && args[0] == "mark" && args[1] == "opencode") MarkOpencode(args[2], args[3], args[4]);
+            else if (args.Length == 2 && args[0] == "mark" && args[1] == "agy") MarkAgy();
+            else if (args.Length == 4 && args[0] == "later") Later(args[1], args[2], args[3]);
             else throw new Fail("\uc54c \uc218 \uc5c6\ub294 \uc0ac\uc6a9\ubc95\uc785\ub2c8\ub2e4: " + string.Join(" ", args));
             return 0;
         }
         catch (Exception e)
         {
-            Console.Error.WriteLine("herdr-resume: " + (e is Fail ? e.Message : e.GetType().Name + ": " + e.Message));
+            string msg = e is Fail ? e.Message : e.GetType().Name + ": " + e.Message;
+            Console.Error.WriteLine("herdr-resume: " + msg);
+            // Nobody reads a hook's or a detached job's stderr: agy keeps it in its own log only.
+            if (args.Length > 0 && (args[0] == "later" || (args.Length > 1 && args[1] == "agy")))
+                Log(Environment.GetEnvironmentVariable("HC_TERMINAL_ID") ?? "", "error: " + string.Join(" ", args) + ": " + msg);
             return 1;
         }
     }
@@ -65,18 +75,27 @@ static class HerdrResume
     [DllImport("kernel32.dll")] static extern IntPtr OpenProcess(uint access, bool inherit, uint pid);
     [DllImport("kernel32.dll")] static extern bool GetProcessTimes(IntPtr h, out long creation, out long exit, out long kernel, out long user);
     [DllImport("kernel32.dll")] static extern bool GetExitCodeProcess(IntPtr h, out uint code);
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)] static extern bool WaitNamedPipeW(string name, uint timeout);
 
-    // pid -> parent pid, for every process. A snapshot is what Win32_Process reads, without starting WMI.
+    static Dictionary<int, string> ExeNames = new Dictionary<int, string>();
+
+    // pid -> parent pid, for every process, and each one's file name into ExeNames. A snapshot is what Win32_Process reads,
+    // without starting WMI.
     static Dictionary<int, int> Parents()
     {
         var map = new Dictionary<int, int>();
+        ExeNames.Clear();
         IntPtr snap = CreateToolhelp32Snapshot(2 /* TH32CS_SNAPPROCESS */, 0);
         if (snap == new IntPtr(-1)) throw new Win32Exception();
         try
         {
             var e = new PROCESSENTRY32();
             e.dwSize = (uint)Marshal.SizeOf(typeof(PROCESSENTRY32));
-            for (bool ok = Process32FirstW(snap, ref e); ok; ok = Process32NextW(snap, ref e)) map[(int)e.th32ProcessID] = (int)e.th32ParentProcessID;
+            for (bool ok = Process32FirstW(snap, ref e); ok; ok = Process32NextW(snap, ref e))
+            {
+                map[(int)e.th32ProcessID] = (int)e.th32ParentProcessID;
+                ExeNames[(int)e.th32ProcessID] = e.szExeFile;
+            }
         }
         finally { CloseHandle(snap); }
         return map;
@@ -146,15 +165,18 @@ static class HerdrResume
         return s;
     }
 
-    // Whether the agent was started by the terminal's top program. Not when a Claude sits in between (a claude -p that session
-    // started). Nested shells in between are fine. Windows has no foreground process group; this stands in for it.
+    static bool IsAgy(int pid) { string n; return ExeNames.TryGetValue(pid, out n) && string.Equals(n, "agy.exe", StringComparison.OrdinalIgnoreCase); }
+
+    // Whether the agent was started by the terminal's top program. Not when another agent sits in between (a claude -p or an
+    // agy -p that session started). Nested shells in between are fine. Windows has no foreground process group; this stands in
+    // for it.
     static bool DirectUnder(int owner, int top, List<int> chain)
     {
         if (owner == top) return true;
         for (int j = chain.IndexOf(owner) + 1; j > 0 && j < chain.Count; j++)
         {
             if (chain[j] == top) return true;
-            if (ClaudeSession(chain[j]) != null) return false;
+            if (ClaudeSession(chain[j]) != null || IsAgy(chain[j])) return false;
         }
         return false;
     }
@@ -308,6 +330,8 @@ static class HerdrResume
             string name = Path.GetFileName(f);
             if (!name.StartsWith(prefix, StringComparison.Ordinal)) continue;
             string addr = name.Substring(prefix.Length);
+            int dot = addr.IndexOf('.');  // "<t>", "<t>.agy" or "<t>.ending"
+            if (dot >= 0) addr = addr.Substring(0, dot);
             // A longer pipe name can start with this one; its markers carry a "-" after it.
             if (!Alnum(addr) || there.Contains(addr)) continue;
             try { File.Delete(f); }
@@ -334,7 +358,8 @@ static class HerdrResume
         var a = new List<string> { "label", t };
         foreach (string k in Keys) a.Add(Prefix + k + "=");
         Hc(a.ToArray());
-        try { File.Delete(FlagPath(t)); } catch (IOException) { }
+        foreach (string f in new[] { FlagPath(t), FlagPath(t) + ".agy", FlagPath(t) + ".ending" })
+            try { File.Delete(f); } catch (IOException) { }
         Log(t, "clear: " + why);
     }
 
@@ -373,6 +398,65 @@ static class HerdrResume
         Record(t, "claude", session, Json.Text(hook["cwd"]), Ident(owner), Ident(top));
         ClearElsewhere(t, session);
         Prune(t);
+    }
+
+    static void MarkAgy()
+    {
+        string input = new StreamReader(Console.OpenStandardInput(), Utf8).ReadToEnd();
+        string t = Environment.GetEnvironmentVariable("HC_TERMINAL_ID");
+        if (string.IsNullOrEmpty(t) || string.IsNullOrEmpty(Environment.GetEnvironmentVariable("HC_TERMINAL_SOCKET"))) return;
+        var parents = Parents();
+        int me = Process.GetCurrentProcess().Id;
+        if (!parents.ContainsKey(me)) throw new Fail("\uc790\uae30 \ud504\ub85c\uc138\uc2a4\ub97c \ubaa9\ub85d\uc5d0\uc11c \ucc3e\uc9c0 \ubabb\ud588\uc2b5\ub2c8\ub2e4");
+        var chain = Chain(parents[me], parents);
+        int agy = -1;
+        foreach (int id in chain) if (IsAgy(id)) { agy = id; break; }
+        if (agy < 0) throw new Fail("\uc774 \ud6c5\uc744 \ub744\uc6b4 agy \ud504\ub85c\uc138\uc2a4\ub97c \ucc3e\uc9c0 \ubabb\ud588\uc2b5\ub2c8\ub2e4");
+        var hook = (Dictionary<string, object>)Json.Parse(input);
+        object rootObj;
+        // A sub-agent's calls carry its own conversationId; the root is the conversation to reopen.
+        if (!hook.TryGetValue("rootConversationId", out rootObj) || string.IsNullOrEmpty(Json.Text(rootObj)))
+            throw new Fail("\ud6c5 \uc785\ub825\uc5d0 rootConversationId \uac00 \uc5c6\uc2b5\ub2c8\ub2e4");
+        string root = Json.Text(rootObj);
+        string ident = Ident(agy);
+        string last = FlagPath(t) + ".agy";
+        if (File.Exists(last) && File.ReadAllText(last, Utf8) == ident + " " + root) return;
+        int top = Convert.ToInt32(Term(t)["pid"]);
+        if (!DirectUnder(agy, top, Chain(agy, parents))) return;
+        Record(t, "agy", root, Json.Text(hook["cwd"]), ident, Ident(top));
+        File.WriteAllText(last, ident + " " + root, Utf8);
+        ClearElsewhere(t, root);
+        Prune(t);
+    }
+
+    // Whether the core answers: its pipe exists. Never asks hc, since any hc command starts a stopped core, which brings its kept
+    // terminals back and reopens them.
+    static bool CoreUp()
+    {
+        string pipe = Need("HC_TERMINAL_SOCKET");
+        if (!pipe.StartsWith(@"\\.\pipe\", StringComparison.OrdinalIgnoreCase)) throw new Fail("HC_TERMINAL_SOCKET \uac00 \ud30c\uc774\ud504\uac00 \uc544\ub2d9\ub2c8\ub2e4: " + pipe);
+        if (WaitNamedPipeW(pipe, 1000)) return true;
+        int e = Marshal.GetLastWin32Error();
+        if (e == 2) return false;    // ERROR_FILE_NOT_FOUND: no such pipe
+        if (e == 121) return true;   // ERROR_SEM_TIMEOUT: there, every instance busy
+        throw new Win32Exception(e);
+    }
+
+    // Clears an agy record that ended with 0, some seconds after herdr-resume.ps1 started this, if it is still that record. A
+    // shutdown ends this process first; a stopped core does not, so it looks at the core's pipe before any hc call.
+    static void Later(string t, string at, string shell)
+    {
+        string s = Environment.GetEnvironmentVariable("HERDR_RESUME_LATER_S");
+        double wait = string.IsNullOrEmpty(s) ? 10 : double.Parse(s, System.Globalization.CultureInfo.InvariantCulture);
+        System.Threading.Thread.Sleep(TimeSpan.FromSeconds(wait));
+        if (!CoreUp()) return;  // the core stopped: the record stays for the next start
+        var all = (Dictionary<string, object>)Json.Parse(Hc("ls", "--all", "--json"));
+        bool there = false;
+        foreach (object o in (List<object>)all["terminals"]) if (Json.Text(((Dictionary<string, object>)o)["address"]) == t) there = true;
+        if (!there) return;  // the tab was closed
+        var rec = Rec(Term(t));
+        // Recorded again or cleared since; or Invoke-Start took it over after a core crash to reopen it, which keeps resume.at.
+        if (Get(rec, "at") == at && Get(rec, "shell") == shell) Clear(t, "agy exited 0, " + wait + " s ago");
     }
 
     static void MarkOpencode(string session, string cwd, string pidText)
