@@ -626,8 +626,10 @@ send aj "STUB_SID=Y-J agy"; wait_for 15 label_is aj session Y-J
 n=$(prompts "$AJ"); T keys aj ctrl+c > /dev/null; wait_for 15 more_prompts "$AJ" "$n"
 send aj "STUB_SID=Y-J2 agy"; wait_for 15 label_is aj session Y-J2; sleep 6
 check "aj1 지우기 전에 agy 를 다시 띄우면 새 기록은 남습니다" Y-J2 "$(label aj session)"
+# A wait file an earlier record left (its job met a stopped core, say) does not hold back this record's clear.
+echo 1 > "$(flag_of "$AJ").ending"
 T keys aj ctrl+c > /dev/null
-check "  aj2 그 agy 가 다시 0 으로 끝나면 몇 초 뒤에 지웁니다" ok "$(wait_for 15 label_is aj session '' && echo ok)"
+check "  aj2 그 agy 가 다시 0 으로 끝나면 앞 기록의 대기 파일이 남아 있어도 몇 초 뒤에 지웁니다" ok "$(wait_for 15 label_is aj session '' && echo ok)"
 
 shell ax; AX=$(addr ax)
 send ax "export HERDR_RESUME_LATER_S=3"
