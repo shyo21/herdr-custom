@@ -22,7 +22,8 @@ the record a pending delayed clear is for.
   command                                    a command about to run in any shell of the
                                              terminal: drops the record once its agent is gone
   backfill                                   records the agents already running (once, at install)
-  later <terminal> <at>                      the delayed clear an agy exit with code 0 starts
+  later <terminal> <at> <shell>              the delayed clear an agy exit with code 0 starts, for the
+                                             record with those resume.at and resume.shell
 
 A loss is told apart from a normal exit by the terminal's top program: a kept
 terminal comes back with a new one, while an agent that exits normally leaves
@@ -262,7 +263,9 @@ def winner(session):
     ranked = []
     for item in found:
         rec = labels(get(item["address"]))
-        ranked.append((int(rec["at"]), item["address"]))
+        # start() in that terminal may have cleared it since the list was taken, reopening at once after a loss.
+        if rec.get("session") == session:
+            ranked.append((int(rec["at"]), item["address"]))
     if not ranked:
         raise Fail(f"{PREFIX}session={session} 를 단 터미널이 없습니다")
     return max(ranked)[1]
@@ -382,7 +385,7 @@ def clear_later(t, rec):
     ending.write_text(f"{rec['at']}\n")
     # The job outlives this prompt and the terminal; what it fails on goes to this log.
     with open(Path(env("CLAUDE_PLUGIN_DATA")) / "herdr-resume.log", "a") as log:
-        subprocess.Popen([sys.executable, str(Path(__file__).resolve()), "later", t, rec["at"]],
+        subprocess.Popen([sys.executable, str(Path(__file__).resolve()), "later", t, rec["at"], rec["shell"]],
                          stdin=subprocess.DEVNULL, stdout=log, stderr=log, start_new_session=True)
 
 
@@ -400,15 +403,17 @@ def core_up():
         s.close()
 
 
-def later(t, at):
+def later(t, at, shell):
     time.sleep(LATER_S)
     if not core_up():
         return  # the core stopped with the agent: the record stays for the next start
     there = {item["address"] for item in json.loads(hc("ls", "--all", "--json"))["terminals"]}
     if t not in there:
         return  # the tab was closed
-    if labels(get(t)).get("at") == at:
-        clear(t)  # otherwise recorded again, or cleared, since; an old "ending" file is harmless
+    rec = labels(get(t))
+    # Recorded again or cleared since; or start() took it over after a core crash to reopen it, which keeps resume.at.
+    if rec.get("at") == at and rec.get("shell") == shell:
+        clear(t)
 
 
 def command():
@@ -457,8 +462,8 @@ def main(argv):
         command()
     elif argv == ["backfill"]:
         backfill()
-    elif len(argv) == 3 and argv[0] == "later":
-        later(argv[1], argv[2])
+    elif len(argv) == 4 and argv[0] == "later":
+        later(*argv[1:])
     else:
         raise Fail(f"알 수 없는 사용법입니다: {' '.join(argv)}")
 

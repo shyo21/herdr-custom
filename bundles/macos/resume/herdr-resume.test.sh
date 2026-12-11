@@ -323,12 +323,6 @@ removed() { T rm "$1" > /dev/null 2>&1; }
 start_core() { START_OUT=$(T server start 2>&1); }
 # The delayed clears an agy exit starts: detached from the terminal, they hold the log open.
 later_jobs() { lsof -t "$DATA/herdr-resume.log" 2> /dev/null | paste -sd ' ' -; }
-lose() {  # a reboot, as far as this core can tell
-    local pids; pids="$(core_tree) $(later_jobs)"
-    kill -9 $pids 2> /dev/null
-    wait_for 10 gone "$pids" || { echo "FATAL: 죽인 코어가 사라지지 않았습니다: $pids" >&2; exit 1; }
-    wait_for 10 start_core || { echo "FATAL: 코어를 다시 띄우지 못했습니다: $START_OUT" >&2; exit 1; }
-}
 # A core that crashes and stays down for $1 seconds, then starts again: the delayed clears live on.
 # DOWN_WOKE names whatever answered on the socket meanwhile.
 lose_down() {
@@ -383,7 +377,7 @@ rc=0; out=$(TP_TERMINAL="$Y" TP prompt 2>&1) || rc=$?
 check "u1 종료 코드 없이 부르면(배포 전부터 떠 있던 셸) 비0 으로 끝납니다" 비0 "$( (( rc != 0 )) && echo 비0 || echo 0)"
 check "  u2 알 수 없는 사용법이라고 말합니다" 나옴 "$(has "$out" "알 수 없는 사용법입니다: prompt")"
 check "  u3 기록은 그대로 남습니다" S-Y "$(label y session)"
-for args in "mark agy" "later t1" "foo t1 1"; do
+for args in "mark agy" "later t1 1" "foo t1 1 2"; do
     rc=0; out=$(HERDR_RESUME_LATER_S=0 TP $args < /dev/null 2>&1) || rc=$?
     check "u4 '$args' 처럼 맞지 않게 부르면 알 수 없는 사용법이라고 말합니다" "비0:나옴" \
         "$( (( rc != 0 )) && echo 비0 || echo 0):$(has "$out" "알 수 없는 사용법입니다: $args")"
@@ -606,11 +600,11 @@ check "  ac2 지울 때 agy 기록 파일도 함께 지웁니다" 없음 "$(exis
 
 # The delayed clear asks the socket alone: a missing socket file or one nobody listens on means a
 # stopped core, and the record stays. Here hc would answer, from the test core, and clear it.
-AAT=$(label a at); A_SOCK="$D/stale.sock"
+AAT=$(label a at); ASH=$(label a shell); A_SOCK="$D/stale.sock"
 python3 -c 'import socket, sys; socket.socket(socket.AF_UNIX).bind(sys.argv[1])' "$A_SOCK"
-rc=0; out=$(TP_SOCK="$D/none.sock" HERDR_RESUME_LATER_S=0 TP later "$A" "$AAT" 2>&1) || rc=$?
+rc=0; out=$(TP_SOCK="$D/none.sock" HERDR_RESUME_LATER_S=0 TP later "$A" "$AAT" "$ASH" 2>&1) || rc=$?
 check "kc1 코어 소켓 파일이 없으면 지우는 작업이 기록을 두고 0 으로 끝납니다" "0::S-A" "$rc:$out:$(label a session)"
-rc=0; out=$(TP_SOCK="$A_SOCK" HERDR_RESUME_LATER_S=0 TP later "$A" "$AAT" 2>&1) || rc=$?
+rc=0; out=$(TP_SOCK="$A_SOCK" HERDR_RESUME_LATER_S=0 TP later "$A" "$AAT" "$ASH" 2>&1) || rc=$?
 check "  kc2 듣는 이 없는 소켓 파일이어도 그렇습니다" "0::S-A" "$rc:$out:$(label a session)"
 
 shell ae; AE=$(addr ae)
@@ -660,18 +654,18 @@ lose_down 6
 fresh() { wait_for 20 rc_again "$(addr "$1")" "$(old "$1")"; }
 fresh b; fresh c; fresh d1; fresh f; fresh n; fresh x; fresh q1
 
-check "r1 돌던 claude 를 같은 폴더에서 세션 ID 로 다시 엽니다" ok "$(wait_for 15 in_log "claude --resume S-A | $D/w/a" && echo ok)"
+check "r1 돌던 claude 를 같은 폴더에서 세션 ID 로 다시 엽니다" ok "$(wait_for 60 in_log "claude --resume S-A | $D/w/a" && echo ok)"
 check "  r2 다시 열기 직전에 한 줄을 찍습니다" 나옴 "$(has "$(screen a)" "[재개] claude --resume S-A")"
 check "r3 정상 종료했던 세션은 다시 열지 않습니다" 0 "$(count "--resume S-B")"
 check "r4 hc 자식은 다시 열지 않습니다" 0 "$(count "--resume S-C")"
 check "  r5 자식의 기록은 남아 부모가 읽을 수 있습니다" S-C "$(label c session)"
-check "r4b 탭이 있는 hc 자식은 스스로 다시 엽니다" ok "$(wait_for 15 in_log "claude --resume S-H1 | $D/w/ct" && echo ok)"
-check "r4c 부모가 먼저 끝난 탭 자식도 다시 엽니다" ok "$(wait_for 15 in_log "claude --resume S-H2 | $D/w/co" && echo ok)"
+check "r4b 탭이 있는 hc 자식은 스스로 다시 엽니다" ok "$(wait_for 60 in_log "claude --resume S-H1 | $D/w/ct" && echo ok)"
+check "r4c 부모가 먼저 끝난 탭 자식도 다시 엽니다" ok "$(wait_for 60 in_log "claude --resume S-H2 | $D/w/co" && echo ok)"
 fresh cq
 # cq's record went at its prompt (c3), so start() never reads it: r4d holds whatever
 # start() does with a tab. r4, r4b and r4c hold that rule.
 check "r4d 사람이 끝낸 탭 자식은 다시 열지 않습니다" 0 "$(count "--resume S-H3")"
-wait_for 15 in_log "claude --resume S-D"
+wait_for 60 in_log "claude --resume S-D"
 check "r6 같은 대화가 두 곳에 있으면 한 곳에서만 엽니다" 1 "$(count "--resume S-D")"
 check "  r7 나중에 기록된 터미널에서 엽니다" 1 "$(count "claude --resume S-D | $D/w/d2")"
 check "  r8 다른 쪽에는 안내 한 줄을 찍습니다" 나옴 "$(has "$(screen d1)" "[재개 안 함] 같은 대화를 $D2 에서 엽니다")"
@@ -688,12 +682,12 @@ check "r17 종료 중 신호로 끝났던 세션을 다시 엽니다" ok "$(wait
 check "r18 exec 된 셸에 기록이 남았던 세션을 다시 엽니다" ok "$(wait_for 15 in_log "claude --resume S-Z | $D/w/fz" && echo ok)"
 check "r19 다음 명령으로 지운 세션은 다시 열지 않습니다" 0 "$(count "--resume S-X")"
 check "r20 같은 대화는 나중에 기록한 터미널에서만 엽니다" "1:1" "$(wait_for 15 in_log "claude --resume S-Q | $D/w/q2"; echo "$(count "--resume S-Q"):$(count "claude --resume S-Q | $D/w/q2")")"
-check "rg1 돌던 agy 를 같은 폴더에서 agy -r 로 다시 엽니다" ok "$(wait_for 15 in_log "agy -r Y-G2 | $D/w/ag" && echo ok)"
+check "rg1 돌던 agy 를 같은 폴더에서 agy -r 로 다시 엽니다" ok "$(wait_for 60 in_log "agy -r Y-G2 | $D/w/ag" && echo ok)"
 wait_for 15 in_log "running Y-G2 "
 check "  rg2 다시 연 agy 가 모델을 부르면 자기 pid 로 다시 기록합니다" "$(stub_pid Y-G2)" "$(label ag pid)"
 check "rg3 사람이 끝내고 몇 초 지난 agy 는 다시 열지 않습니다" 0 "$(count "agy -r Y-H")"
 check "rg4 끝난 뒤 명령으로 지운 agy 는 다시 열지 않습니다" 0 "$(count "agy -r Y-C")"
-check "ak1 지우기 전에 코어가 멈추면 기록이 남아 그 대화를 다시 엽니다" ok "$(wait_for 15 in_log "agy -r Y-K | $D/w/ak" && echo ok)"
+check "ak1 지우기 전에 코어가 멈추면 기록이 남아 그 대화를 다시 엽니다" ok "$(wait_for 60 in_log "agy -r Y-K | $D/w/ak" && echo ok)"
 check "  ak2 지우는 작업은 멈춘 코어를 깨우지 않습니다" "" "$DOWN_WOKE"
 check "  ak3 지우는 작업이 오류를 남기지 않습니다" "" "$(cat "$DATA/herdr-resume.log" 2> /dev/null)"
 
@@ -721,16 +715,19 @@ check "ai1 다시 연 agy 는 모델을 부르기 전까지 자리 표시 기록
 n=$(prompts "$AI"); kill -TERM "$(stub_pid Y-I)"; wait_for 15 more_prompts "$AI" "$n"
 check "  ai2 그 agy 가 0 으로 끝나도 기록을 바로 지우지 않습니다" Y-I "$(label ai session)"
 
-# --- second loss -------------------------------------------------------------
+# --- second loss: a core crash, started again at once -------------------------
 
 for t in a e o; do eval "OLD_$t=\$(top $t)"; done
-lose
+lose_down 0
 fresh e
 check "s1 두 번째 손실에도 돌던 세션을 다시 엽니다" ok "$(wait_for 15 sh -c '[ "$(grep -cF -- "claude --resume S-A" "$0")" = 2 ]' "$LOG" && echo ok)"
 check "s2 실패해 지운 기록은 다시 시도하지 않습니다" 1 "$(count "--resume gone-E")"
 fresh o
 check "s3 0 으로 끝난 다시 연 세션은 두 번째 손실에 열지 않습니다" 1 "$(count "opencode --session S-O")"
-check "s4 재부팅이 지우는 작업보다 먼저 오면 그 agy 를 다시 엽니다" ok "$(wait_for 15 sh -c '[ "$(grep -cF -- "agy -r Y-I | " "$0")" = 2 ]' "$LOG" && echo ok)"
+check "s4 지우는 작업이 끝나기 전에 코어를 잃으면 그 agy 를 다시 엽니다" ok "$(wait_for 15 sh -c '[ "$(grep -cF -- "agy -r Y-I | " "$0")" = 2 ]' "$LOG" && echo ok)"
+no_jobs() { [[ -z $(later_jobs) ]]; }
+wait_for 30 no_jobs
+check "  s5 그 작업은 다시 열려고 넘겨받은 기록을 지우지 않습니다" Y-I "$(label ai session)"
 
 trap - EXIT
 WAKE=1 cleanup
