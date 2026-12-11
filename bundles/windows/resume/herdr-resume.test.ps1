@@ -179,11 +179,12 @@ static class AgyStub
         bool reopen = a.Length >= 2 && a[0] == "-r";
         if (reopen) sid = a[1];
         L("agy " + string.Join(" ", a) + " | " + Directory.GetCurrentDirectory());
+        // Before the call: a Ctrl+C sent once the label shows would otherwise end the stub as a signal (0xC000013A), not as a key.
+        Console.TreatControlCAsInput = true;
         if (!(reopen && File.Exists(Path.Combine(Dir, "agy-idle-" + sid))) && string.IsNullOrEmpty(Environment.GetEnvironmentVariable("STUB_NOCALL")))
             Call(sid);
         if (!string.IsNullOrEmpty(Environment.GetEnvironmentVariable("STUB_ONESHOT"))) return 0;
         L("running " + sid + " " + Process.GetCurrentProcess().Id);
-        Console.TreatControlCAsInput = true;
         while (true)
         {
             ConsoleKeyInfo k = Console.ReadKey(true);
