@@ -610,6 +610,20 @@ try {
     T label q resume.agent= resume.session= resume.cwd= resume.pid= resume.shell= resume.at= | Out-Null
     Remove-Item -LiteralPath $qflag -ErrorAction SilentlyContinue
 
+    # Two lost terminals with the same conversation: start in p lists both, then rereads each. The hc in front of the script
+    # relabels q to another conversation right after the list, as a start in q may clear it and its agent record anew.
+    $race = Join-Path $D 'stubs\race'
+    New-Item -ItemType Directory -Force $race | Out-Null
+    "@echo off`r`n`"$hcExe`" %*`r`nset rc=%ERRORLEVEL%`r`nif `"%1`"==`"ls`" `"$hcExe`" label $Q resume.session=S-R2 resume.at=9999999999999 >nul`r`nexit /b %rc%`r`n" |
+        Set-Content -LiteralPath (Join-Path $race 'hc.cmd') -Encoding ascii -NoNewline
+    T label p resume.agent=claude resume.session=S-R "resume.cwd=$D\w\p" resume.pid=0 resume.shell=1@1 resume.at=1 | Out-Null
+    T label q resume.agent=claude resume.session=S-R "resume.cwd=$D\w\q" resume.pid=0 resume.shell=1@1 resume.at=2 | Out-Null
+    $path = $env:PATH; $env:PATH = "$race;$path"
+    try { $res = TP $P '' @('start', $pTop) } finally { $env:PATH = $path }
+    Check 'p3 목록을 받은 뒤 다른 대화로 바뀐 터미널에는 이 대화를 넘기지 않습니다' '0:S-R:S-R2' "$($res.Code):$(Label p session):$(Label q session)"
+    foreach ($t in 'p', 'q') { T label $t resume.agent= resume.session= resume.cwd= resume.pid= resume.shell= resume.at= | Out-Null }
+    Remove-Item -LiteralPath $pflag -ErrorAction SilentlyContinue
+
     # A tab closed while its agent runs keeps no shell to delete its marker; the next agent recorded in the same core deletes it.
     # A finished terminal is still listed, and another core is not asked.
     $sockName = $script:SOCK -replace '[\\/:*?"<>|]', '%'
