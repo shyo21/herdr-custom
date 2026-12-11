@@ -24,6 +24,7 @@ if (-not (Test-Path -LiteralPath (Join-Path $Dir 'herdr-resume.exe'))) {
     Write-Host "FATAL: $Dir 에 herdr-resume.exe 가 없습니다. herdr-resume.cs 를 먼저 컴파일하십시오"; exit 99
 }
 $id = [guid]::NewGuid().ToString('N').Substring(0, 6)
+$since = Get-Date
 # A core an earlier run left must never be the one this run talks to.
 if (-not $Session) { $Session = "hrt-$id" }
 $D = Join-Path $Root "hrt-$id"
@@ -338,6 +339,8 @@ function Lose([switch]$Tree, [int]$Down = 0) {
     if (-not (WaitFor 20 { StartCore })) { Fatal "코어를 다시 띄우지 못했습니다: $script:startOut" }
 }
 # A process's current folder, read from its PEB (64-bit layout), or $null when it cannot be read: another user's, or ended.
+# RunProcs keeps who calls it narrow: opening every process for reading reaches lsass.exe, which security software treats
+# as credential theft.
 Add-Type -TypeDefinition @'
 using System;
 using System.Runtime.InteropServices;
@@ -350,7 +353,7 @@ namespace Hrt {
         [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr h);
         static byte[] Read(IntPtr h, long at, int n) { var b = new byte[n]; IntPtr r; return ReadProcessMemory(h, (IntPtr)at, b, (IntPtr)n, out r) ? b : null; }
         public static string Of(int pid) {
-            IntPtr h = OpenProcess(0x0410, false, pid);  // PROCESS_QUERY_INFORMATION | PROCESS_VM_READ
+            IntPtr h = OpenProcess(0x1010, false, pid);  // PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_VM_READ
             if (h == IntPtr.Zero) return null;
             try {
                 var pbi = new byte[48]; int ret;
@@ -367,15 +370,21 @@ namespace Hrt {
 }
 '@
 # Everything a run left: the core in HC_SESSION with its holders and all under them, every process whose command line
-# holds $Prefix (the stub agents and herdr-resume.exe run from the test folder), and every process whose current folder is
-# under $Prefix. A process a shell starts while the cleanup ends it (the profile's cmd /c exit 0, an hc call from a prompt)
-# can miss taskkill /T, and with its console gone it never ends, holding its folder under w\. As pid -> start time.
-function RunProcs([string]$Prefix) {
+# holds $Prefix (the stub agents and herdr-resume.exe run from the test folder), and, given $Since, every process started
+# since then whose parent is gone and whose current folder is under $Prefix. A process a shell starts while the cleanup
+# ends it (the profile's cmd /c exit 0, an hc call from a prompt) can miss taskkill /T, and with its console gone it never
+# ends, holding its folder under w\. Each process read that way goes into $script:cwdRead. As pid -> start time.
+$script:cwdRead = @{}
+function RunProcs([string]$Prefix, $Since) {
     $t = TreeProcs
-    foreach ($p in Get-CimInstance Win32_Process -Property ProcessId, CommandLine, CreationDate) {
-        if ("$($p.CommandLine)".Contains($Prefix) -or "$([Hrt.Cwd]::Of([int]$p.ProcessId))".StartsWith($Prefix, [StringComparison]::OrdinalIgnoreCase)) {
-            $t[[int]$p.ProcessId] = $p.CreationDate
-        }
+    $all = @(Get-CimInstance Win32_Process -Property ProcessId, ParentProcessId, CommandLine, CreationDate)
+    $born = @{}; foreach ($p in $all) { $born[[int]$p.ProcessId] = $p.CreationDate }
+    foreach ($p in $all) {
+        if ("$($p.CommandLine)".Contains($Prefix)) { $t[[int]$p.ProcessId] = $p.CreationDate; continue }
+        $parent = [int]$p.ParentProcessId
+        if (-not $Since -or $p.CreationDate -lt $Since -or ($born.ContainsKey($parent) -and $born[$parent] -le $p.CreationDate)) { continue }
+        $script:cwdRead[[int]$p.ProcessId] = $p.CreationDate
+        if ("$([Hrt.Cwd]::Of([int]$p.ProcessId))".StartsWith($Prefix, [StringComparison]::OrdinalIgnoreCase)) { $t[[int]$p.ProcessId] = $p.CreationDate }
     }
     $t
 }
@@ -391,10 +400,10 @@ function LeftNote($left) {
 # every kept terminal back as after a reboot, each shell holding its folder under w\. So every round ends all it finds,
 # until two rounds a second apart find nothing. $Wake runs once, after the first round. Returns how many processes it
 # ended, what still runs, what $Wake returned, and whether the core it woke still runs.
-function EndRun([string]$Prefix, [scriptblock]$Wake) {
+function EndRun([string]$Prefix, [scriptblock]$Wake, $Since) {
     $quiet = 0; $ended = @{}; $woke = $null; $woken = @{}; $deadline = (Get-Date).AddSeconds(60)
     while ($quiet -lt 2 -and (Get-Date) -lt $deadline) {
-        $procs = RunProcs $Prefix
+        $procs = RunProcs $Prefix $Since
         if ($procs.Count) {
             $quiet = 0
             foreach ($p in $procs.Keys) { $ended[$p] = 1; taskkill /F /T /PID $p 2>&1 | Out-Null }
@@ -408,14 +417,14 @@ function EndRun([string]$Prefix, [scriptblock]$Wake) {
         }
         Start-Sleep -Seconds 1
     }
-    [pscustomobject]@{ Ended = $ended.Count; Left = @((RunProcs $Prefix).Keys); Woke = $woke; WokeSeen = $woken.Count; WokeLeft = @(StillAlive $woken).Count }
+    [pscustomobject]@{ Ended = $ended.Count; Left = @((RunProcs $Prefix $Since).Keys); Woke = $woke; WokeSeen = $woken.Count; WokeLeft = @(StillAlive $woken).Count }
 }
 function Cleanup {
     if ($Keep) { Write-Host "남겨 둠: $D (HC_SESSION=$Session)"; return }
     $state = Join-Path $env:LOCALAPPDATA "herdr-core\$Session"
     # At the end of a full run, a plain hc command wakes the core the first round ended, as such a hook does.
     $wake = if ($script:wake) { { T ls --json *> $null; $LASTEXITCODE } }
-    $r = EndRun $D $wake
+    $r = EndRun $D $wake $since
     if ($script:wake) {
         $fate = if (-not $r.WokeSeen) { '못 봄' } elseif ($r.WokeLeft) { '남음' } else { '끝남' }
         Check 'e1 정리 중 다시 뜬 코어까지 끝내 아무것도 남기지 않습니다' '0::끝남' "$($r.Woke):$(LeftNote $r.Left):$fate"
@@ -424,6 +433,9 @@ function Cleanup {
     if ($script:stray) {
         Check 'e2 테스트 폴더 안을 작업 폴더로 쓰는 프로세스도 정리할 때 끝냅니다' ok (OkIf $script:stray.HasExited)
         if (-not $script:stray.HasExited) { $script:stray.Kill($true) }
+        Check '  e3 그때 테스트 전부터 있던 프로세스는 열어 읽지 않습니다' 0 @($script:cwdRead.Values | Where-Object { $_ -lt $since }).Count
+        Check '  e4 부모가 살아 있는 프로세스도 열어 읽지 않습니다' ok (OkIf (-not $script:cwdRead.ContainsKey($script:bystander.Id)))
+        $script:bystander.Kill($true)
     }
     foreach ($dir in $D, $state) {
         Remove-Item -Recurse -Force $dir -ErrorAction SilentlyContinue
@@ -900,10 +912,18 @@ try {
     $null = WaitFor 20 { (Count 'running Y-I ') -ge 3 }
     Keys ai ctrl+c
     Check '  s10 다시 연 agy 를 사람이 끝내면 몇 초 뒤에 지웁니다' ok (OkIf (WaitFor 30 { LabelIs ai session '' }))
-    # For e2: outside the core's tree and with no test path in its command line, it is known to the run only by its folder.
-    $psi = [Diagnostics.ProcessStartInfo]::new('cmd.exe', '/c ping -n 300 127.0.0.1 >nul')
+    # For e2: outside the core's tree, with no test path in its command line and its parent gone, it is known to the run
+    # only by its folder. start /b leaves it running once the cmd that started it has ended.
+    $psi = [Diagnostics.ProcessStartInfo]::new('cmd.exe', '/c start "" /b cmd.exe /c ping -n 300 127.0.0.1')
     $psi.WorkingDirectory = Join-Path $D 'w\a'; $psi.UseShellExecute = $false; $psi.CreateNoWindow = $true
-    $script:stray = [Diagnostics.Process]::Start($psi)
+    $starter = [Diagnostics.Process]::Start($psi); $starter.WaitForExit()
+    $strayId = @(Get-CimInstance Win32_Process -Filter "ParentProcessId=$($starter.Id) AND Name='cmd.exe'" | ForEach-Object ProcessId)
+    if ($strayId.Count -ne 1) { Fatal "e2 의 프로세스를 띄우지 못했습니다: $($strayId.Count)개" }
+    $script:stray = Get-Process -Id $strayId[0]
+    # For e4: started during the run, outside it, with its parent (this script) alive.
+    $psi = [Diagnostics.ProcessStartInfo]::new('cmd.exe', '/c ping -n 300 127.0.0.1')
+    $psi.WorkingDirectory = $Root; $psi.UseShellExecute = $false; $psi.CreateNoWindow = $true
+    $script:bystander = [Diagnostics.Process]::Start($psi)
     $script:wake = $true
 } finally {
     Cleanup

@@ -412,8 +412,12 @@ again. It covers the scenarios listed by label in its code:
   the first, with every terminal that core brought back, and leaves nothing
   (e1), and a process whose current directory is in the test folder, as a
   shell's child is left when it misses `taskkill /T` and then never ends
-  without its console (e2). At start the suite ends what earlier copies
-  left under the old fixed core name `hrt-test`.
+  without its console (e2). To find it, it reads the current directory only
+  of processes started during the run whose parent is gone: never one from
+  before the run (e3), such as `lsass.exe`, whose opening security software
+  takes for credential theft, nor one whose parent still runs (e4). At start
+  the suite ends what earlier copies left under the old fixed core name
+  `hrt-test`.
 
 The macOS suite was checked against itself: each decision in `start`, `prompt` and
 `mark` was removed in turn, and the scenario covering it failed. The same was
