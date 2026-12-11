@@ -485,7 +485,9 @@ check "  k3 이미 기록된 터미널은 그대로 둡니다" S-A "$(label a se
 shell kb
 send kb "STUB_SID=Y-B STUB_NOCALL=1 agy"; wait_for 15 in_log "running Y-B "
 wait_for 15 fg_is kb "$(stub_pid Y-B)"
-check "kb1 채워 넣기는 돌고 있는 agy 가 다음 메시지에 기록된다고 알립니다" 나옴 "$(has "$(TP backfill 2>&1)" "$(addr kb): agy 는 다음 메시지를 보낼 때 기록됩니다")"
+out=$(TP backfill 2>&1)
+check "kb1 채워 넣기는 돌고 있는 agy 가 다음 메시지에 기록된다고 알립니다" 나옴 "$(has "$out" "$(addr kb): agy 는 다음 메시지를 보낼 때 기록됩니다")"
+check "  kb2 agy 가 없는 터미널에는 그 말을 하지 않습니다" 1 "$(grep -c "agy 는 다음 메시지" <<< "$out")"
 
 # A record no top program of this terminal made, as when the top shell's own start
 # failed: a nested shell leaves it alone, since only the top shell reopens.
@@ -582,7 +584,7 @@ wait_for 15 in_log "running Y-P "; kill -TERM "$(stub_pid Y-P)"
 rc=0; out=$(env -u HC_SCOPE HC_TERMINAL_ID="$A" HC_SESSION=hrt XDG_STATE_HOME="$D/state" XDG_RUNTIME_DIR="$D/run" \
     HOME="$H" HC_TERMINAL_SOCKET="$SOCK" /bin/bash "$AGYHOOK" <<< '{"rootConversationId":"Y-V","cwd":"/"}' 2>&1) || rc=$?
 check "av1 훅을 띄운 프로세스가 agy 가 아니면 비0 으로 끝납니다" 비0 "$( (( rc != 0 )) && echo 비0 || echo 0)"
-check "  av2 무엇이 띄웠는지 말합니다" 나옴 "$(has "$out" "agy 가 아닙니다")"
+check "  av2 무엇이 띄웠는지 말합니다" "나옴:나옴" "$(has "$out" "agy 가 아닙니다: "):$(has "$out" "bash")"
 check "  av3 기록을 건드리지 않습니다" S-A "$(label a session)"
 
 shell ah; AH=$(addr ah)
@@ -624,7 +626,8 @@ send aj "STUB_SID=Y-J agy"; wait_for 15 label_is aj session Y-J
 n=$(prompts "$AJ"); T keys aj ctrl+c > /dev/null; wait_for 15 more_prompts "$AJ" "$n"
 send aj "STUB_SID=Y-J2 agy"; wait_for 15 label_is aj session Y-J2; sleep 6
 check "aj1 지우기 전에 agy 를 다시 띄우면 새 기록은 남습니다" Y-J2 "$(label aj session)"
-T keys aj ctrl+c > /dev/null; wait_for 15 label_is aj session ''
+T keys aj ctrl+c > /dev/null
+check "  aj2 그 agy 가 다시 0 으로 끝나면 몇 초 뒤에 지웁니다" ok "$(wait_for 15 label_is aj session '' && echo ok)"
 
 shell ax; AX=$(addr ax)
 send ax "export HERDR_RESUME_LATER_S=3"

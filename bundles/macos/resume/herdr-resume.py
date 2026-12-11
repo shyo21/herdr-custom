@@ -246,7 +246,7 @@ def mark_agy(pid):
     out = subprocess.run(["ps", "-o", "comm=", "-p", str(pid)], capture_output=True, text=True).stdout.strip()
     # agy runs its hooks as its own children, which herdr-resume-agy.sh counts on to pass $PPID.
     if Path(out).name != "agy":
-        raise Fail(f"이 훅을 띄운 프로세스 {pid} 가 agy 가 아닙니다: {out or '없음'}")
+        raise Fail(f"이 훅을 띄운 프로세스 {pid} 가 agy 가 아닙니다: {out!r}")
     if not leads_foreground(pid):
         return  # an `agy -p` another program runs in this terminal
     # A sub-agent's calls carry its own conversationId; the root is the conversation to reopen.
@@ -428,14 +428,15 @@ def backfill():
             continue
         fg = info.get("foreground") or {}
         pid = fg.get("pid")
+        name = Path(str((fg.get("argv") or [""])[0])).name
         path = sessions / f"{pid}.json"
         if isinstance(pid, int) and path.exists():
             s = json.loads(path.read_text())
             record(t, "claude", s["sessionId"], s["cwd"], pid, info["pid"])
             print(f"{t}: claude {s['sessionId']} 를 기록했습니다")
-        elif Path(str((fg.get("argv") or [""])[0])).name.startswith("opencode"):
+        elif name.startswith("opencode"):
             print(f"{t}: opencode 는 채우지 못했습니다. 그 TUI 를 다시 열면 기록됩니다")
-        elif Path(str((fg.get("argv") or [""])[0])).name == "agy":
+        elif name == "agy":
             print(f"{t}: agy 는 다음 메시지를 보낼 때 기록됩니다")
 
 
