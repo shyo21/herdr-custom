@@ -65,8 +65,10 @@ Tell them, then follow the "Updating an earlier install" section of
   folder: a shell can start one (the profile's `cmd /c exit 0`, an `hc`
   call) just as cleanup ends it, and in 4 of 64 runs such a process escaped
   `taskkill /T`, never ended without its console, and kept the folder
-  (check e2 leaves such a process on purpose). At start the test ends a
-  core earlier copies left
+  (check e2 leaves such a process on purpose). To find one it reads the
+  current directory only of processes started during the run whose parent
+  is gone, so it never opens a process such as `lsass.exe` (checks e3, e4).
+  At start the test ends a core earlier copies left
   under `hrt-test` and removes their `hrt-hrt-test-*` folders, and says so.
   Replace the installed `herdr-resume.test.ps1`.
 - **The auto-resume test no longer fails now and then on a Ctrl+C.** Checks
