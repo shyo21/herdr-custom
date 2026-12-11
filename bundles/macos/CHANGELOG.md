@@ -8,6 +8,28 @@ Tell them, then follow the "Updating an earlier install" section of
 
 ## 2026-12-11
 
+- **Auto-resume for agy, Antigravity CLI (new).** An agy conversation
+  running in a Herdr terminal now reopens after a reboot with
+  `agy -r <conversation ID>` in its folder, idle, like Claude Code and
+  opencode. When `agy` is on PATH the installer adds
+  `~/.claude/herdr-resume/herdr-resume-agy.sh` and the named hook set
+  `herdr-resume` in `~/.gemini/config/hooks.json`: agy runs it before every
+  model call, and it records the conversation only when it changed. agy
+  reads that file again on each call, so one already running is covered from
+  its next message. agy exits with 0 whether the person quits it or a
+  shutdown ends it, so a record is cleared 10 s after its 0 rather than at
+  the prompt; a reboot within those 10 s reopens it (`resume/DESIGN.md`,
+  "agy"). Codex is not reopened: its shared app-server runs hooks with
+  another terminal's environment. Tell the person which agents reopen now.
+- **The herdr skill where Codex and agy read skills (changed).** The
+  installer puts the herdr skill in `~/.agents/skills/herdr/` too, a real
+  copy of the one in `<Claude config>/skills/`. A skill folder that is a link
+  stops for `--yes skill-link` and becomes a folder of its own; the herdr
+  TUI's skill, now looked for in both places, stops for `--yes tui-skill` as
+  before. The skill now tells an agent how to find its own terminal when its
+  harness runs commands elsewhere (opencode's server, Codex's shared
+  app-server), has Codex under that shared app-server start no child and send
+  no message, and says how Codex's sandbox blocks `hc` and `herdr-app`.
 - **An update skill, `herdr-custom-update` (new).** Asked to update
   herdr-custom, an agent runs this skill: `fetch.py` reads the install
   record, asks GitHub for the latest release, downloads this OS's zip into a

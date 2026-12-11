@@ -91,6 +91,7 @@ BUNDLES = {
         "bundles/macos",
         "install.sh",
         "resume/herdr-resume.test.sh",
+        "resume/herdr-resume-agy.sh",
         "sidebar/herdr-group.py",
         "sidebar/herdr-group.test.py",
         "skill/herdr-custom-update/fetch.test.py",

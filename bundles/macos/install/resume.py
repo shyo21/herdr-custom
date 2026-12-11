@@ -1,6 +1,7 @@
 """Auto-resume: the script, the shell side for the person's shell, the Claude Code hook, the
-opencode plugin, the test suite on the installed copies, and the backfill."""
+opencode plugin, the agy hook, the test suite on the installed copies, and the backfill."""
 import re
+import shlex
 import shutil
 from pathlib import Path
 
@@ -48,6 +49,7 @@ def resume(ctx):
         source_lines(ctx, kind, sh)
     hook(ctx)
     opencode(ctx)
+    agy(ctx)
     if not ctx.port:
         suite(ctx, kind, script, sh)
     r = ctx.run("python3", str(script), "backfill", env={**ctx.env, "CLAUDE_PLUGIN_DATA": str(RESUME / "data")})
@@ -115,6 +117,27 @@ def opencode(ctx):
     plugins.append("./herdr-resume")
     write_json(ctx, cli, data)
     ctx.changed(f"added ./herdr-resume to plugins in {cli}")
+
+
+def agy(ctx):
+    """agy's PreInvocation hook. agy reads ~/.gemini/config/hooks.json again before each model call, so
+    an agy already running is recorded from its next message."""
+    if not shutil.which("agy", path=ctx.env["PATH"]):
+        ctx.ok("agy is not installed; its hook is skipped")
+        return
+    script = RESUME / "herdr-resume-agy.sh"
+    place(ctx, ctx.bundle / "resume" / "herdr-resume-agy.sh", script, "resume/herdr-resume-agy.sh", "agy-hook")
+    path = HOME / ".gemini" / "config" / "hooks.json"
+    data = read_json(path) if path.exists() else {}
+    # agy splits the command as a shell does. The script must be agy's own child: herdr-resume.py
+    # takes the hook's parent for agy.
+    want = {"PreInvocation": [{"type": "command", "command": f"/bin/bash {shlex.quote(str(script))}", "timeout": 10}]}
+    if data.get("herdr-resume") == want:
+        ctx.ok(f"{path} has the agy hook")
+        return
+    data["herdr-resume"] = want
+    write_json(ctx, path, data)
+    ctx.changed(f"set the agy hook herdr-resume in {path}")
 
 
 def suite(ctx, kind, script, sh):

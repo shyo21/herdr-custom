@@ -1,8 +1,9 @@
 # Auto-resume after a reboot: design
 
 When a reboot or logout takes the Herdr terminals away and the person opens
-the app again, the Claude Code (and opencode) conversations that were running
-in their terminals reopen by themselves. The files in this folder are the
+the app again, the Claude Code, opencode and agy (Antigravity CLI)
+conversations that were running in their terminals reopen by themselves.
+Codex is not covered: see "Codex" below. The files in this folder are the
 macOS build, with a shell side for zsh, bash and fish, already pointed at one
 install folder, `~/.claude/herdr-resume/`; its test suite passes in this
 layout on zsh, bash 3.2, bash 5 and fish 4. `install.sh` installs it.
@@ -44,6 +45,8 @@ Measured on macOS against an isolated core.
 | The same conversation is recorded in two terminals | Opened only in the terminal that recorded it last; the other prints one line saying where it opened. When a conversation is recorded, an ended agent's record of it in another terminal is cleared |
 | Reopening fails | The error stays on screen, the shell remains, and the record is cleared so it is not retried |
 | The app was quit and reopened with nothing lost | Nothing to do; the terminals kept running |
+| agy was running | Reopened with `agy -r <conversation ID>`. agy exits with 0 also when a signal ends it, so its 0 clears the record only 10 s later ("agy") |
+| Codex was running | Not reopened |
 
 Also decided:
 
@@ -160,6 +163,51 @@ quits them (`/exit`, Ctrl+C, Ctrl+D; idle or while a tool runs) and with
   one terminal could reopen in another after a reboot. Records from an
   earlier boot are left to `start`.
 
+### agy
+
+agy (1.5.28) runs the PreInvocation hooks of `~/.gemini/config/hooks.json`
+before every model call, as its own children, and reads that file again each
+time, so an agy already running is covered from its next message. It has a
+SessionStart hook too, but that one does not run when `agy -r` or `/resume`
+opens another conversation, and a UserPromptSubmit entry there is not run at
+all. Hook input carries `conversationId` and `rootConversationId` (a
+sub-agent's calls have their own `conversationId`) and `cwd`.
+
+- **The hook, `herdr-resume-agy.sh`.** It runs before every model call, so
+  it reads its input with bash builtins only and compares
+  `<its parent pid> <rootConversationId>` with `<marker>.agy`, which `mark
+  agy` writes. When they match it exits, about 4 ms and 3 ms of CPU on an M5
+  Pro; otherwise it starts `herdr-resume.py mark agy <its parent pid>` with
+  the input.
+- **`mark agy`.** The hook's parent must be named `agy` (`ps -o comm=`),
+  else it fails: agy started running its hooks some other way. It records
+  only an agy that leads the terminal's foreground group, as for Claude, and
+  records `rootConversationId`.
+- **Exit codes.** agy exits with 0 when the person quits it (`/exit`,
+  Ctrl+C, Ctrl+D) and also on SIGTERM, SIGHUP and SIGINT; SIGKILL gives 137.
+  A shutdown and a quit look the same at the prompt. So on code 0 the prompt
+  does not clear an agy record: it starts `herdr-resume.py later <terminal>
+  <at>` in its own session and leaves. That job sleeps 10 s
+  (`HERDR_RESUME_LATER_S`, which the suite shortens), then clears the record
+  if it is still the one it was started for. A shutdown ends the job with
+  everything else, so the record stays and the conversation reopens. The job
+  first connects to the core's socket (`HC_TERMINAL_SOCKET`) itself and
+  leaves when nothing answers: any `hc` command starts a stopped core, which
+  brings its kept terminals back and reopens them. `<marker>.ending` holds
+  the record a job was started for, so the prompts drawn meanwhile start no
+  second one. What the job fails on goes to
+  `~/.claude/herdr-resume/data/herdr-resume.log`.
+- **Failures.** agy shows nothing on screen when a hook fails; it writes the
+  hook's stderr to its own log, `~/.gemini/antigravity-cli/log/cli-*.log`.
+
+### Codex
+
+Codex (0.175) runs its hooks and the commands it starts in a shared
+app-server by default, which keeps the environment of the terminal that
+started it first, so a hook cannot tell which terminal its conversation is
+in (openai/codex#48500). Only Codex started with `--no-daemon` runs them in
+its own terminal. Codex is left out until Codex passes that terminal on.
+
 ### Once at install: backfill
 
 `herdr-resume.py backfill` records sessions that were already running before
@@ -178,6 +226,7 @@ the feature was installed.
 | `herdr-resume.fish` | `~/.config/fish/herdr-resume.fish`, sourced at the end of `config.fish` | for a fish login shell |
 | SessionStart hook | `hooks.SessionStart` in `~/.claude/settings.json` | command: `CLAUDE_PLUGIN_DATA="$HOME/.claude/herdr-resume/data" python3 "$HOME/.claude/herdr-resume/herdr-resume.py" mark claude`, timeout 10 |
 | `opencode/herdr-resume/tui.js` | `~/.config/opencode/herdr-resume/tui.js`, and `"./herdr-resume"` in `plugins` of `~/.config/opencode/cli.json` | only for opencode 2.x |
+| `herdr-resume-agy.sh` | `~/.claude/herdr-resume/herdr-resume-agy.sh`, and the named set `herdr-resume` in `~/.gemini/config/hooks.json`: `{"PreInvocation": [{"type": "command", "command": "/bin/bash <that file>", "timeout": 10}]}` | only when `agy` is on PATH |
 
 `CLAUDE_PLUGIN_DATA` is the variable a Claude Code plugin hook receives; the
 script was written as a plugin hook, so a plain `settings.json` hook passes it
@@ -325,6 +374,18 @@ shell's; the agent stubs are zsh scripts, which macOS ships. The scenarios:
   cleared record is not retried.
 - A second loss reopens the running session again.
 - A backfilled session reopens too.
+- agy: the hook does nothing and starts no python outside Herdr; it records
+  the root conversation of the foreground agy, not one in the background,
+  and fails when its parent is not agy or the input has no root. A second
+  model call of the same conversation rewrites nothing; a switch is recorded
+  at the next one. A 0 exit leaves the record at the prompt and clears it a
+  few seconds later with one job, however many prompts are drawn; a non-zero
+  exit keeps it; a command clears it at once. The job leaves the record when
+  the core's socket is missing or not listening, when the tab is gone, and
+  when agy recorded again meanwhile, and starts no core. After a loss a
+  running agy reopens with `agy -r` and records its own pid; one reopened
+  and ended with 0 before its first model call reopens again when the loss
+  comes before the job.
 - Cleanup also ends a core that an `hc` call started again after it ended
   the first, with every terminal that core brought back, and leaves nothing.
 
@@ -348,10 +409,14 @@ confirmed with real Claude Code sessions, and finally with one real reboot.
   shutdown clears every record again.
 - In a command line that runs something after the agent (`claude; echo done`),
   the prompt sees the last command's code. Rare, and accepted.
+- agy: a person's quit followed by a reboot within 10 s reopens the
+  conversation, and a shutdown that takes more than 10 s after agy has ended
+  (an app holding it up) lets the job clear the record first.
 
 ## Adding another agent
 
 Two things are needed: a way for that agent to leave its session ID and
 folder in the same labels when a session starts (its hooks or plugins), and
 its resume command in the script's `COMMANDS` table. opencode is added this way
-through its TUI plugin (`opencode --session <ID>`).
+through its TUI plugin (`opencode --session <ID>`), and agy through its
+PreInvocation hook (`agy -r <ID>`).
