@@ -187,9 +187,11 @@ sub-agent's calls have their own `conversationId`) and `cwd`.
   Ctrl+C, Ctrl+D) and also on SIGTERM, SIGHUP and SIGINT; SIGKILL gives 137.
   A shutdown and a quit look the same at the prompt. So on code 0 the prompt
   does not clear an agy record: it starts `herdr-resume.py later <terminal>
-  <at>` in its own session and leaves. That job sleeps 10 s
+  <at> <shell>` in its own session and leaves. That job sleeps 10 s
   (`HERDR_RESUME_LATER_S`, which the suite shortens), then clears the record
-  if it is still the one it was started for. A shutdown ends the job with
+  if it still has that `resume.at` and `resume.shell`: a core that crashed
+  and came straight back has reopened the conversation under a new
+  `resume.shell`, and the job leaves that alone. A shutdown ends the job with
   everything else, so the record stays and the conversation reopens. The job
   first connects to the core's socket (`HC_TERMINAL_SOCKET`) itself and
   leaves when nothing answers: any `hc` command starts a stopped core, which
@@ -384,8 +386,9 @@ shell's; the agent stubs are zsh scripts, which macOS ships. The scenarios:
   the core's socket is missing or not listening, when the tab is gone, and
   when agy recorded again meanwhile, and starts no core. After a loss a
   running agy reopens with `agy -r` and records its own pid; one reopened
-  and ended with 0 before its first model call reopens again when the loss
-  comes before the job.
+  and ended with 0 before its first model call reopens again when a core
+  crash comes before the job, which then leaves the record the reopen took
+  over.
 - Cleanup also ends a core that an `hc` call started again after it ended
   the first, with every terminal that core brought back, and leaves nothing.
 

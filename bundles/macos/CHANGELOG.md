@@ -30,6 +30,11 @@ Tell them, then follow the "Updating an earlier install" section of
   harness runs commands elsewhere (opencode's server, Codex's shared
   app-server), has Codex under that shared app-server start no child and send
   no message, and says how Codex's sandbox blocks `hc` and `herdr-app`.
+- **A conversation open in two terminals reopens after a reboot (fixed).**
+  When two terminals held the same conversation and both started at once
+  after a reboot, one could clear its record just as the other was choosing
+  where to reopen it, and the conversation then reopened in neither. The
+  terminal choosing now passes over a record cleared meanwhile.
 - **An update skill, `herdr-custom-update` (new).** Asked to update
   herdr-custom, an agent runs this skill: `fetch.py` reads the install
   record, asks GitHub for the latest release, downloads this OS's zip into a
