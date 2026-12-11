@@ -129,8 +129,9 @@ __L "inner-done $LASTEXITCODE"
 
 # Stub agy: a compiled agy.exe, since herdr-resume.exe looks for a parent named agy.exe. Before each "model call" it runs the
 # PreInvocation hook as agy does, through cmd.exe /c, with the hook JSON on stdin. Keys: Ctrl+C or Ctrl+D exit 0, n calls the model
-# for the conversation in agy-next, x exits 3 (a crash). Reopened (-r) with a file agy-idle-<id>, it makes no call; STUB_ONESHOT
-# makes one call and exits 0, like an agy -p another agent runs. agy-raw replaces the hook JSON.
+# for the conversation in agy-next, i runs the stub as an agy -p (one call) for the conversation in agy-inner, x exits 3 (a crash).
+# Reopened (-r) with a file agy-idle-<id>, it makes no call; STUB_ONESHOT makes one call and exits 0, like an agy -p another agent
+# runs. agy-raw replaces the hook JSON.
 $agySrc = Join-Path $D 'stubs\agy.cs'
 @'
 using System;
@@ -173,6 +174,14 @@ static class AgyStub
         L("called " + sid + " " + Process.GetCurrentProcess().Id);
     }
 
+    static void Inner(string sid)
+    {
+        var psi = new ProcessStartInfo(Process.GetCurrentProcess().MainModule.FileName) { UseShellExecute = false };
+        psi.EnvironmentVariables["STUB_SID"] = sid;
+        psi.EnvironmentVariables["STUB_ONESHOT"] = "1";
+        using (Process p = Process.Start(psi)) p.WaitForExit();
+    }
+
     static int Main(string[] a)
     {
         string sid = Environment.GetEnvironmentVariable("STUB_SID");
@@ -190,6 +199,7 @@ static class AgyStub
             ConsoleKeyInfo k = Console.ReadKey(true);
             if ((k.Modifiers & ConsoleModifiers.Control) != 0 && (k.Key == ConsoleKey.C || k.Key == ConsoleKey.D)) return 0;
             if (k.KeyChar == 'n') Call(File.ReadAllText(Path.Combine(Dir, "agy-next")).Trim());
+            if (k.KeyChar == 'i') Inner(File.ReadAllText(Path.Combine(Dir, "agy-inner")).Trim());
             if (k.KeyChar == 'x') return 3;
         }
     }
@@ -433,6 +443,7 @@ try {
     $null = WaitFor 20 { LabelIs b session S-B }
     Keys b ctrl+c
     Check 'b1 사람이 끝내면(코드 0) 프롬프트에서 기록이 지워집니다' ok (OkIf (WaitFor 20 { LabelIs b session '' }))
+    Check '  b2 agy 가 아니면 지우기를 늦추지 않습니다' 0 (DataCount 'agy exited 0: clear later')
 
     Shell c @('--parent', 'a')
     Claude c S-C
@@ -609,6 +620,9 @@ try {
 
     $res = TP '' '{"rootConversationId":"x","cwd":"C:\\"}' @('mark', 'agy')
     Check 'h2 Herdr 밖에서는 agy 훅도 아무것도 하지 않고 0 으로 끝납니다' '0:' "$($res.Code):$($res.Out)"
+    $env:HC_TERMINAL_ID = $A
+    try { $o = '{"rootConversationId":"x","cwd":"C:\\"}' | & $MARK mark agy 2>&1; $c = $LASTEXITCODE } finally { Remove-Item Env:HC_TERMINAL_ID }
+    Check '  h3 코어 소켓을 모르는 터미널에서도 그렇습니다' '0:' "$($c):$((@($o | ForEach-Object { "$_" }) -join ' ').Trim())"
 
     Shell ag
     Agy ag Y-G
@@ -627,6 +641,10 @@ try {
     Check 'ag8 훅 입력에 뿌리 대화 ID 가 없으면 실패하고 기록은 그대로 둡니다' 'ok:Y-G2' "$(OkIf (WaitFor 20 { InLog 'mark-failed Y-R' })):$(Label ag session)"
     Check '  ag9 무엇이 없는지 로그에 남깁니다' ok (OkIf ((DataCount 'rootConversationId') -ge 1))
     Remove-Item -LiteralPath (Join-Path $D 'agy-raw')
+    [IO.File]::WriteAllText((Join-Path $D 'agy-inner'), 'Y-Q')
+    Keys ag i
+    $null = WaitFor 20 { InLog 'called Y-Q ' }
+    Check 'aq1 agy 가 띄운 agy -p 는 기록하지 않습니다' Y-G2 (Label ag session)
 
     $res = TP $A '{"rootConversationId":"Y-V","cwd":"C:\\"}' @('mark', 'agy')
     Check 'av1 훅 위에 agy 가 없으면 0 이 아닌 코드로 끝납니다' 비0 $(if ($res.Code -ne 0) { '비0' } else { '0' })
@@ -649,6 +667,8 @@ try {
     Keys ah enter; Start-Sleep -Seconds 1
     Check '  ah2 프롬프트가 다시 떠도 지우는 작업은 하나만 띄웁니다' 1 ((DataCount 'agy exited 0: clear later') - $n)
     Check '  ah3 몇 초 뒤에 지웁니다' ok (OkIf (WaitFor 20 { LabelIs ah session '' }))
+    $AH = Addr ah; $null = WaitFor 10 { (DataCount "/$AH clear: agy exited 0") -ge 1 }
+    Check '  ah4 그때 agy 기록 파일과 대기 파일도 함께 지웁니다' '없음:없음' "$(Exists "$(FlagOf $AH).agy"):$(Exists "$(FlagOf $AH).ending")"
 
     Shell ac
     Send ac "`$env:HERDR_RESUME_LATER_S='60'"
@@ -678,13 +698,23 @@ try {
     Keys aj ctrl+c
     Check '  aj2 앞 기록의 대기 파일이 남아 있어도 몇 초 뒤에 지웁니다' ok (OkIf (WaitFor 20 { LabelIs aj session '' }))
 
-    Shell ax
+    Shell ax; $AX = Addr ax
     Send ax "`$env:HERDR_RESUME_LATER_S='3'"
     Agy ax Y-X; $null = WaitFor 20 { LabelIs ax session Y-X }
     $n = DataCount 'agy exited 0: clear later'
     Keys ax ctrl+c; $null = WaitFor 20 { (DataCount 'agy exited 0: clear later') -gt $n }
     T kill ax | Out-Null; $null = WaitFor 10 { T rm ax *> $null; $LASTEXITCODE -eq 0 }; Start-Sleep -Seconds 4
     Check 'ax1 지우기 전에 탭을 닫아도 지우는 작업이 오류를 남기지 않습니다' 0 (DataCount 'error: later')
+
+    Shell az1; Shell az2
+    Agy az1 Y-Z; $null = WaitFor 20 { LabelIs az1 session Y-Z }; $null = WaitFor 20 { InLog 'running Y-Z ' }
+    $k = DataCount 'keep: agent ended with 3'
+    Keys az1 x; $null = WaitFor 20 { (DataCount 'keep: agent ended with 3') -gt $k }
+    Agy az2 Y-Z; $null = WaitFor 20 { LabelIs az2 session Y-Z }
+    Check 'az1 같은 agy 대화를 다른 터미널이 기록하면 agy 가 끝난 앞 기록은 지워집니다' ok (OkIf (WaitFor 10 { LabelIs az1 session '' }))
+    # ax's tab closed before its delayed clear, which left its files; the next agy record removes them.
+    Check '  az2 agy 를 기록할 때 닫은 탭의 기록 파일도 지웁니다' '없음:없음' "$(Exists (FlagOf $AX)):$(Exists "$(FlagOf $AX).ending")"
+    foreach ($t in 'az1', 'az2') { T kill $t | Out-Null; $null = WaitFor 10 { T rm $t *> $null; $LASTEXITCODE -eq 0 } }
 
     # The delayed clear asks the core's pipe alone: with no such pipe the record stays. Here hc would answer, from the test core.
     $aat = Label a at; $ash = Label a shell; $err0 = DataCount 'error: later'
@@ -787,6 +817,8 @@ try {
     $n = DataCount 'agy exited 0: clear later'
     Keys ai ctrl+c; $null = WaitFor 20 { (DataCount 'agy exited 0: clear later') -gt $n }
     Check '  ai2 그 agy 가 0 으로 끝나도 기록을 바로 지우지 않습니다' Y-I (Label ai session)
+    # s9 sends a clear naming this shell once the next start has taken the record over, as one started now would.
+    $AI = Addr ai; $aish = Label ai shell
 
     # --- second loss: everything force-ended at once --------------------------------
 
@@ -805,6 +837,12 @@ try {
     Check 's7 지우는 작업이 끝나기 전에 코어를 잃으면 그 agy 를 다시 엽니다' ok (OkIf (WaitFor 60 { (Count 'agy -r Y-I | ') -eq 2 }))
     $null = WaitFor 30 { -not (LaterJobs) }
     Check '  s8 그 작업은 다시 열려고 넘겨받은 기록을 지우지 않습니다' Y-I (Label ai session)
+    $env:HERDR_RESUME_LATER_S = '0'
+    try { $res = TP $AI '' @('later', $AI, (Label ai at), $aish) } finally { Remove-Item Env:HERDR_RESUME_LATER_S }
+    Check '  s9 손실 전 셸을 가리키는 지우는 작업도 넘겨받은 기록을 지우지 않습니다' '0:Y-I' "$($res.Code):$(Label ai session)"
+    $null = WaitFor 20 { (Count 'running Y-I ') -ge 3 }
+    Keys ai ctrl+c
+    Check '  s10 다시 연 agy 를 사람이 끝내면 몇 초 뒤에 지웁니다' ok (OkIf (WaitFor 30 { LabelIs ai session '' }))
     $script:wake = $true
 } finally {
     Cleanup
