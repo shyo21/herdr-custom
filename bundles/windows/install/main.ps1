@@ -21,6 +21,7 @@ $consents = [ordered]@{
     'tui-skill'       = "remove the herdr TUI's skill and its skills-CLI lock entry"
     'skill-folder'    = 'remove files this bundle never shipped from a skill folder it installs'
     'skill'           = 'replace an edited file of a skill this bundle installs'
+    'skill-link'      = 'replace a link at a skill folder this bundle installs with a folder of its own'
     'resume-files'    = 'replace edited auto-resume files'
     'opencode-plugin' = 'replace an edited opencode plugin'
     'toast-mod'       = 'replace an edited toast-custom mod'
