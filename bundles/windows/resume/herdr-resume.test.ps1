@@ -337,12 +337,45 @@ function Lose([switch]$Tree, [int]$Down = 0) {
     if ($Down) { Start-Sleep -Seconds $Down; $script:downWoke = PipeUp }
     if (-not (WaitFor 20 { StartCore })) { Fatal "코어를 다시 띄우지 못했습니다: $script:startOut" }
 }
-# Everything a run left: the core in HC_SESSION with its holders and all under them, and every process whose command line
-# holds $Prefix (the stub agents and herdr-resume.exe run from the test folder), as pid -> start time.
+# A process's current folder, read from its PEB (64-bit layout), or $null when it cannot be read: another user's, or ended.
+Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+using System.Text;
+namespace Hrt {
+    public static class Cwd {
+        [DllImport("ntdll.dll")] static extern int NtQueryInformationProcess(IntPtr h, int c, byte[] info, int len, out int ret);
+        [DllImport("kernel32.dll")] static extern IntPtr OpenProcess(int access, bool inherit, int pid);
+        [DllImport("kernel32.dll")] static extern bool ReadProcessMemory(IntPtr h, IntPtr addr, byte[] buf, IntPtr size, out IntPtr read);
+        [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr h);
+        static byte[] Read(IntPtr h, long at, int n) { var b = new byte[n]; IntPtr r; return ReadProcessMemory(h, (IntPtr)at, b, (IntPtr)n, out r) ? b : null; }
+        public static string Of(int pid) {
+            IntPtr h = OpenProcess(0x0410, false, pid);  // PROCESS_QUERY_INFORMATION | PROCESS_VM_READ
+            if (h == IntPtr.Zero) return null;
+            try {
+                var pbi = new byte[48]; int ret;
+                if (NtQueryInformationProcess(h, 0, pbi, pbi.Length, out ret) != 0) return null;
+                byte[] pp = Read(h, BitConverter.ToInt64(pbi, 8) + 0x20, 8);  // PEB.ProcessParameters
+                if (pp == null) return null;
+                byte[] p = Read(h, BitConverter.ToInt64(pp, 0), 0x48);  // RTL_USER_PROCESS_PARAMETERS up to CurrentDirectory.DosPath
+                if (p == null) return null;
+                byte[] s = Read(h, BitConverter.ToInt64(p, 0x40), BitConverter.ToUInt16(p, 0x38));
+                return s == null ? null : Encoding.Unicode.GetString(s);
+            } finally { CloseHandle(h); }
+        }
+    }
+}
+'@
+# Everything a run left: the core in HC_SESSION with its holders and all under them, every process whose command line
+# holds $Prefix (the stub agents and herdr-resume.exe run from the test folder), and every process whose current folder is
+# under $Prefix. A process a shell starts while the cleanup ends it (the profile's cmd /c exit 0, an hc call from a prompt)
+# can miss taskkill /T, and with its console gone it never ends, holding its folder under w\. As pid -> start time.
 function RunProcs([string]$Prefix) {
     $t = TreeProcs
     foreach ($p in Get-CimInstance Win32_Process -Property ProcessId, CommandLine, CreationDate) {
-        if ("$($p.CommandLine)".Contains($Prefix)) { $t[[int]$p.ProcessId] = $p.CreationDate }
+        if ("$($p.CommandLine)".Contains($Prefix) -or "$([Hrt.Cwd]::Of([int]$p.ProcessId))".StartsWith($Prefix, [StringComparison]::OrdinalIgnoreCase)) {
+            $t[[int]$p.ProcessId] = $p.CreationDate
+        }
     }
     $t
 }
@@ -388,6 +421,10 @@ function Cleanup {
         Check 'e1 정리 중 다시 뜬 코어까지 끝내 아무것도 남기지 않습니다' '0::끝남' "$($r.Woke):$(LeftNote $r.Left):$fate"
     }
     elseif ($r.Left) { Write-Host "FAIL 테스트 프로세스가 남았습니다: $(LeftNote $r.Left)"; $script:fails++ }
+    if ($script:stray) {
+        Check 'e2 테스트 폴더 안을 작업 폴더로 쓰는 프로세스도 정리할 때 끝냅니다' ok (OkIf $script:stray.HasExited)
+        if (-not $script:stray.HasExited) { $script:stray.Kill($true) }
+    }
     foreach ($dir in $D, $state) {
         Remove-Item -Recurse -Force $dir -ErrorAction SilentlyContinue
         if (Test-Path -LiteralPath $dir) { Write-Host "FAIL 테스트 폴더를 지우지 못했습니다: $dir"; $script:fails++ }
@@ -643,6 +680,9 @@ try {
     AgyCall ag Y-R
     Check 'ag8 훅 입력에 뿌리 대화 ID 가 없으면 실패하고 기록은 그대로 둡니다' 'ok:Y-G2' "$(OkIf (WaitFor 20 { InLog 'mark-failed Y-R' })):$(Label ag session)"
     Check '  ag9 무엇이 없는지 로그에 남깁니다' ok (OkIf ((DataCount 'rootConversationId') -ge 1))
+    [IO.File]::WriteAllText((Join-Path $D 'agy-raw'), '{"conversationId":"Y-B","rootConversationId":"","cwd":"C:\\"}')
+    AgyCall ag Y-B
+    Check '  ag10 뿌리 대화 ID 가 비어 있어도 실패하고 기록은 그대로 둡니다' 'ok:Y-G2' "$(OkIf (WaitFor 20 { InLog 'mark-failed Y-B' })):$(Label ag session)"
     Remove-Item -LiteralPath (Join-Path $D 'agy-raw')
     [IO.File]::WriteAllText((Join-Path $D 'agy-inner'), 'Y-Q')
     Keys ag i
@@ -834,8 +874,8 @@ try {
     Check 's2 실패해 지운 기록은 다시 시도하지 않습니다' 1 (Count '--resume gone-E')
     Check 's3 강제로 끝나 남은 다시 연 세션도 다시 엽니다' ok (OkIf (WaitFor 20 { (Count 'claude --resume S-W') -eq 2 }))
     Check 's4 사람이 끝낸 다시 연 세션은 다시 열지 않습니다' 1 (Count 'claude --resume S-K')
-    # j8 fails one mark on purpose.
-    Check 's5 기록 중 실패(mark-failed)가 없습니다' 0 ((Count 'mark-failed') - (Count 'mark-failed S-J3') - (Count 'mark-failed Y-R'))
+    # j8, ag8 and ag10 fail a mark on purpose.
+    Check 's5 기록 중 실패(mark-failed)가 없습니다' 0 ((Count 'mark-failed') - (Count 'mark-failed S-J3') - (Count 'mark-failed Y-R') - (Count 'mark-failed Y-B'))
     Check 's6 다시 열 때 인자가 하나로 붙지 않습니다' 0 (Count 'bad-args')
     Check 's7 지우는 작업이 끝나기 전에 코어를 잃으면 그 agy 를 다시 엽니다' ok (OkIf (WaitFor 60 { (Count 'agy -r Y-I | ') -eq 2 }))
     $null = WaitFor 30 { -not (LaterJobs) }
@@ -846,6 +886,10 @@ try {
     $null = WaitFor 20 { (Count 'running Y-I ') -ge 3 }
     Keys ai ctrl+c
     Check '  s10 다시 연 agy 를 사람이 끝내면 몇 초 뒤에 지웁니다' ok (OkIf (WaitFor 30 { LabelIs ai session '' }))
+    # For e2: outside the core's tree and with no test path in its command line, it is known to the run only by its folder.
+    $psi = [Diagnostics.ProcessStartInfo]::new('cmd.exe', '/c ping -n 300 127.0.0.1 >nul')
+    $psi.WorkingDirectory = Join-Path $D 'w\a'; $psi.UseShellExecute = $false; $psi.CreateNoWindow = $true
+    $script:stray = [Diagnostics.Process]::Start($psi)
     $script:wake = $true
 } finally {
     Cleanup
