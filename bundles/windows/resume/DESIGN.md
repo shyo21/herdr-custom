@@ -347,7 +347,9 @@ again. It covers the scenarios listed by label in its code:
   terminal it filled, and leaves recorded terminals alone (k1-k3).
 - A nested shell does not reopen from a record its top shell did not make
   (p1), and running the profile again in a terminal that was not lost
-  reopens nothing (p2).
+  reopens nothing (p2). Of two lost terminals with the same conversation,
+  one whose record changed to another conversation after start listed them
+  is not chosen to open it (p3).
 - A tab closed while its agent runs keeps its marker (j1, j2) until the next
   agent is recorded in the same core, which deletes it (j3); markers of
   terminals that still exist, finished ones included, and of other cores
@@ -378,17 +380,24 @@ again. It covers the scenarios listed by label in its code:
   ones, does not retry a cleared record, records without a failure, and
   passes the reopen arguments separately (s1-s6).
 - agy (a stub `agy.exe` that runs the hook through `cmd.exe` as agy does):
-  outside Herdr the hook does nothing (h2); it records the root
+  outside Herdr, or in a terminal that does not know its core's socket, the
+  hook does nothing (h2, h3), and a Claude Code quit is never delayed (b2);
+  it records the root
   conversation, agent and `pid@start` (ag1-ag3), rewrites nothing on a
   second call of the same conversation (ag4), records a switch at the next
   call (ag5), fails with a message and keeps the record when the input has
-  no root (ag8, ag9) or no `agy.exe` sits above it (av1-av3), and does not
-  record an agy another agent ran (ap1). A 0 exit keeps the record at the
-  prompt and clears it a few seconds later with one job however many
-  prompts are drawn (ah1-ah3); a command clears it at once with its files
+  no root or an empty one (ag8-ag10) or no `agy.exe` sits above it
+  (av1-av3), and does not
+  record an agy another agent ran (ap1) or an `agy -p` an agy ran (aq1). A 0
+  exit keeps the record at the prompt and clears it a few seconds later,
+  with its files, by one job however many prompts are drawn (ah1-ah4); a
+  command clears it at once with its files
   (ac1, ac2); a non-zero exit keeps it (ae1); a record made again meanwhile
   stays, and a leftover wait file does not stop the next clear (aj1, aj2); a
-  closed tab leaves no error (ax1); the job leaves the record when the pipe
+  closed tab leaves no error (ax1); the same conversation recorded in
+  another terminal clears the earlier record whose agy ended, and that
+  record removes the files of the closed tab (az1, az2); the job leaves the
+  record when the pipe
   is missing, and fails on a socket that is not a pipe, in the log as well
   (kc1-kc3). Wrong
   arguments are refused (u4). After the first loss, kept down past ak's
@@ -396,12 +405,15 @@ again. It covers the scenarios listed by label in its code:
   (rg1, rg2), quit ones do not (rg3, rg4), and ak's record outlived its job,
   which woke no core and logged nothing (ak1-ak3). A reopened agy with no
   model call yet keeps a placeholder record and, quit with 0, keeps it at
-  the prompt (ai1, ai2); the second loss, with that job still running,
-  reopens it and the job leaves the taken-over record (s7, s8).
+  the prompt (ai1, ai2); the second loss reopens it (s7, s8), a clear
+  naming the shell from before the loss leaves the record taken over (s9),
+  and quit with 0 again it is cleared a few seconds later (s10).
 - Cleanup also ends a core that an `hc` call started again after it ended
   the first, with every terminal that core brought back, and leaves nothing
-  (e1). At start the suite ends what earlier copies left under the old fixed
-  core name `hrt-test`.
+  (e1), and a process whose current directory is in the test folder, as a
+  shell's child is left when it misses `taskkill /T` and then never ends
+  without its console (e2). At start the suite ends what earlier copies
+  left under the old fixed core name `hrt-test`.
 
 The macOS suite was checked against itself: each decision in `start`, `prompt` and
 `mark` was removed in turn, and the scenario covering it failed. The same was
@@ -413,7 +425,15 @@ scenario for `start`'s "not lost" guard was added; so did five decisions of
 `herdr-resume.cs` after `mark` moved there. The marker clean-up was checked
 the same way: removing its call, moving it ahead of the rest of the record,
 dropping each of its three guards and hiding its failure each failed a
-scenario.
+scenario. The agy change was then swept on that machine: 62 mutants of
+`herdr-resume.cs` and `herdr-resume.ps1`, each condition it added forced
+both ways and each operand dropped, run against the whole suite. Every one
+failed a scenario but two the code cannot tell from the original: dropping
+`TryGetValue` from the root check, since a missing root reads as an empty
+one, and dropping `Test-Alive` from the prompt's agy branch, since the
+profile calls the prompt only once the agent in its marker is gone. h3,
+b2, aq1, ah4, az1, az2, s9, s10, ag10 and p3 were added for mutants that
+lived in earlier sweeps.
 
 ## Known limits
 
