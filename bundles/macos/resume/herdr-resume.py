@@ -1,12 +1,17 @@
 #!/usr/bin/env python3
-"""Reopen Claude Code and opencode sessions in Herdr terminals after the terminal is lost.
+"""Reopen Claude Code, opencode and agy sessions in Herdr terminals after the terminal is lost.
 
 The record is a set of hc labels on the terminal (resume.*). A flag file per
 terminal under $CLAUDE_PLUGIN_DATA/herdr-resume/ holds the agent's pid, so the
-shell's prompt hook can skip hc while the agent is still running.
+shell's prompt hook can skip hc while the agent is still running. Beside it,
+"<flag>.agy" holds "<agy pid> <conversation>" as last recorded, which
+herdr-resume-agy.sh compares before it starts this script, and "<flag>.ending"
+the record a pending delayed clear is for.
 
   mark claude                                SessionStart hook; the hook JSON on stdin
   mark opencode <session> <dir> <pid>        opencode TUI plugin
+  mark agy <pid>                             herdr-resume-agy.sh, agy's PreInvocation hook, with
+                                             agy's pid; the hook JSON on stdin
   start <shell pid> [zsh|bash|fish|<port>]   the terminal's top shell at startup: prints
                                              code for that shell (zsh when omitted) that
                                              reopens the session, or nothing. A shell with
@@ -17,6 +22,7 @@ shell's prompt hook can skip hc while the agent is still running.
   command                                    a command about to run in any shell of the
                                              terminal: drops the record once its agent is gone
   backfill                                   records the agents already running (once, at install)
+  later <terminal> <at>                      the delayed clear an agy exit with code 0 starts
 
 A loss is told apart from a normal exit by the terminal's top program: a kept
 terminal comes back with a new one, while an agent that exits normally leaves
@@ -25,10 +31,12 @@ the top program it was made under as "<boot session>:<pid>", since pids restart
 low after a reboot.
 
 An agent that ended under the same top program keeps its record unless it
-exited with code 0, which is how both harnesses end when the person quits them.
-A shutdown kills the agent while the interactive shell, which ignores SIGTERM,
-lives on to show a prompt. A kept record goes with the next command run in the
-terminal.
+exited with code 0, which is how Claude Code and opencode end when the person
+quits them. A shutdown kills the agent while the interactive shell, which
+ignores SIGTERM, lives on to show a prompt. A kept record goes with the next
+command run in the terminal. agy exits with 0 on TERM, HUP and INT as well, so
+its 0 clears the record only LATER_S seconds on, from a detached job: a
+shutdown ends that job first, and a stopped core leaves the record too.
 
 Recording an agent also deletes the flags of terminals the core no longer lists:
 a tab closed while its agent ran leaves one, with no shell left to delete it.
@@ -38,6 +46,7 @@ import json
 import os
 import re
 import shlex
+import socket
 import subprocess
 import sys
 import time
@@ -45,7 +54,9 @@ from pathlib import Path
 
 PREFIX = "resume."
 KEYS = ("agent", "session", "cwd", "pid", "shell", "at")
-COMMANDS = {"claude": ["claude", "--resume"], "opencode": ["opencode", "--session"]}
+COMMANDS = {"claude": ["claude", "--resume"], "opencode": ["opencode", "--session"], "agy": ["agy", "-r"]}
+# How long after agy exits with 0 its record is cleared. The test suite shortens it.
+LATER_S = float(os.environ.get("HERDR_RESUME_LATER_S", "10"))
 
 
 class Fail(Exception):
@@ -91,6 +102,17 @@ def flag(t):
     return Path(env("CLAUDE_PLUGIN_DATA")) / "herdr-resume" / f"{sock}-{t}"
 
 
+def side(t, kind):
+    """A file beside the flag: "agy" for the last agy record, "ending" for a pending clear."""
+    path = flag(t)
+    return path.with_name(f"{path.name}.{kind}")
+
+
+def drop_flag(t):
+    for path in (flag(t), side(t, "agy"), side(t, "ending")):
+        path.unlink(missing_ok=True)
+
+
 def record(t, agent, session, cwd, pid, top):
     hc("label", t,
        f"{PREFIX}agent={agent}", f"{PREFIX}session={session}", f"{PREFIX}cwd={cwd}",
@@ -122,7 +144,7 @@ def prune():
     there = {item["address"] for item in json.loads(hc("ls", "--all", "--json"))["terminals"]}
     failed = []
     for path in paths:
-        t = path.name[len(prefix):]
+        t = path.name[len(prefix):].split(".")[0]  # "<t>", "<t>.agy" or "<t>.ending"
         # A longer socket path can start with this one; its markers carry a "-" after it.
         if path.name.startswith(prefix) and t.isalnum() and t not in there:
             try:
@@ -135,7 +157,7 @@ def prune():
 
 def clear(t):
     hc("label", t, *(f"{PREFIX}{k}=" for k in KEYS))
-    flag(t).unlink(missing_ok=True)
+    drop_flag(t)
 
 
 def alive(pid):
@@ -215,6 +237,26 @@ def mark_opencode(session, cwd, pid):
     record(t, "opencode", session, cwd, int(pid), get(t)["pid"])
 
 
+def mark_agy(pid):
+    hook = json.load(sys.stdin)
+    t = os.environ.get("HC_TERMINAL_ID")
+    if not t:
+        return
+    pid = int(pid)
+    out = subprocess.run(["ps", "-o", "comm=", "-p", str(pid)], capture_output=True, text=True).stdout.strip()
+    # agy runs its hooks as its own children, which herdr-resume-agy.sh counts on to pass $PPID.
+    if Path(out).name != "agy":
+        raise Fail(f"이 훅을 띄운 프로세스 {pid} 가 agy 가 아닙니다: {out or '없음'}")
+    if not leads_foreground(pid):
+        return  # an `agy -p` another program runs in this terminal
+    # A sub-agent's calls carry its own conversationId; the root is the conversation to reopen.
+    session = hook.get("rootConversationId")
+    if not session:
+        raise Fail(f"훅 입력에 rootConversationId 가 없습니다: {sorted(hook)}")
+    record(t, "agy", session, hook["cwd"], pid, get(t)["pid"])
+    side(t, "agy").write_text(f"{pid} {session}\n")
+
+
 def winner(session):
     found = json.loads(hc("ls", "--json", "--label", f"{PREFIX}session={session}"))["terminals"]
     ranked = []
@@ -271,7 +313,7 @@ def start(shell, kind):
     info = get(t)
     rec = labels(info)
     if not rec.get("session"):
-        flag(t).unlink(missing_ok=True)
+        drop_flag(t)
         return
     if info["pid"] != shell:
         return  # a nested shell; only the terminal's own top shell reopens
@@ -281,7 +323,7 @@ def start(shell, kind):
         # An hc child without a tab: its parent reopens it from the labels, which
         # stay. The flag goes, so this shell's prompts stop asking. A child with a
         # tab (herdr.space) reopens itself, as its parent may be gone.
-        flag(t).unlink(missing_ok=True)
+        drop_flag(t)
         return
     if rec["agent"] not in COMMANDS:
         raise Fail(f"모르는 에이전트입니다: {rec['agent']}")
@@ -295,6 +337,7 @@ def start(shell, kind):
     # Adopt the record into this shell with no live agent, so the first prompt after
     # the attempt drops it whether or not the agent started (the agent re-marks itself).
     hc("label", t, f"{PREFIX}pid=0", f"{PREFIX}shell={boot()}:{shell}")
+    drop_flag(t)
     write_flag(t, 0)
     line = " ".join(quote(c) for c in cmd)
     print(say.format(quote("[재개] " + " ".join(shlex.quote(c) for c in cmd))))
@@ -308,7 +351,7 @@ def own_record(t):
     info = get(t)
     rec = labels(info)
     if not rec.get("session"):
-        flag(t).unlink(missing_ok=True)
+        drop_flag(t)
         return None
     if not current(info, rec):
         # start() settles every recovered terminal before its first prompt.
@@ -322,10 +365,50 @@ def prompt(code):
     if rec is None:
         return
     pid = int(rec["pid"])
-    if pid == 0:
+    if rec["agent"] == "agy" and code == 0 and not alive(pid):
+        clear_later(t, rec)
+    elif pid == 0:
         clear(t)  # a reopen whose agent never recorded itself; the next boot does not retry it
     elif not alive(pid) and code == 0:
         clear(t)
+
+
+def clear_later(t, rec):
+    """Starts the delayed clear of an agy record, once per record: every prompt until then asks."""
+    ending = side(t, "ending")
+    if ending.exists() and ending.read_text().strip() == rec["at"]:
+        return
+    ending.parent.mkdir(parents=True, exist_ok=True)
+    ending.write_text(f"{rec['at']}\n")
+    # The job outlives this prompt and the terminal; what it fails on goes to this log.
+    with open(Path(env("CLAUDE_PLUGIN_DATA")) / "herdr-resume.log", "a") as log:
+        subprocess.Popen([sys.executable, str(Path(__file__).resolve()), "later", t, rec["at"]],
+                         stdin=subprocess.DEVNULL, stdout=log, stderr=log, start_new_session=True)
+
+
+def core_up():
+    """Whether the core answers on its socket. Never asks hc: an hc command starts a stopped core,
+    which brings its kept terminals back and reopens them."""
+    s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    s.settimeout(5)
+    try:
+        s.connect(env("HC_TERMINAL_SOCKET"))
+        return True
+    except (FileNotFoundError, ConnectionRefusedError):
+        return False
+    finally:
+        s.close()
+
+
+def later(t, at):
+    time.sleep(LATER_S)
+    if not core_up():
+        return  # the core stopped with the agent: the record stays for the next start
+    there = {item["address"] for item in json.loads(hc("ls", "--all", "--json"))["terminals"]}
+    if t not in there:
+        return  # the tab was closed
+    if labels(get(t)).get("at") == at:
+        clear(t)  # otherwise recorded again, or cleared, since; an old "ending" file is harmless
 
 
 def command():
@@ -352,6 +435,8 @@ def backfill():
             print(f"{t}: claude {s['sessionId']} 를 기록했습니다")
         elif Path(str((fg.get("argv") or [""])[0])).name.startswith("opencode"):
             print(f"{t}: opencode 는 채우지 못했습니다. 그 TUI 를 다시 열면 기록됩니다")
+        elif Path(str((fg.get("argv") or [""])[0])).name == "agy":
+            print(f"{t}: agy 는 다음 메시지를 보낼 때 기록됩니다")
 
 
 def main(argv):
@@ -359,6 +444,8 @@ def main(argv):
         mark_claude()
     elif len(argv) == 5 and argv[:2] == ["mark", "opencode"]:
         mark_opencode(*argv[2:])
+    elif len(argv) == 3 and argv[:2] == ["mark", "agy"]:
+        mark_agy(argv[2])
     elif len(argv) in (2, 3) and argv[0] == "start":
         start(int(argv[1]), argv[2] if len(argv) == 3 else "zsh")
     elif len(argv) == 2 and argv[0] == "prompt":
@@ -369,6 +456,8 @@ def main(argv):
         command()
     elif argv == ["backfill"]:
         backfill()
+    elif len(argv) == 3 and argv[0] == "later":
+        later(argv[1], argv[2])
     else:
         raise Fail(f"알 수 없는 사용법입니다: {' '.join(argv)}")
 

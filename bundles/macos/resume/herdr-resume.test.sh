@@ -42,6 +42,10 @@ LOG=$D/log
 mkdir -p "$D/state" "$D/run" "$D/zdot" "$D/stubs" "$D/w" "$H/.claude/herdr-resume" "$H/.claude/sessions"
 : > "$LOG"
 ln -s "$SCRIPT" "$H/.claude/herdr-resume/herdr-resume.py"
+# agy's hook is tested from beside the script, as installed.
+AGYHOOK=$(dirname "$SCRIPT")/herdr-resume-agy.sh
+[[ -r $AGYHOOK ]] || { echo "FATAL: agy 훅을 찾지 못했습니다: $AGYHOOK" >&2; exit 1; }
+ln -s "$AGYHOOK" "$H/.claude/herdr-resume/herdr-resume-agy.sh"
 
 T() {
     env -u HC_TERMINAL_ID -u HC_TERMINAL_SOCKET -u HC_SCOPE -u BASH_ENV -u ENV HC_SESSION=hrt \
@@ -164,10 +168,10 @@ stub_pid() { awk -v s="$1" '$1 == "running" && $2 == s { p = $3 } END { print p 
 # Runs the script against the test core, as the installer would; TP_TERMINAL sets
 # HC_TERMINAL_ID for a run that acts as a terminal's own. The caller's HC_* never
 # reaches it, since those name the person's core.
-TP() {
+TP() {  # TP_SOCK names another core socket for the run
     env -u HC_SCOPE -u HC_TERMINAL_ID ${TP_TERMINAL:+HC_TERMINAL_ID=$TP_TERMINAL} HC_SESSION=hrt \
         XDG_STATE_HOME="$D/state" XDG_RUNTIME_DIR="$D/run" HOME="$H" \
-        HC_TERMINAL_SOCKET="$SOCK" CLAUDE_PLUGIN_DATA="$DATA" python3 "$SCRIPT" "$@"
+        HC_TERMINAL_SOCKET="${TP_SOCK:-$SOCK}" CLAUDE_PLUGIN_DATA="$DATA" python3 "$SCRIPT" "$@"
 }
 screen() { T read "$1" --lines 200; }
 
@@ -225,7 +229,34 @@ trap "kill $!; trap - TERM; kill -TERM $$" TERM
 trap "kill $!; trap - HUP; kill -HUP $$" HUP
 wait
 EOF
-chmod +x "$D/stubs/claude" "$D/stubs/inner" "$D/stubs/opencode"
+# agy runs its PreInvocation hook as its own child before every model call, and mark_agy checks
+# that the hook's parent is named agy: the stub runs under a zsh reached through a link of that name.
+mkdir -p "$D/agybin"; ln -s /bin/zsh "$D/agybin/agy"
+cat > "$D/stubs/agy" << EOF
+#!$D/agybin/agy
+EOF
+cat >> "$D/stubs/agy" << 'EOF'
+sid=$STUB_SID
+[[ $1 == -r ]] && sid=$2
+print -r -- "agy $* | $PWD" >> $LOG
+call() {  # a model call; a sub-agent's call carries its own conversationId under the root's
+  local in="{\"conversationId\":\"$1-sub\",\"rootConversationId\":\"$1\",\"cwd\":\"$PWD\",\"hookEventName\":\"PreInvocation\"}"
+  [[ -e $HOME/agy-raw ]] && in=$(<$HOME/agy-raw)
+  print -r -- "$in" | /bin/bash $HOME/.claude/herdr-resume/herdr-resume-agy.sh || print -r -- "mark-failed $1" >> $LOG
+  print -r -- "called $1 $$" >> $LOG
+}
+# A reopened agy waits for input and makes no model call until the person writes.
+[[ ( $1 == -r && -e $HOME/agy-idle-$sid ) || -n $STUB_NOCALL ]] || call $sid
+print -r -- "running $sid $$" >> $LOG
+sleep 100000 &
+# agy exits with 0 on INT, TERM and HUP alike. USR1 stands for the next model call, of the
+# conversation named in ~/agy-next.
+trap "kill $!; exit 0" INT TERM HUP
+trap 'call $(<$HOME/agy-next)' USR1
+trap 'kill $!; exit 3' USR2  # a crash
+while :; do wait; done
+EOF
+chmod +x "$D/stubs/claude" "$D/stubs/inner" "$D/stubs/opencode" "$D/stubs/agy"
 # The test rc puts the stubs in front of PATH (the system's login files move inherited entries
 # behind their own), sources the shell file, logs each prompt's code after the resume hook has
 # run, and logs rc-done once start has run.
@@ -290,10 +321,22 @@ send() { T send "$1" "$2" > /dev/null; }
 # fails, and the next hc command then starts a core without this environment.
 removed() { T rm "$1" > /dev/null 2>&1; }
 start_core() { START_OUT=$(T server start 2>&1); }
+# The delayed clears an agy exit starts: detached from the terminal, they hold the log open.
+later_jobs() { lsof -t "$DATA/herdr-resume.log" 2> /dev/null | paste -sd ' ' -; }
 lose() {  # a reboot, as far as this core can tell
+    local pids; pids="$(core_tree) $(later_jobs)"
+    kill -9 $pids 2> /dev/null
+    wait_for 10 gone "$pids" || { echo "FATAL: 죽인 코어가 사라지지 않았습니다: $pids" >&2; exit 1; }
+    wait_for 10 start_core || { echo "FATAL: 코어를 다시 띄우지 못했습니다: $START_OUT" >&2; exit 1; }
+}
+# A core that crashes and stays down for $1 seconds, then starts again: the delayed clears live on.
+# DOWN_WOKE names whatever answered on the socket meanwhile.
+lose_down() {
     local pids; pids=$(core_tree)
     kill -9 $pids 2> /dev/null
     wait_for 10 gone "$pids" || { echo "FATAL: 죽인 코어가 사라지지 않았습니다: $pids" >&2; exit 1; }
+    sleep "$1"
+    DOWN_WOKE=$(lsof -t "$SOCK" 2> /dev/null | paste -sd ' ' -)
     wait_for 10 start_core || { echo "FATAL: 코어를 다시 띄우지 못했습니다: $START_OUT" >&2; exit 1; }
 }
 
@@ -315,8 +358,8 @@ check "  i3 기록을 건드리지 않습니다" S-A "$(label a session)"
 shell b
 send b "STUB_SID=S-B claude"
 wait_for 15 label_is b session S-B
-T keys b ctrl+c > /dev/null
-check "b1 에이전트가 0 으로 끝나면 프롬프트에서 기록이 지워집니다" ok "$(wait_for 15 label_is b session '' && echo ok)"
+B=$(addr b); n=$(prompts "$B"); T keys b ctrl+c > /dev/null; wait_for 15 more_prompts "$B" "$n"
+check "b1 에이전트가 0 으로 끝나면 그 프롬프트에서 바로 기록이 지워집니다" "" "$(label b session)"
 
 # A shutdown kills the agent with SIGTERM; the interactive shell ignores it and shows a prompt.
 shell x; X=$(addr x)
@@ -340,6 +383,11 @@ rc=0; out=$(TP_TERMINAL="$Y" TP prompt 2>&1) || rc=$?
 check "u1 종료 코드 없이 부르면(배포 전부터 떠 있던 셸) 비0 으로 끝납니다" 비0 "$( (( rc != 0 )) && echo 비0 || echo 0)"
 check "  u2 알 수 없는 사용법이라고 말합니다" 나옴 "$(has "$out" "알 수 없는 사용법입니다: prompt")"
 check "  u3 기록은 그대로 남습니다" S-Y "$(label y session)"
+for args in "mark agy" "later t1" "foo t1 1"; do
+    rc=0; out=$(HERDR_RESUME_LATER_S=0 TP $args < /dev/null 2>&1) || rc=$?
+    check "u4 '$args' 처럼 맞지 않게 부르면 알 수 없는 사용법이라고 말합니다" "비0:나옴" \
+        "$( (( rc != 0 )) && echo 비0 || echo 0):$(has "$out" "알 수 없는 사용법입니다: $args")"
+done
 
 # The same conversation, killed in one terminal and then opened in another.
 shell q1; Q1=$(addr q1)
@@ -434,6 +482,10 @@ out=$(TP backfill 2>&1)
 check "k1 설치 때 채워 넣기가 돌고 있는 claude 를 기록합니다" S-K "$(label k session)"
 check "  k2 채운 터미널을 알립니다" 나옴 "$(has "$out" "claude S-K 를 기록했습니다")"
 check "  k3 이미 기록된 터미널은 그대로 둡니다" S-A "$(label a session)"
+shell kb
+send kb "STUB_SID=Y-B STUB_NOCALL=1 agy"; wait_for 15 in_log "running Y-B "
+wait_for 15 fg_is kb "$(stub_pid Y-B)"
+check "kb1 채워 넣기는 돌고 있는 agy 가 다음 메시지에 기록된다고 알립니다" 나옴 "$(has "$(TP backfill 2>&1)" "$(addr kb): agy 는 다음 메시지를 보낼 때 기록됩니다")"
 
 # A record no top program of this terminal made, as when the top shell's own start
 # failed: a nested shell leaves it alone, since only the top shell reopens.
@@ -463,6 +515,7 @@ echo 0 > "$(flag_of "$JF")"
 # Another core whose socket path has the same length, and one whose path starts with this one's.
 o=${SOCK//\//%}; OTHER="$DATA/herdr-resume/${o%?}q-$J1"; echo 0 > "$OTHER"
 LONGER=$(flag_of "2%hrt.sock-$J1"); echo 0 > "$LONGER"
+echo "1 S-J" > "$(flag_of "$J1").agy"; echo 1 > "$(flag_of "$J1").ending"
 check "  j2 닫은 탭의 마커는 다음 기록 전까지 남아 있습니다" 있음 "$(exists "$(flag_of "$J1")")"
 shell j2
 send j2 "STUB_SID=S-J2 claude"; wait_for 15 in_log "running S-J2 "
@@ -471,6 +524,7 @@ check "  j4 있는 터미널의 마커는 남습니다" 있음 "$(exists "$(flag
 check "  j5 끝난 터미널의 마커도 남습니다" 있음 "$(exists "$(flag_of "$JF")")"
 check "  j6 다른 코어의 마커는 남습니다" 있음 "$(exists "$OTHER")"
 check "  j7 이 코어의 경로로 시작하는 다른 코어의 마커도 남습니다" 있음 "$(exists "$LONGER")"
+check "  j9 닫은 탭의 agy 기록 파일과 지우기 대기 파일도 지워집니다" "없음:없음" "$(exists "$(flag_of "$J1").agy"):$(exists "$(flag_of "$J1").ending")"
 # A marker that cannot be deleted: the record is still made, the same conversation's ended
 # record in another terminal is still cleared, and the failure shows.
 shell jq; JQ=$(addr jq)
@@ -488,13 +542,116 @@ T keys j2 ctrl+c > /dev/null; wait_for 15 label_is j2 session ''
 rm -f "$OTHER" "$LONGER" "$(flag_of "$JF")"
 T kill j2 > /dev/null; wait_for 10 removed j2; removed jf
 
+# --- agy ---------------------------------------------------------------------
+
+mkdir -p "$D/pyspy"; printf '#!/bin/sh\necho "python-started $*" >> "%s"\n' "$LOG" > "$D/pyspy/python3"; chmod +x "$D/pyspy/python3"
+rc=0; out=$(env -u HC_TERMINAL_ID HC_TERMINAL_SOCKET="$SOCK" HOME="$H" PATH="$D/pyspy:$PATH" /bin/bash "$AGYHOOK" <<< '{"rootConversationId":"x"}' 2>&1) || rc=$?
+check "h2 Herdr 밖에서는 agy 훅이 python 도 띄우지 않고 0 으로 끝납니다" "0::0" "$rc:$out:$(count "python-started")"
+rc=0; out=$(env -u HC_TERMINAL_SOCKET HC_TERMINAL_ID=t1 HOME="$H" PATH="$D/pyspy:$PATH" /bin/bash "$AGYHOOK" <<< '{"rootConversationId":"x"}' 2>&1) || rc=$?
+check "  h4 코어 소켓을 모르는 터미널에서도 그렇습니다" "0::0" "$rc:$out:$(count "python-started")"
+rc=0; out=$(env -u HC_TERMINAL_ID python3 "$SCRIPT" mark agy 1 <<< '{"rootConversationId":"x","cwd":"/"}' 2>&1) || rc=$?
+check "h3 Herdr 밖에서 mark agy 를 직접 불러도 아무것도 하지 않습니다" "0:" "$rc:$out"
+
+shell ag
+send ag "STUB_SID=Y-G agy"
+check "ag1 agy 대화가 뿌리 대화 ID 로 기록됩니다" ok "$(wait_for 15 label_is ag session Y-G && echo ok)"
+check "  ag2 에이전트 종류는 agy 입니다" agy "$(label ag agent)"
+wait_for 15 in_log "running Y-G "
+check "  ag3 agy 의 pid 를 기록합니다" "$(stub_pid Y-G)" "$(label ag pid)"
+AT=$(label ag at)
+echo Y-G > "$H/agy-next"; kill -USR1 "$(stub_pid Y-G)"
+wait_for 15 sh -c '[ "$(grep -cF -- "called Y-G " "$0")" = 2 ]' "$LOG"
+check "ag4 같은 대화의 다음 모델 호출은 기록을 다시 쓰지 않습니다" "$AT" "$(label ag at)"
+echo Y-G2 > "$H/agy-next"; kill -USR1 "$(stub_pid Y-G)"
+check "ag5 다른 대화로 바꾸면 다음 모델 호출에 그 대화를 기록합니다" ok "$(wait_for 15 label_is ag session Y-G2 && echo ok)"
+check "ag6 훅은 화면에 아무것도 찍지 않습니다" "없음:없음" "$(has "$(screen ag)" "herdr-resume"):$(has "$(screen ag)" "No such file")"
+AG=$(addr ag)
+TP_TERMINAL="$AG" HERDR_RESUME_LATER_S=1 TP prompt 0 > /dev/null 2>&1; sleep 3
+check "ag7 agy 가 살아 있는 동안 0 을 받은 프롬프트는 기록을 지우지 않습니다" Y-G2 "$(label ag session)"
+printf '%s' '{"conversationId":"Y-R","cwd":"/"}' > "$H/agy-raw"; echo Y-R > "$H/agy-next"; kill -USR1 "$(stub_pid Y-G)"
+check "ag8 훅 입력에 뿌리 대화 ID 가 없으면 실패하고 기록은 그대로 둡니다" "ok:Y-G2" "$(wait_for 15 in_log "mark-failed Y-R" && echo ok):$(label ag session)"
+check "  ag9 무엇이 없는지 말합니다" 나옴 "$(has "$(screen ag)" "rootConversationId 가 없습니다")"
+rm -f "$H/agy-raw"
+
+shell ap
+send ap "STUB_SID=Y-P agy &"
+wait_for 15 in_log "called Y-P "
+check "ap1 터미널 앞에 있지 않은 agy 는 기록하지 않습니다" "" "$(label ap session)"
+wait_for 15 in_log "running Y-P "; kill -TERM "$(stub_pid Y-P)"
+
+rc=0; out=$(env -u HC_SCOPE HC_TERMINAL_ID="$A" HC_SESSION=hrt XDG_STATE_HOME="$D/state" XDG_RUNTIME_DIR="$D/run" \
+    HOME="$H" HC_TERMINAL_SOCKET="$SOCK" /bin/bash "$AGYHOOK" <<< '{"rootConversationId":"Y-V","cwd":"/"}' 2>&1) || rc=$?
+check "av1 훅을 띄운 프로세스가 agy 가 아니면 비0 으로 끝납니다" 비0 "$( (( rc != 0 )) && echo 비0 || echo 0)"
+check "  av2 무엇이 띄웠는지 말합니다" 나옴 "$(has "$out" "agy 가 아닙니다")"
+check "  av3 기록을 건드리지 않습니다" S-A "$(label a session)"
+
+shell ah; AH=$(addr ah)
+send ah "export HERDR_RESUME_LATER_S=5"
+send ah "STUB_SID=Y-H agy"; wait_for 15 label_is ah session Y-H
+n=$(prompts "$AH"); T keys ah ctrl+c > /dev/null; wait_for 15 more_prompts "$AH" "$n"
+check "ah1 agy 가 0 으로 끝나도 프롬프트에서 바로 지우지 않습니다" Y-H "$(label ah session)"
+n=$(prompts "$AH"); T keys ah enter > /dev/null; wait_for 15 more_prompts "$AH" "$n"
+check "  ah2 프롬프트가 다시 떠도 지우는 작업은 하나만 띄웁니다" 1 "$(wc -w <<< "$(later_jobs)" | tr -d ' ')"
+check "  ah3 몇 초 뒤에 지웁니다" ok "$(wait_for 15 label_is ah session '' && echo ok)"
+
+shell ac
+send ac "export HERDR_RESUME_LATER_S=60"
+send ac "STUB_SID=Y-C agy"; wait_for 15 label_is ac session Y-C
+AC=$(addr ac); n=$(prompts "$AC"); T keys ac ctrl+c > /dev/null; wait_for 15 more_prompts "$AC" "$n"
+send ac "false"
+check "ac1 agy 가 끝난 뒤 명령을 실행하면 바로 지웁니다" ok "$(wait_for 15 label_is ac session '' && echo ok)"
+check "  ac2 지울 때 agy 기록 파일도 함께 지웁니다" 없음 "$(exists "$DATA/herdr-resume/${SOCK//\//%}-$AC.agy")"
+
+# The delayed clear asks the socket alone: a missing socket file or one nobody listens on means a
+# stopped core, and the record stays. Here hc would answer, from the test core, and clear it.
+AAT=$(label a at); A_SOCK="$D/stale.sock"
+python3 -c 'import socket, sys; socket.socket(socket.AF_UNIX).bind(sys.argv[1])' "$A_SOCK"
+rc=0; out=$(TP_SOCK="$D/none.sock" HERDR_RESUME_LATER_S=0 TP later "$A" "$AAT" 2>&1) || rc=$?
+check "kc1 코어 소켓 파일이 없으면 지우는 작업이 기록을 두고 0 으로 끝납니다" "0::S-A" "$rc:$out:$(label a session)"
+rc=0; out=$(TP_SOCK="$A_SOCK" HERDR_RESUME_LATER_S=0 TP later "$A" "$AAT" 2>&1) || rc=$?
+check "  kc2 듣는 이 없는 소켓 파일이어도 그렇습니다" "0::S-A" "$rc:$out:$(label a session)"
+
+shell ae; AE=$(addr ae)
+send ae "export HERDR_RESUME_LATER_S=1"
+send ae "STUB_SID=Y-E agy"; wait_for 15 label_is ae session Y-E; wait_for 15 in_log "running Y-E "
+n=$(prompts "$AE"); kill -USR2 "$(stub_pid Y-E)"; wait_for 15 more_prompts "$AE" "$n"; sleep 3
+check "ae1 agy 가 0 이 아닌 코드로 끝나면 기록이 남습니다" Y-E "$(label ae session)"
+send ae "false"; wait_for 15 label_is ae session ''
+
+shell aj; AJ=$(addr aj)
+send aj "export HERDR_RESUME_LATER_S=4"
+send aj "STUB_SID=Y-J agy"; wait_for 15 label_is aj session Y-J
+n=$(prompts "$AJ"); T keys aj ctrl+c > /dev/null; wait_for 15 more_prompts "$AJ" "$n"
+send aj "STUB_SID=Y-J2 agy"; wait_for 15 label_is aj session Y-J2; sleep 6
+check "aj1 지우기 전에 agy 를 다시 띄우면 새 기록은 남습니다" Y-J2 "$(label aj session)"
+T keys aj ctrl+c > /dev/null; wait_for 15 label_is aj session ''
+
+shell ax; AX=$(addr ax)
+send ax "export HERDR_RESUME_LATER_S=3"
+send ax "STUB_SID=Y-X agy"; wait_for 15 label_is ax session Y-X
+n=$(prompts "$AX"); T keys ax ctrl+c > /dev/null; wait_for 15 more_prompts "$AX" "$n"
+T kill ax > /dev/null; wait_for 10 removed ax; sleep 5
+check "ax1 지우기 전에 탭을 닫아도 지우는 작업이 오류를 남기지 않습니다" "" "$(cat "$DATA/herdr-resume.log" 2> /dev/null)"
+
+# Reopened after the first loss, this one makes no model call (agy-idle) until the second.
+shell ai; AI=$(addr ai)
+send ai "STUB_SID=Y-I agy"; wait_for 15 label_is ai session Y-I
+touch "$H/agy-idle-Y-I"
+
+# Ended by the person just before a core crash that keeps the core down past the delay.
+shell ak; AK=$(addr ak)
+send ak "export HERDR_RESUME_LATER_S=3"
+send ak "STUB_SID=Y-K agy"; wait_for 15 label_is ak session Y-K
+n=$(prompts "$AK"); T keys ak ctrl+c > /dev/null; wait_for 15 more_prompts "$AK" "$n"
+
 # --- first loss --------------------------------------------------------------
 
 # A terminal that reopens an agent writes rc-done only after that agent ends, so
 # each check waits on its own signal: the stub's log line, or a fresh rc-done.
 for t in a b c ct co cq d1 d2 e f g n m o k x y q1 q2 w2 fz; do eval "OLD_$t=\$(top $t)"; done
 old() { eval "echo \$OLD_$1"; }
-lose
+# A crash rather than a reboot: the delayed clear ak's agy started outlives it.
+lose_down 6
 fresh() { wait_for 20 rc_again "$(addr "$1")" "$(old "$1")"; }
 fresh b; fresh c; fresh d1; fresh f; fresh n; fresh x; fresh q1
 
@@ -526,6 +683,14 @@ check "r17 종료 중 신호로 끝났던 세션을 다시 엽니다" ok "$(wait
 check "r18 exec 된 셸에 기록이 남았던 세션을 다시 엽니다" ok "$(wait_for 15 in_log "claude --resume S-Z | $D/w/fz" && echo ok)"
 check "r19 다음 명령으로 지운 세션은 다시 열지 않습니다" 0 "$(count "--resume S-X")"
 check "r20 같은 대화는 나중에 기록한 터미널에서만 엽니다" "1:1" "$(wait_for 15 in_log "claude --resume S-Q | $D/w/q2"; echo "$(count "--resume S-Q"):$(count "claude --resume S-Q | $D/w/q2")")"
+check "rg1 돌던 agy 를 같은 폴더에서 agy -r 로 다시 엽니다" ok "$(wait_for 15 in_log "agy -r Y-G2 | $D/w/ag" && echo ok)"
+wait_for 15 in_log "running Y-G2 "
+check "  rg2 다시 연 agy 가 모델을 부르면 자기 pid 로 다시 기록합니다" "$(stub_pid Y-G2)" "$(label ag pid)"
+check "rg3 사람이 끝내고 몇 초 지난 agy 는 다시 열지 않습니다" 0 "$(count "agy -r Y-H")"
+check "rg4 끝난 뒤 명령으로 지운 agy 는 다시 열지 않습니다" 0 "$(count "agy -r Y-C")"
+check "ak1 지우기 전에 코어가 멈추면 기록이 남아 그 대화를 다시 엽니다" ok "$(wait_for 15 in_log "agy -r Y-K | $D/w/ak" && echo ok)"
+check "  ak2 지우는 작업은 멈춘 코어를 깨우지 않습니다" "" "$DOWN_WOKE"
+check "  ak3 지우는 작업이 오류를 남기지 않습니다" "" "$(cat "$DATA/herdr-resume.log" 2> /dev/null)"
 
 # A reopened agent runs while the rc is still being read, so the rc's own lines set $? afterwards.
 wait_for 15 sh -c '[ "$(grep -cF -- "running S-A" "$0")" = 2 ]' "$LOG"
@@ -544,6 +709,13 @@ send k "STUB_SID=S-K2 claude"; wait_for 15 label_is k session S-K2
 T keys k ctrl+c > /dev/null
 check "t4 받아 둔 종료 코드는 다음 명령 뒤의 에이전트에 쓰이지 않습니다" ok "$(wait_for 15 label_is k session '' && echo ok)"
 
+# A shutdown ends a reopened agy that has not called its model yet, with 0.
+wait_for 15 in_log "agy -r Y-I | $D/w/ai"
+wait_for 15 sh -c '[ "$(grep -cF -- "running Y-I " "$0")" = 2 ]' "$LOG"
+check "ai1 다시 연 agy 는 모델을 부르기 전까지 자리 표시 기록(pid 0)을 둡니다" 0 "$(label ai pid)"
+n=$(prompts "$AI"); kill -TERM "$(stub_pid Y-I)"; wait_for 15 more_prompts "$AI" "$n"
+check "  ai2 그 agy 가 0 으로 끝나도 기록을 바로 지우지 않습니다" Y-I "$(label ai session)"
+
 # --- second loss -------------------------------------------------------------
 
 for t in a e o; do eval "OLD_$t=\$(top $t)"; done
@@ -553,6 +725,7 @@ check "s1 두 번째 손실에도 돌던 세션을 다시 엽니다" ok "$(wait_
 check "s2 실패해 지운 기록은 다시 시도하지 않습니다" 1 "$(count "--resume gone-E")"
 fresh o
 check "s3 0 으로 끝난 다시 연 세션은 두 번째 손실에 열지 않습니다" 1 "$(count "opencode --session S-O")"
+check "s4 재부팅이 지우는 작업보다 먼저 오면 그 agy 를 다시 엽니다" ok "$(wait_for 15 sh -c '[ "$(grep -cF -- "agy -r Y-I | " "$0")" = 2 ]' "$LOG" && echo ok)"
 
 trap - EXIT
 WAKE=1 cleanup
