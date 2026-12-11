@@ -85,6 +85,9 @@ if ($A.Count -ge 2 -and $A[0] -eq '--resume' -and $sid -like 'gone-*') {
 }
 $start = (Get-Process -Id $PID).StartTime.ToFileTimeUtc()
 [IO.File]::WriteAllText("$env:CLAUDE_CONFIG_DIR\sessions\$PID.json", (@{ pid = $PID; sessionId = $sid; cwd = $here; procStart = $start } | ConvertTo-Json -Compress))
+# Before mark: the suite sends Ctrl+C as soon as the label shows, and one that arrives as a signal right before ReadKey
+# is lost and leaves the stub waiting for good.
+[Console]::TreatControlCAsInput = $true
 if (-not $env:STUB_NOMARK) {
     @{ session_id = $sid; cwd = $here; source = 'startup' } | ConvertTo-Json -Compress | & $env:HRT_MARK mark claude
     if ($LASTEXITCODE -ne 0) { __L "mark-failed $sid" }
@@ -93,7 +96,6 @@ if ($env:STUB_INNER) { Start-Process pwsh -ArgumentList '-NoProfile', '-NoLogo',
 # An agy -p this session runs: not started by the terminal's top shell.
 if ($env:STUB_INNER_AGY) { $env:STUB_SID = $env:STUB_INNER_AGY; $env:STUB_ONESHOT = '1'; & "$PSScriptRoot\agy.exe"; $env:STUB_SID = $sid; Remove-Item Env:STUB_ONESHOT }
 __L "running $sid $PID"
-[Console]::TreatControlCAsInput = $true
 while ($true) {
     $k = [Console]::ReadKey($true)
     if (($k.Modifiers -band [ConsoleModifiers]::Control) -and ($k.Key -eq 'C' -or $k.Key -eq 'D')) { exit 0 }
@@ -109,10 +111,11 @@ $sid = $env:STUB_SID
 if ($A.Count -ge 2 -and $A[0] -eq '--session') { $sid = $A[1] }
 $here = (Get-Location).Path
 __L "opencode $($A -join ' ') | $here"
+# Before mark, as in the claude stub.
+[Console]::TreatControlCAsInput = $true
 & $env:HRT_MARK mark opencode $sid $here $PID
 if ($LASTEXITCODE -ne 0) { __L "mark-failed $sid" }
 __L "running $sid $PID"
-[Console]::TreatControlCAsInput = $true
 while ($true) {
     $k = [Console]::ReadKey($true)
     if (($k.Modifiers -band [ConsoleModifiers]::Control) -and ($k.Key -eq 'C' -or $k.Key -eq 'D')) { exit 0 }
