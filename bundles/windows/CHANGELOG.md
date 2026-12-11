@@ -61,7 +61,12 @@ Tell them, then follow the "Updating an earlier install" section of
   Each run now has a core name of its own; cleanup ends whatever comes back
   until nothing does, and fails naming what it could not end: the core with
   its live terminal count, then each process (check e1 makes such a call on
-  purpose). At start the test ends a core earlier copies left
+  purpose). It also ends a process whose current directory is in the test
+  folder: a shell can start one (the profile's `cmd /c exit 0`, an `hc`
+  call) just as cleanup ends it, and in 4 of 64 runs such a process escaped
+  `taskkill /T`, never ended without its console, and kept the folder
+  (check e2 leaves such a process on purpose). At start the test ends a
+  core earlier copies left
   under `hrt-test` and removes their `hrt-hrt-test-*` folders, and says so.
   Replace the installed `herdr-resume.test.ps1`.
 - **The auto-resume test no longer fails now and then on a Ctrl+C.** Checks
