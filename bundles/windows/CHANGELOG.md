@@ -36,6 +36,15 @@ Tell them, then follow the "Updating an earlier install" section of
   purpose). At start the test ends a core earlier copies left
   under `hrt-test` and removes their `hrt-hrt-test-*` folders, and says so.
   Replace the installed `herdr-resume.test.ps1`.
+- **The auto-resume test no longer fails now and then on a Ctrl+C.** Checks
+  that quit a stub agent send Ctrl+C as soon as its record shows, but the
+  stubs took Ctrl+C as a key only after recording themselves. A Ctrl+C that
+  arrived just before that switch came as a signal, which PowerShell acted on
+  only once the stub was already waiting for a key, so the stub never ended,
+  no prompt ran, and the record stayed: n1 with r13, or b1 with r3, failed
+  together in rare runs. The stubs now take Ctrl+C as a key before recording
+  themselves, as the macOS stub traps it first. Replace the installed
+  `herdr-resume.test.ps1`.
 
 - **Session groups in the tab bar (new), and groups of whole tabs
   (changed).** The tab bar now shows the sidebar's groups: a line in the
