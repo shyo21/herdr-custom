@@ -169,6 +169,11 @@ only when the release differs.
      its shared app-server (its default) does the same and keeps no record,
      so there it starts no agent and sends no message through `hc`, and says
      that `codex --no-daemon` lets it.
+   - Codex's sandbox. On the Windows 11 test machine, Codex 0.177 with its
+     non-admin sandbox ran no command at all in a Herdr terminal
+     (`CreateProcessAsUserW failed: 5`), so it could not read the skill or
+     run `hc`; choosing Full Access in `/permissions` made both work. If the
+     person uses Codex in Herdr, tell them so.
    - The skill lists both the POSIX (`env -u HC_TERMINAL_ID hc send …`) and
      PowerShell (`& { $k = $env:HC_TERMINAL_ID; … }`) forms for unwrapped
      `hc send`.
