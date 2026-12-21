@@ -6,6 +6,18 @@ earlier copy, the entries newer than their copy say what changed and why.
 Tell them, then follow the "Updating an earlier install" section of
 `HANDOFF.md`.
 
+## 2026-12-21
+
+- **Claude Code sessions opened with claude-go reopen through claude-go.**
+  The SessionStart hook records `resume.agent=claude-go` when the hook's
+  `ANTHROPIC_BASE_URL` is OpenCode Go's Anthropic gateway; auto-resume then
+  runs `claude-go --resume <session id>` instead of `claude --resume`.
+  Other Claude Code sessions keep `claude --resume`. A record made before
+  this change still says `claude`; start checks the session transcript's
+  `api-request-route` (`customEndpoint`) and uses `claude-go --resume` for
+  it too, and backfill records such sessions as `claude-go`. Replace the
+  installed `herdr-resume.py`; shells and hooks need no change.
+
 ## 2026-12-11
 
 - **Auto-resume for agy, Antigravity CLI (new).** An agy conversation

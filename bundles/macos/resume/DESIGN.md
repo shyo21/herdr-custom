@@ -37,6 +37,7 @@ Measured on macOS against an isolated core.
 | Case | Result |
 |---|---|
 | Claude Code or opencode was running in a terminal the person opened | Reopened in its folder with `claude --resume <session id>` or `opencode --session <session id>`, waiting for input. One line `[재개] …` is printed first |
+| Claude Code was opened with `claude-go` | Reopened with `claude-go --resume <session id>`. That launcher sets OpenCode Go's gateway for the session; other Claude Code sessions still reopen with `claude --resume` |
 | The person had quit the agent (it exited with code 0) | Not reopened |
 | The agent ended another way (a signal, a crash) and nothing ran in that terminal afterwards | Reopened. A shutdown that kills the agent while its shell lives on lands here |
 | The same, but a command ran in that terminal afterwards, or the tab was closed | Not reopened |
@@ -67,7 +68,7 @@ six labels on its own terminal:
 
 | Label | Value |
 |---|---|
-| `resume.agent` | `claude` |
+| `resume.agent` | `claude`, `claude-go`, `opencode` or `agy` |
 | `resume.session` | session ID |
 | `resume.cwd` | folder |
 | `resume.pid` | the agent's process ID |
@@ -82,6 +83,15 @@ six labels on its own terminal:
   that the session starts through its Bash tool cannot overwrite the main
   session's record. Herdr's own foreground field lags a new program by about
   0.2 s, so the kernel's values (`pgid`, `tpgid`) are read directly.
+- **claude-go sessions:** the hook inherits `ANTHROPIC_BASE_URL` from the
+  Claude Code process. When it is OpenCode Go's Anthropic gateway
+  (`https://opencode.ai/inference/go/anthropic`), the hook records
+  `resume.agent=claude-go`; other sessions record `claude`. A record written
+  before this distinction still says `claude`. At start, when claude-go's
+  settings file exists, a `claude` record is looked up by session ID under
+  `~/.claude/projects/` and reopened with `claude-go --resume` when its
+  transcript has an `api-request-route` row with `provider: customEndpoint`;
+  `backfill` makes the same check.
 - **Was the terminal lost:** if the boot ID or the PID in `resume.shell`
   differs from now, the terminal was lost.
 
@@ -122,9 +132,10 @@ evaluates the shell code it prints. `start` decides in this order:
    `resume.shell=<this boot>:<this shell>`). If the reopen fails and the
    shell returns, the next prompt clears the record, so the failure is not
    repeated.
-7. Print `[재개] claude --resume <ID>`, change to the folder and run it,
+7. Print `[재개] <command> <session id>`, change to the folder and run it,
    then keep its exit code in `_herdr_resume_exit`: the rest of the rc runs
-   before the first prompt and overwrites `$?`.
+   before the first prompt and overwrites `$?`. `<command>` is
+   `claude --resume`, `claude-go --resume`, `opencode --session` or `agy -r`.
 
 Source it at the end of `.zshrc`, after everything that sets up the
 environment; only a syntax highlighter, which must stay last, may follow.
