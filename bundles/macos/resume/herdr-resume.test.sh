@@ -48,7 +48,7 @@ AGYHOOK=$(dirname "$SCRIPT")/herdr-resume-agy.sh
 ln -s "$AGYHOOK" "$H/.claude/herdr-resume/herdr-resume-agy.sh"
 
 T() {
-    env -u HC_TERMINAL_ID -u HC_TERMINAL_SOCKET -u HC_SCOPE -u BASH_ENV -u ENV HC_SESSION=hrt \
+    env -u ANTHROPIC_BASE_URL -u HC_TERMINAL_ID -u HC_TERMINAL_SOCKET -u HC_SCOPE -u BASH_ENV -u ENV HC_SESSION=hrt \
         XDG_STATE_HOME="$D/state" XDG_RUNTIME_DIR="$D/run" HOME="$H" ZDOTDIR="$D/zdot" \
         XDG_CONFIG_HOME="$H/.config" SHELL="$SH" \
         PATH="$D/stubs:$PATH" HR_SCRIPT="$SCRIPT" LOG="$LOG" HC_HOLDER_GRACE_MS=1000 "$HC" "$@"
@@ -169,7 +169,7 @@ stub_pid() { awk -v s="$1" '$1 == "running" && $2 == s { p = $3 } END { print p 
 # HC_TERMINAL_ID for a run that acts as a terminal's own. The caller's HC_* never
 # reaches it, since those name the person's core.
 TP() {  # TP_SOCK names another core socket for the run
-    env -u HC_SCOPE -u HC_TERMINAL_ID ${TP_TERMINAL:+HC_TERMINAL_ID=$TP_TERMINAL} HC_SESSION=hrt \
+    env -u ANTHROPIC_BASE_URL -u HC_SCOPE -u HC_TERMINAL_ID ${TP_TERMINAL:+HC_TERMINAL_ID=$TP_TERMINAL} HC_SESSION=hrt \
         XDG_STATE_HOME="$D/state" XDG_RUNTIME_DIR="$D/run" HOME="$H" \
         HC_TERMINAL_SOCKET="${TP_SOCK:-$SOCK}" CLAUDE_PLUGIN_DATA="$DATA" python3 "$SCRIPT" "$@"
 }
@@ -179,9 +179,11 @@ screen() { T read "$1" --lines 200; }
 # fails like a deleted conversation.
 cat > "$D/stubs/claude" << 'EOF'
 #!/bin/zsh
+me=${0:t}
+[[ $me == claude-go ]] && export ANTHROPIC_BASE_URL=https://opencode.ai/inference/go/anthropic
 sid=$STUB_SID
 [[ $1 == --resume ]] && sid=$2
-print -r -- "claude $* | $PWD" >> $LOG
+print -r -- "$me $* | $PWD" >> $LOG
 print -r -- "claude-env $sid ${HERDR_RESUME_EXIT-unset} ${HERDR_RESUME_FISH_EXIT-unset}" >> $LOG
 # Claude exits with code 0 on its own exit keys; a stub killed by SIGINT would also
 # end the `zsh -lic '...; exec "$0" -li'` list before its exec.
@@ -257,6 +259,7 @@ trap 'kill $!; exit 3' USR2  # a crash
 while :; do wait; done
 EOF
 chmod +x "$D/stubs/claude" "$D/stubs/inner" "$D/stubs/opencode" "$D/stubs/agy"
+ln -s claude "$D/stubs/claude-go"
 # The test rc puts the stubs in front of PATH (the system's login files move inherited entries
 # behind their own), sources the shell file, logs each prompt's code after the resume hook has
 # run, and logs rc-done once start has run.
@@ -467,6 +470,18 @@ shell o
 send o "STUB_SID=S-O opencode"
 check "o1 opencode 세션이 기록됩니다" ok "$(wait_for 15 label_is o agent opencode && echo ok)"
 
+shell og
+send og "env STUB_SID=S-OG ANTHROPIC_BASE_URL=https://opencode.ai/inference/go/anthropic claude"
+check "og1 OpenCode Go 세션은 claude-go 로 기록됩니다" ok "$(wait_for 15 label_is og agent claude-go && echo ok)"
+# A record written before this change says claude; its transcript route identifies it at reopen.
+mkdir -p "$H/.claude/projects/proj" "$H/.local/state/claude-go"
+printf '%s\n' '{}' > "$H/.local/state/claude-go/settings.json"
+printf '%s\n' '{"type":"api-request-route","provider":"customEndpoint","credential":"token"}' > "$H/.claude/projects/proj/S-LG.jsonl"
+shell ol
+send ol "STUB_SID=S-LG claude"
+wait_for 15 label_is ol session S-LG
+check "ol1 변경 전 Go 세션 기록은 agent=claude 입니다" claude "$(label ol agent)"
+
 shell k
 send k "STUB_SID=S-K STUB_NOMARK=1 claude"
 wait_for 15 in_log "running S-K"
@@ -482,6 +497,14 @@ wait_for 15 fg_is kb "$(stub_pid Y-B)"
 out=$(TP backfill 2>&1)
 check "kb1 채워 넣기는 돌고 있는 agy 가 다음 메시지에 기록된다고 알립니다" 나옴 "$(has "$out" "$(addr kb): agy 는 다음 메시지를 보낼 때 기록됩니다")"
 check "  kb2 agy 가 없는 터미널에는 그 말을 하지 않습니다" 1 "$(grep -c "agy 는 다음 메시지" <<< "$out")"
+shell kg
+printf '%s\n' '{"type":"api-request-route","provider":"customEndpoint","credential":"token"}' > "$H/.claude/projects/proj/S-KG.jsonl"
+send kg "env STUB_SID=S-KG STUB_NOMARK=1 ANTHROPIC_BASE_URL=https://opencode.ai/inference/go/anthropic claude"
+wait_for 15 in_log "running S-KG "
+wait_for 15 fg_is kg "$(stub_pid S-KG)"
+out=$(TP backfill 2>&1)
+check "kg1 채워 넣기는 Go 세션을 claude-go 로 기록합니다" claude-go "$(label kg agent)"
+check "  kg2 채운 터미널을 알립니다" 나옴 "$(has "$out" "claude-go S-KG 를 기록했습니다")"
 
 # A record no top program of this terminal made, as when the top shell's own start
 # failed: a nested shell leaves it alone, since only the top shell reopens.
@@ -647,7 +670,7 @@ n=$(prompts "$AK"); T keys ak ctrl+c > /dev/null; wait_for 15 more_prompts "$AK"
 
 # A terminal that reopens an agent writes rc-done only after that agent ends, so
 # each check waits on its own signal: the stub's log line, or a fresh rc-done.
-for t in a b c ct co cq d1 d2 e f g n m o k x y q1 q2 w2 fz; do eval "OLD_$t=\$(top $t)"; done
+for t in a b c ct co cq d1 d2 e f g n m o k x y q1 q2 w2 fz og ol kg; do eval "OLD_$t=\$(top $t)"; done
 old() { eval "echo \$OLD_$1"; }
 # A crash rather than a reboot: the delayed clear ak's agy started outlives it.
 lose_down 6
@@ -682,6 +705,9 @@ check "r17 종료 중 신호로 끝났던 세션을 다시 엽니다" ok "$(wait
 check "r18 exec 된 셸에 기록이 남았던 세션을 다시 엽니다" ok "$(wait_for 15 in_log "claude --resume S-Z | $D/w/fz" && echo ok)"
 check "r19 다음 명령으로 지운 세션은 다시 열지 않습니다" 0 "$(count "--resume S-X")"
 check "r20 같은 대화는 나중에 기록한 터미널에서만 엽니다" "1:1" "$(wait_for 15 in_log "claude --resume S-Q | $D/w/q2"; echo "$(count "--resume S-Q"):$(count "claude --resume S-Q | $D/w/q2")")"
+check "r21 OpenCode Go 세션은 claude-go 로 다시 엽니다" ok "$(wait_for 60 in_log "claude-go --resume S-OG | $D/w/og" && echo ok)"
+check "  r22 다시 열기 줄에도 claude-go 를 씁니다" 나옴 "$(has "$(screen og)" "[재개] claude-go --resume S-OG")"
+check "r23 변경 전 claude 기록도 transcript route 로 claude-go 를 씁니다" ok "$(wait_for 60 in_log "claude-go --resume S-LG | $D/w/ol" && echo ok)"
 check "rg1 돌던 agy 를 같은 폴더에서 agy -r 로 다시 엽니다" ok "$(wait_for 60 in_log "agy -r Y-G2 | $D/w/ag" && echo ok)"
 wait_for 15 in_log "running Y-G2 "
 check "  rg2 다시 연 agy 가 모델을 부르면 자기 pid 로 다시 기록합니다" "$(stub_pid Y-G2)" "$(label ag pid)"

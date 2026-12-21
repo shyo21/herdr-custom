@@ -55,7 +55,13 @@ from pathlib import Path
 
 PREFIX = "resume."
 KEYS = ("agent", "session", "cwd", "pid", "shell", "at")
-COMMANDS = {"claude": ["claude", "--resume"], "opencode": ["opencode", "--session"], "agy": ["agy", "-r"]}
+GO_BASE_URL = "https://opencode.ai/inference/go/anthropic"  # claude-go exports this per session
+COMMANDS = {
+    "claude": ["claude", "--resume"],
+    "claude-go": ["claude-go", "--resume"],
+    "opencode": ["opencode", "--session"],
+    "agy": ["agy", "-r"],
+}
 # How long after agy exits with 0 its record is cleared. The test suite shortens it.
 LATER_S = float(os.environ.get("HERDR_RESUME_LATER_S", "10"))
 
@@ -226,7 +232,34 @@ def mark_claude():
     # terminal's foreground Claude is the session to reopen.
     if not leads_foreground(owner):
         return
-    record(t, "claude", hook["session_id"], hook["cwd"], owner, get(t)["pid"])
+    record(t, "claude-go" if (os.environ.get("ANTHROPIC_BASE_URL") or "").rstrip("/") == GO_BASE_URL else "claude",
+           hook["session_id"], hook["cwd"], owner, get(t)["pid"])
+
+
+def go_session(session):
+    """An existing claude record opened against OpenCode Go, from its transcript's route."""
+    if not (Path.home() / ".local" / "state" / "claude-go" / "settings.json").is_file():
+        return False
+    root = Path.home() / ".claude" / "projects"
+    if not root.is_dir():
+        return False
+    for path in root.glob(f"*/{session}.jsonl"):
+        try:
+            with path.open(encoding="utf-8", errors="ignore") as handle:
+                head = handle.read(65536)
+        except OSError:
+            continue
+        for line in head.splitlines():
+            if "api-request-route" not in line:
+                continue
+            try:
+                entry = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            if (isinstance(entry, dict) and entry.get("type") == "api-request-route"
+                    and entry.get("provider") == "customEndpoint"):
+                return True
+    return False
 
 
 def mark_opencode(session, cwd, pid):
@@ -328,7 +361,10 @@ def start(shell, kind):
         # tab (herdr.space) reopens itself, as its parent may be gone.
         drop_flag(t)
         return
-    if rec["agent"] not in COMMANDS:
+    agent = rec["agent"]
+    if agent == "claude" and go_session(rec["session"]):
+        agent = "claude-go"
+    if agent not in COMMANDS:
         raise Fail(f"모르는 에이전트입니다: {rec['agent']}")
     best = winner(rec["session"])
     if best != t:
@@ -336,7 +372,7 @@ def start(shell, kind):
         note = "[재개 안 함] 같은 대화를 %s 에서 엽니다: %s" % (best, rec["session"])
         print(say.format(quote(note)))
         return
-    cmd = [*COMMANDS[rec["agent"]], rec["session"]]
+    cmd = [*COMMANDS[agent], rec["session"]]
     # Adopt the record into this shell with no live agent, so the first prompt after
     # the attempt drops it whether or not the agent started (the agent re-marks itself).
     hc("label", t, f"{PREFIX}pid=0", f"{PREFIX}shell={boot()}:{shell}")
@@ -437,8 +473,9 @@ def backfill():
         path = sessions / f"{pid}.json"
         if isinstance(pid, int) and path.exists():
             s = json.loads(path.read_text())
-            record(t, "claude", s["sessionId"], s["cwd"], pid, info["pid"])
-            print(f"{t}: claude {s['sessionId']} 를 기록했습니다")
+            agent = "claude-go" if go_session(s["sessionId"]) else "claude"
+            record(t, agent, s["sessionId"], s["cwd"], pid, info["pid"])
+            print(f"{t}: {agent} {s['sessionId']} 를 기록했습니다")
         elif name.startswith("opencode"):
             print(f"{t}: opencode 는 채우지 못했습니다. 그 TUI 를 다시 열면 기록됩니다")
         elif name == "agy":
